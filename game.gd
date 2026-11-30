@@ -87,6 +87,15 @@ const LIFT_STOP := TURN_STOP * LIFT_STEP / Bar.AIM_STEP * LIFT_PACE
 const SIGN_STEP := 0.125
 ## How far past its glass, in world units, a press still takes the mirror.
 const GRAB_MARGIN := 0.25
+## The least width of the mirror's touch area, in points (Apple's least touch
+## size). A pane seen from its edge is only a few points wide.
+const GRAB_WIDTH := 44.0
+## A tap or a slide made while the last change settles waits for its end. A
+## finished one is dropped when it is older than this, in seconds.
+const WAIT_LIMIT := 1.0
+## The keys that turn and tilt the mirror, as pushes of the turn knob
+## (`aim_by`): a held key keeps the mirror going.
+const TURN_KEYS: Dictionary[Key, Vector2i] = {KEY_A: Vector2i.LEFT, KEY_D: Vector2i.RIGHT, KEY_W: Vector2i.UP, KEY_S: Vector2i.DOWN}
 ## Keys of the classic editor that mean nothing to the direct controls.
 const DIRECT_IGNORED_KEYS: Array[Key] = [KEY_D, KEY_1, KEY_2, KEY_3, KEY_LEFT, KEY_RIGHT,
 	KEY_UP, KEY_DOWN, KEY_PAGEUP, KEY_PAGEDOWN, KEY_BRACKETLEFT, KEY_BRACKETRIGHT, KEY_ENTER]
@@ -396,6 +405,8 @@ func load_level(index: int) -> bool:
 	preview_view.clear()
 	history.clear()
 	pending.clear()
+	_waiting_press = {}
+	_undo_waits = false
 	_direct_apply = false
 	_direct_event = ""
 	phase = "play"
@@ -446,6 +457,9 @@ func _physics_process(delta: float) -> void:
 		return
 	if not pending.is_empty():
 		_execute_pending()
+	if _undo_waits and pending.is_empty() and phase != "preview" and settle_frames == 0:
+		_undo_waits = false
+		undo()
 	if _direct_apply and phase == "preview":
 		_try_direct_apply()
 	if settle_frames > 0:
@@ -620,6 +634,14 @@ func advance_level() -> bool:
 
 func _can_advance() -> bool:
 	return phase == "complete" and pending.is_empty() and level_index + 1 < PUZZLE_PATHS.size()
+
+## A press on the world during a settle: where it went down and where it is
+## now, its pointer, whether it took the glass, and whether it was let go.
+var _waiting_press: Dictionary = {}
+## An Undo asked for while a change applies: it runs right after.
+var _undo_waits := false
+## The key of TURN_KEYS that is held.
+var _turn_key := KEY_NONE
 
 func can_edit() -> bool:
 	if phase not in ["play", "complete"] or not pending.is_empty() or settle_frames > 0:
@@ -926,7 +948,14 @@ func lift_by(steps: int, hold: int) -> void:
 	if steps != 0:
 		lift_edge = false
 		lift_brake = LIFT_ACCELERATION
-		_lift_to(_lift_height() + steps * LIFT_STEP)
+		# Pushes that add up past the edge still go as far as the edge.
+		var room := steps
+		while room != 0 and not _lift_allowed(_lift_height() + room * LIFT_STEP):
+			room -= signi(steps)
+		if room != 0:
+			_lift_to(_lift_height() + room * LIFT_STEP)
+		if room != steps:
+			_lift_edge()
 		lift_pushed = _lift_height()
 
 ## The height the held lift knob goes to.
@@ -1445,7 +1474,21 @@ func cancel_preview() -> void:
 	_refresh()
 	_fit_camera(hud.get_play_rect())
 
+## Drops the change in progress, with all that waits for its end.
+func _abandon_change() -> void:
+	bar.drop_waiting()
+	_waiting_press = {}
+	cancel_preview()
+
 func undo() -> bool:
+	if direct_controls and phase == "preview" and _manipulating():
+		# The change that the player holds, or that still settles, is the last
+		# one: only it goes.
+		_abandon_change()
+		return true
+	if direct_controls and (phase == "preview" or not pending.is_empty()):
+		_undo_waits = phase != "transition"
+		return _undo_waits
 	if history.is_empty() or not pending.is_empty() or phase == "transition":
 		return false
 	pending = {"action": "undo", "snapshot": history.pop_back()}
@@ -1454,7 +1497,17 @@ func undo() -> bool:
 
 func _snapshot() -> Dictionary:
 	return {"mirror": mirror.duplicate(true), "position": walker.position,
-		"velocity": walker.velocity, "route": walker.route.duplicate(), "complete": phase == "complete"}
+		"velocity": walker.velocity, "route": walker.route.duplicate(), "complete": phase == "complete",
+		"grounded": walker.grounded}
+
+## Forgets the changes made while she fell, so that the way back from a fall
+## ends where she last stood, not in the air.
+func _drop_airborne_history() -> void:
+	while history.size() > 1:
+		var last: Dictionary = history.back()
+		if last["grounded"] or Geometry.supported(last["position"], Geometry.generate(level, last["mirror"])):
+			return
+		history.pop_back()
 
 func _execute_pending() -> void:
 	_cancel_manipulation(true)
@@ -1638,6 +1691,10 @@ func _fail() -> void:
 	status = "The path fell away. Undo to try another idea."
 	_hide_prompt_card()
 	if direct_controls:
+		bar.cancel()
+		_waiting_press = {}
+		_undo_waits = false
+		_drop_airborne_history()
 		# The stage goes dark quickly and comes back at the move before, with
 		# no words (owner, 2026-11-18).
 		var dark := create_tween()
@@ -1775,8 +1832,32 @@ func _action(action: String, value: Variant) -> void:
 const RELEASE_DISABLED_KEYS: Array[Key] = [KEY_R, KEY_D, KEY_1, KEY_2, KEY_3,
 	KEY_BRACKETLEFT, KEY_BRACKETRIGHT, KEY_PAGEUP, KEY_PAGEDOWN]
 
+## A key of TURN_KEYS went down or up: a push of the turn knob, and its end.
+func _turn_by_key(event: InputEventKey) -> bool:
+	if not TURN_KEYS.has(event.keycode):
+		return false
+	if not event.pressed:
+		if event.keycode == _turn_key:
+			_turn_key = KEY_NONE
+			end_grip("turn")
+		return true
+	if event.echo or event.is_command_or_control_pressed() or bar.is_active() or gesture.active or not mirror.get("enabled", false):
+		return true
+	var way := TURN_KEYS[event.keycode]
+	if _turn_key == KEY_NONE:
+		begin_grip("turn", bar.centre)
+	if pointing:
+		_turn_key = event.keycode
+		aim_by(way, way)
+	elif phase != "failure" and phase != "transition":
+		bar.wait("turn", way)
+	return true
+
 func _unhandled_input(event: InputEvent) -> void:
 	if not input_enabled:
+		return
+	if direct_controls and event is InputEventKey and _turn_by_key(event):
+		get_viewport().set_input_as_handled()
 		return
 	if event is InputEventKey and event.pressed and not event.echo:
 		if direct_controls and _nudge_key(event.keycode):
@@ -1793,7 +1874,9 @@ func _unhandled_input(event: InputEvent) -> void:
 				if direct_controls: toggle_mirror()
 				else: _action("edit", null)
 			KEY_ENTER: apply_preview()
-			KEY_ESCAPE: cancel_preview()
+			KEY_ESCAPE:
+				if direct_controls and phase == "preview": undo()
+				else: cancel_preview()
 			KEY_D: change_preview("enabled", not bool(preview.get("enabled", true)))
 			KEY_1: set_edit_mode("move")
 			KEY_2: set_edit_mode("rotate")
@@ -1822,6 +1905,7 @@ func _unhandled_input(event: InputEvent) -> void:
 func _process(delta: float) -> void:
 	_turn_display(delta)
 	gesture.advance(delta)
+	_run_waiting_press(delta)
 	sheet.set_hover(_pointer_on_sheet or _manipulating())
 	if guide_preview_enabled and guide_kind.is_empty():
 		_update_constellation()
@@ -1838,6 +1922,8 @@ func _notification(what: int) -> void:
 	if what == NOTIFICATION_APPLICATION_FOCUS_OUT:
 		_pointer_on_sheet = false
 		_cancel_manipulation()
+		_waiting_press = {}
+		_turn_key = KEY_NONE
 		if phase == "preview" and direct_controls:
 			cancel_preview()
 		elif phase == "preview":
@@ -1873,18 +1959,72 @@ func _input(event: InputEvent) -> void:
 				bar.cancel()
 			if gesture.active and gesture.pointer == event.index:
 				gesture.cancel()
+			if _waiting_press.get("touch", -2) == event.index:
+				_waiting_press = {}
 		else:
 			_pointer(event.position, event.pressed, event.index)
 	elif event is InputEventMouseMotion:
+		_move_waiting_press(event.position, -1)
 		if not resize_controls.motion(event.position, -1) and not rings.motion(event.position, -1) and not bar.motion(event.position, -1) and gesture.active and gesture.pointer == -1:
 			gesture.move(event.position, -1)
 		if direct_controls and not owned and event.button_mask == 0 and event.device != InputEvent.DEVICE_ID_EMULATION:
 			_hover_at(event.position)
 	elif event is InputEventScreenDrag:
+		_move_waiting_press(event.position, event.index)
 		if not resize_controls.motion(event.position, event.index) and not rings.motion(event.position, event.index) and not bar.motion(event.position, event.index):
 			gesture.move(event.position, event.index)
 	if owned and (event is InputEventMouseButton or event is InputEventMouseMotion or event is InputEventScreenTouch or event is InputEventScreenDrag):
 		get_viewport().set_input_as_handled()
+
+## A press on the world while the last change settles. It is not lost: it runs
+## when the mirror is at rest (`_run_waiting_press`). A newer one replaces it.
+func _wait_press(point: Vector2, touch: int) -> void:
+	if dragging or pointing or phase not in ["play", "preview"]:
+		return
+	_waiting_press = {"press": point, "point": point, "touch": touch, "released": false, "age": 0.0,
+		"glass": bool(_display_state().get("enabled", false)) and sheet_hit(point),
+		"ground": _ground_point(point, walker.position.y), "view": camera.global_transform}
+
+func _move_waiting_press(point: Vector2, touch: int) -> void:
+	if _waiting_press.get("touch", -2) == touch and not _waiting_press["released"]:
+		_waiting_press["point"] = point
+
+## The gesture of a press that waited, as if it were made now.
+func _run_waiting_press(delta: float) -> void:
+	if _waiting_press.is_empty():
+		return
+	if _waiting_press["released"]:
+		_waiting_press["age"] += delta
+	if phase not in ["play", "preview"] or _waiting_press["age"] > WAIT_LIMIT:
+		_waiting_press = {}
+		return
+	if phase != "play" or not pending.is_empty() or settle_frames > 0 or _manipulating() or camera.busy or gesture.active or bar.is_active():
+		return
+	var press: Vector2 = _waiting_press["press"]
+	var point: Vector2 = _waiting_press["point"]
+	var touch: int = _waiting_press["touch"]
+	var released: bool = _waiting_press["released"]
+	if released and not camera.global_transform.is_equal_approx(_waiting_press["view"]):
+		# The view moved since: the finger meant the place, not the point.
+		var shift := camera.unproject_position(_waiting_press["ground"]) - press
+		press += shift
+		point += shift
+	var glass: bool = _waiting_press["glass"]
+	_waiting_press = {}
+	_begin_world_gesture(press, touch, glass)
+	if point != press:
+		gesture.move(point, touch)
+	if released:
+		gesture.release(point, touch)
+
+## No holds: a tap walks, through the glass too, and a swipe on empty space
+## turns the view. A slide that starts on the glass moves the mirror on the
+## ground, under the finger (trial, owner 2026-11-18).
+func _begin_world_gesture(point: Vector2, touch: int, glass := false) -> void:
+	var target := "surface" if _solid_hit(point) else "empty"
+	if mirror.get("enabled", false) and (glass or sheet_hit(point)):
+		target = "sheet"
+	gesture.begin(point, touch, target, false, true)
 
 func _pointer(point: Vector2, pressed: bool, touch: int) -> void:
 	if not input_enabled:
@@ -1895,27 +2035,31 @@ func _pointer(point: Vector2, pressed: bool, touch: int) -> void:
 	if not gesture.active and not resize_controls.is_active() and rings.pointer(point, pressed, touch):
 		get_viewport().set_input_as_handled()
 		return
-	var bar_press := pressed and play_rect.has_point(point) and not hud.blocks_world_input(point)
+	var bar_press := pressed and not (direct_controls and phase == "failure") and play_rect.has_point(point) and not hud.blocks_world_input(point)
 	if direct_controls and not gesture.active and (bar.is_active() or bar_press) and bar.pointer(point, pressed, touch):
 		get_viewport().set_input_as_handled()
 		return
 	if not pressed:
+		if _waiting_press.get("touch", -2) == touch:
+			_move_waiting_press(point, touch)
+			_waiting_press["released"] = true
 		gesture.release(point, touch)
 		if phase == "preview": _refresh()
 		return
 	if gesture.active or rings.is_active() or resize_controls.is_active() or bar.is_active() or not play_rect.has_point(point) or hud.blocks_world_input(point):
 		return
+	# The view also settles after a change; its quarter turn takes no press.
+	var refits: bool = camera.busy and is_equal_approx(camera.yaw, camera.target_yaw)
+	if direct_controls and (phase == "preview" or not pending.is_empty() or settle_frames > 0 or refits):
+		_wait_press(point, touch)
+		return
 	if camera.busy or _manipulating() or sheet.is_transitioning() or not pending.is_empty() or phase in ["failure", "transition"]:
 		return
-	var target := "surface" if _solid_hit(point) else "empty"
 	if direct_controls:
-		# No holds: a tap walks, through the glass too, and a swipe on empty
-		# space turns the view. A slide that starts on the glass moves the
-		# mirror on the ground, under the finger (trial, owner 2026-11-18).
-		if mirror.get("enabled", false) and sheet_hit(point):
-			target = "sheet"
-		gesture.begin(point, touch, target, false, true)
+		_waiting_press = {}
+		_begin_world_gesture(point, touch)
 		return
+	var target := "surface" if _solid_hit(point) else "empty"
 	if phase == "preview":
 		if sheet_hit(point):
 			target = "sheet"
@@ -2119,8 +2263,12 @@ func _fit_camera(rect: Rect2, instant := false) -> void:
 	if level.is_empty() or rect.size.x < 10 or rect.size.y < 10:
 		return
 	if resized and _manipulating():
-		_cancel_manipulation()
-		_update_preview()
+		if direct_controls and phase == "preview":
+			# The finger's place means nothing in the new window.
+			_abandon_change()
+		else:
+			_cancel_manipulation()
+			_update_preview()
 	if _manipulating():
 		return
 	# The view is fitted to what is drawn: each solid with a little room, the
@@ -2138,6 +2286,8 @@ func _fit_camera(rect: Rect2, instant := false) -> void:
 	if sweep.active:
 		for index: int in 8:
 			shown.append(sweep.union.get_endpoint(index))
+	# What must be seen: the same without the room for a step.
+	var needed := shown.duplicate()
 	if phase == "preview" or mirror["enabled"]:
 		# Room for one step of the mirror each way, so that a slide is judged
 		# against blocks that stay put and the view does not follow each step.
@@ -2146,19 +2296,22 @@ func _fit_camera(rect: Rect2, instant := false) -> void:
 			for point: Vector3 in [corner + step, corner - step]:
 				shown.append(point)
 				shown.append(Vector3(point.x, water, point.z))
+			needed.append(corner)
+			needed.append(Vector3(corner.x, water, corner.z))
 	shown.append_array(rings.get_fit_points())
-	shown.append(Geometry.vector(level["goal"]) + Vector3.UP)
-	shown.append(walker.position)
-	shown.append(walker.position + Vector3.UP)
+	for point: Vector3 in [Geometry.vector(level["goal"]) + Vector3.UP, walker.position, walker.position + Vector3.UP]:
+		shown.append(point)
+		needed.append(point)
 	var framing := AABB(shown[0], Vector3.ZERO)
 	for point: Vector3 in shown:
 		framing = framing.expand(point)
 	# The direct controls keep the view still while it already shows the whole
 	# stage, so a moved mirror is judged against blocks that stay put.
 	var keep_view := direct_controls and not instant and not resized and not rect_changed and not sweep.active \
-		and camera.covers(framing, hud.get_camera_rect(), 1.25, shown)
+		and camera.covers(framing, hud.get_camera_rect(), 1.25, needed)
 	if not keep_view:
-		camera.fit(framing, hud.get_camera_rect(), instant, shown)
+		camera.fit(framing, hud.get_camera_rect(), instant, shown,
+			needed if direct_controls and not resized and not rect_changed and not sweep.active else PackedVector3Array())
 	failure_veil.position = rect.position
 	failure_veil.size = rect.size
 
@@ -2193,6 +2346,8 @@ func _resize_obstructed(point: Vector2, location: Vector3) -> bool:
 func sheet_hit(point: Vector2, selected: Dictionary = {}) -> bool:
 	if selected.is_empty():
 		selected = _display_state()
+	if direct_controls and selected.has("axis") and _near_thin_glass(point, selected):
+		return not (hud.blocks_world_input(point) or bar.blocks_point(point))
 	if not selected.has("axis") or hud.blocks_world_input(point) or resize_controls.blocks_point(point) or rings.blocks_point(point) or bar.blocks_point(point):
 		return false
 	var origin := camera.project_ray_origin(point)
@@ -2211,6 +2366,35 @@ func sheet_hit(point: Vector2, selected: Dictionary = {}) -> bool:
 	if direct_controls:
 		return sheet.contains_visible_point(intersection, selected, GRAB_MARGIN)
 	return sheet.contains_visible_point(intersection, selected) and not _solid_hit(point, distance)
+
+## Whether `point` is so near a pane seen from its edge that a press there
+## takes it: the touch area is never thinner than GRAB_WIDTH. A pane that
+## shows wider than that keeps its own shape.
+func _near_thin_glass(point: Vector2, selected: Dictionary) -> bool:
+	var frame := MirrorRules.frame(selected)
+	var side: Vector3 = frame.x * float(selected.get("width", 3.0)) * 0.5
+	var up: Vector3 = frame.y * float(selected.get("height", 3.0)) * 0.5
+	var pivot: Vector3 = selected["pivot"]
+	var corners := PackedVector2Array()
+	for corner: Vector3 in [pivot - side - up, pivot + side - up, pivot + side + up, pivot - side + up]:
+		if camera.is_position_behind(corner):
+			return false
+		corners.append(camera.unproject_position(corner))
+	var thin := INF
+	var away := INF
+	for index: int in 4:
+		var from := corners[index]
+		var to := corners[(index + 1) % 4]
+		away = minf(away, point.distance_to(Geometry2D.get_closest_point_to_segment(point, from, to)))
+		if from.distance_to(to) > 1.0:
+			var across := (to - from).normalized().orthogonal()
+			var low := INF
+			var high := -INF
+			for corner: Vector2 in corners:
+				low = minf(low, across.dot(corner - from))
+				high = maxf(high, across.dot(corner - from))
+			thin = minf(thin, high - low)
+	return thin < GRAB_WIDTH and away <= (GRAB_WIDTH - thin) * 0.5
 
 func _position_controls() -> void:
 	if level.is_empty() or play_rect.size.x < 64 or camera.busy:
@@ -2382,14 +2566,14 @@ func _constellation_data(displayed: Dictionary, target: Dictionary, kind: String
 ## eight tilts (`aim_ring`). Both rings keep their centre at the mirror's
 ## centre: a tilted mirror does not move or shrink the level ring (owner,
 ## 2026-11-24). Dots far round the ring are fainter. The dark dot, on the
-## ring, is where the mirror faces now; the pale ring is where the hold
-## began, so the thumb can push back to it.
-func _aim_sign(displayed: Dictionary, start: Dictionary, _target: Dictionary) -> Dictionary:
+## ring, is where the mirror faces now; the pale ring is where it goes to, as
+## in the signs of a move and a lift.
+func _aim_sign(displayed: Dictionary, start: Dictionary, target: Dictionary) -> Dictionary:
 	var now := MirrorRules.normalized(displayed)
 	var yaw := float(now["yaw"])
 	var pitch := float(now["pitch"])
-	var start_yaw := float(start["yaw"])
-	var start_pitch := float(start["pitch"])
+	var goal_yaw := float(target["yaw"])
+	var goal_pitch := float(target["pitch"])
 	var dots: Array[Dictionary] = []
 	var line := PackedVector3Array()
 	var weights := PackedFloat32Array()
@@ -2400,11 +2584,12 @@ func _aim_sign(displayed: Dictionary, start: Dictionary, _target: Dictionary) ->
 		for index: int in 49:
 			line.append(_aim_point(displayed, yaw, pitch + index * TAU / 48.0))
 			weights.append(0.4)
-		# The pale ring sits on this ring, at the tilt where the hold began.
-		start_yaw = yaw
+		# The pale ring sits on this ring, at the tilt the mirror goes to.
+		goal_yaw = yaw
 	else:
 		yaw = _level_yaw(yaw, pitch)
-		start_yaw = _level_yaw(start_yaw, start_pitch)
+		goal_yaw = _level_yaw(goal_yaw, goal_pitch)
+		var start_yaw := _level_yaw(float(start["yaw"]), float(start["pitch"]))
 		for step: int in 8:
 			var angle := start_yaw + step * Bar.AIM_STEP
 			dots.append({"position": _aim_point(displayed, angle, 0.0), "weight": lerpf(1.0, 0.45, absf(wrapf(angle - yaw, -PI, PI)) / PI)})
@@ -2413,11 +2598,11 @@ func _aim_sign(displayed: Dictionary, start: Dictionary, _target: Dictionary) ->
 			weights.append(0.4)
 		# The dark dot and the pale ring sit on the level ring.
 		pitch = 0.0
-		start_pitch = 0.0
+		goal_pitch = 0.0
 	var traces: Array[Dictionary] = [{"points": line, "weights": weights}]
 	return {"dots": dots, "traces": traces,
 		"references": PackedVector3Array([_aim_point(displayed, yaw, pitch)]),
-		"target": _aim_point(displayed, start_yaw, start_pitch)}
+		"target": _aim_point(displayed, goal_yaw, goal_pitch)}
 
 ## The way a pane at `yaw` and `pitch` faces on the level ring. Tilted past
 ## the sky or the ground, it faces back: half round from `yaw`.

@@ -92,6 +92,9 @@ const NUDGE_PUSH := 16.0
 const NUDGE_RETURN := 8.0
 ## A push counts for an axis only within this angle of it.
 const NUDGE_SLANT := PI / 6.0
+## The lift knob has no second axis to protect, so a thumb that sweeps on an
+## arc still lifts.
+const LIFT_SLANT := PI / 3.0
 const CERAMIC := Color(0.985, 0.98, 0.965)
 const ROSE := Color(0.94, 0.72, 0.70)
 const ROSE_INK := Color(0.45, 0.24, 0.24)
@@ -203,8 +206,10 @@ func set_state(state: Dictionary, available: bool, busy: bool, joinable := "") -
 	_available = available and state.has("pivot") and bool(state.get("enabled", false))
 	_busy = busy
 	_joinable = joinable
-	if not _available and _active and _grip in KNOBS:
-		cancel()
+	if not _available:
+		_queued = {}
+		if _active and _grip in KNOBS:
+			cancel()
 	_overlay.queue_redraw()
 
 func update_view(camera: Camera3D) -> void:
@@ -242,7 +247,19 @@ func motion(point: Vector2, index: int) -> bool:
 	_overlay.queue_redraw()
 	return true
 
+## Forgets the pushes that wait: what they were for is gone.
+func drop_waiting() -> void:
+	_queued = {}
+
+## Adds `steps` of the knob `kind` to the pushes that wait for the last change
+## to settle.
+func wait(kind: String, steps: Vector2i, press := Vector2.ZERO) -> void:
+	var waiting: Vector2i = _queued.get("steps", Vector2i.ZERO) if _queued.get("kind", "") == kind else Vector2i.ZERO
+	_queued = {"kind": kind, "press": press, "point": press, "steps": waiting + steps}
+
 func cancel(keep_waiting := false) -> void:
+	if not keep_waiting:
+		drop_waiting()
 	if keep_waiting and _grip in KNOBS and not _started:
 		return
 	if _active:
@@ -266,8 +283,7 @@ func _finish() -> void:
 			# pushes often both come in that time.
 			var step := Vector2i(_push_way(_grip_point - _grip_press, kind))
 			if step != Vector2i.ZERO:
-				var waiting: Vector2i = _queued.get("steps", Vector2i.ZERO) if _queued.get("kind", "") == kind else Vector2i.ZERO
-				_queued = {"kind": kind, "press": _grip_press, "point": _grip_press, "steps": waiting + step}
+				wait(kind, step, _grip_press)
 	elif not _cancelled and _grip_at(_grip_point) == kind:
 		action_requested.emit("undo" if kind == "undo" else "mirror_toggle", null)
 	_overlay.queue_redraw()
@@ -334,7 +350,7 @@ func _press(point: Vector2, index: int) -> bool:
 	if _active or not _on_bar(point):
 		return false
 	var kind := _grip_at(point)
-	if kind.is_empty() or (kind == "undo" and (_busy or not can_undo)) or (kind in ["mirror", "remove"] and not can_toggle):
+	if kind.is_empty() or (kind == "undo" and not can_undo) or (kind in ["mirror", "remove"] and not can_toggle):
 		return true
 	_active = true
 	_pointer = index
@@ -415,13 +431,13 @@ func _move_grip() -> void:
 
 ## The way of a push of the knob `kind`: right, left, up or down; the lift
 ## knob only up or down. None when the push is shorter than NUDGE_PUSH or on
-## a slant past NUDGE_SLANT.
+## a slant past NUDGE_SLANT (LIFT_SLANT for the lift).
 func _push_way(push: Vector2, kind: String) -> Vector2:
 	if push.length() < NUDGE_PUSH:
 		return Vector2.ZERO
+	if kind == "lift":
+		return Vector2(0.0, signf(push.y)) if absf(push.y) >= push.length() * cos(LIFT_SLANT) else Vector2.ZERO
 	var way := Vector2(signf(push.x), 0.0) if absf(push.x) >= absf(push.y) else Vector2(0.0, signf(push.y))
-	if kind == "lift" and way.x != 0.0:
-		return Vector2.ZERO
 	return way if push.normalized().dot(way) >= cos(NUDGE_SLANT) else Vector2.ZERO
 
 ## Asks the game to add `steps` (x is the turn, right is +; y is the tilt or
@@ -463,6 +479,9 @@ func _process(delta: float) -> void:
 	if _grip in KNOBS:
 		# The knob goes with each push and comes back with the thumb.
 		var drag := _grip_point - (_nudge_from if _started else _grip_press)
+		if _grip == "lift":
+			# It leans only the ways that it works.
+			drag.x = 0.0
 		var target := Vector2.ZERO
 		if drag.length() > 0.5:
 			target = drag.normalized() * PULL_LIMIT * (1.0 - exp(-drag.length() / PULL_SOFTNESS))

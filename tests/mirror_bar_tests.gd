@@ -142,8 +142,82 @@ func run() -> void:
 		await frames(3)
 		check(root.size == size, "%s: the window has this size" % size)
 		await check_bar(size)
+	await check_settle()
 	print("Mirror bar: %d checks, %d failures" % [checks, failures])
 	quit(1 if failures else 0)
+
+
+## A key goes down, stays for `held` frames, and comes up.
+func key(code: Key, held := 3) -> void:
+	var event := InputEventKey.new()
+	event.keycode = code
+	event.pressed = true
+	root.push_input(event)
+	await frames(held)
+	event = InputEventKey.new()
+	event.keycode = code
+	root.push_input(event)
+
+
+## What the player does while a change is held or settles is not lost and does
+## not take back more than that change (control review, 2026-12-25).
+func check_settle() -> void:
+	root.size = Vector2i(390, 844)
+	game = Game.new()
+	game.direct_controls = true
+	root.add_child(game)
+	game.load_level(Game.LEVEL_PATHS.find("res://levels/14_turn.json"))
+	await settled()
+	await frames(30)
+	game.toggle_mirror()
+	await settled()
+	await bar_at(1.0)
+	await settled()
+	check(bool(game.mirror.get("enabled", false)), "Settle: the mirror is up")
+	var start: Dictionary = game.mirror.duplicate(true)
+	var count: int = game.history.size()
+
+	await quick_push(knob(0), Vector2(24, 0))
+	check(game.turn_joinable(), "Settle: the turn still moves after the release")
+	game.undo()
+	await settled()
+	check(MirrorRules.same(game.mirror, start) and game.history.size() == count, "Settle: Undo takes back only the change that still moves")
+
+	button(knob(0), true)
+	await process_frame
+	move(knob(0) + Vector2(24, 0))
+	await frames(3)
+	root.size = Vector2i(844, 390)
+	await frames(5)
+	button(knob(0), false)
+	await settled()
+	check(game.phase == "play" and game.can_edit() and MirrorRules.same(game.mirror, start), "Settle: a new window size in a hold drops the change and frees the controls")
+	root.size = Vector2i(390, 844)
+	await frames(5)
+	await settled()
+
+	await quick_push(knob(0), Vector2(24, 0))
+	await tap(game.camera.unproject_position(Vector3(0, 0, -1)))
+	await settled()
+	await frames(5)
+	check(not game.walker.route.is_empty() or game.walker.position.z < -0.1, "Settle: a tap to walk waits for the mirror")
+	check(is_equal_approx(degrees("yaw"), rad_to_deg(float(start["yaw"])) + 45.0), "Settle: the turn before the tap applies")
+
+	# The pane now shows from its edge.
+	var pivot: Vector3 = game.mirror["pivot"]
+	var middle: Vector2 = game.camera.unproject_position(pivot + Vector3.UP * 0.8)
+	check(game.sheet_hit(middle + Vector2(18, 0)) and game.sheet_hit(middle - Vector2(18, 0)), "Grab: a pane seen from its edge takes a press 18 points beside it")
+	check(not game.sheet_hit(middle + Vector2(30, 0)), "Grab: its touch area ends near it")
+
+	var yaw := degrees("yaw")
+	await key(KEY_D)
+	await settled()
+	check(is_equal_approx(degrees("yaw"), yaw + 45.0), "Keys: D turns one step")
+	await key(KEY_W)
+	await settled()
+	check(is_equal_approx(degrees("pitch"), -45.0), "Keys: W tilts to the sky")
+	game.queue_free()
+	await process_frame
 
 
 func check_bar(size: Vector2i) -> void:

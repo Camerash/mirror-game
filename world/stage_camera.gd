@@ -49,7 +49,10 @@ func _init() -> void:
 	basis = _view_basis(yaw)
 	position = basis.z * FLAT_DISTANCE
 
-func fit(stage_bounds: AABB, rect: Rect2, instant := false, content := PackedVector3Array()) -> void:
+## With `needed`, the points that must be seen (`content` also has room round
+## them), the view keeps its scale and only slides, as long as that shows them
+## all: a stage that changes size under a moved mirror hides how far it went.
+func fit(stage_bounds: AABB, rect: Rect2, instant := false, content := PackedVector3Array(), needed := PackedVector3Array()) -> void:
 	if rect.size.x < 10 or rect.size.y < 10:
 		return
 	var changed := not stage_bounds.is_equal_approx(bounds) or not rect.is_equal_approx(play_rect) or content != points
@@ -64,6 +67,9 @@ func fit(stage_bounds: AABB, rect: Rect2, instant := false, content := PackedVec
 		initialized = true
 		_apply(pose["position"], pose["basis"], pose["size"])
 		return
+	if not needed.is_empty() and size <= float(pose["size"]) * 1.25 \
+			and float(_pose(yaw, 0.0, null, null, needed)["size"]) <= size:
+		pose = _pose(yaw, size, null, null, needed)
 	busy = true
 	var start_position := _location
 	var start_size := size

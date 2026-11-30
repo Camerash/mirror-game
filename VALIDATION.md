@@ -1,7 +1,16 @@
 Entries before commit `b1d2b6d` name studies that were removed. Git history
 keeps them; this log is not rewritten to match.
 
-# Latest check: the faster lift — 2026-11-26
+# Latest check: the faults of the control review — 2026-12-25
+
+- Why: the owner asked for a review of the controls (three blind reviewers: touch, puzzle reading, code; real pointer events at 390x844), then: "Fix faults first".
+- Change: a pane seen from its edge has a touch area of 44 points (before 4 to 12); a new window size in a hold drops the change (before, the game locked); a tap or a slide during a settle waits (before, lost); Undo in a hold or a settle takes back only that change (before, Z took two and the button none); waiting pushes are dropped with an Undo, a focus loss, a fall or a new stage; two quick lifts near the edge go to the edge; a change made in a fall gives one dark cycle, not two; the lift takes pushes up to 60 degrees from upright; the pale ring of the turn's sign is where the mirror goes to; A, D, W and S turn and tilt; the view changes scale after a slide only when it must.
+- Not changed: the stops, the lift step and pace, and a touch that the system cancels (it still applies).
+- Tests: each fault was seen before the change and is gone after it. `mirror_bar_tests` (new `check_settle`), `direct_controls_tests`, `level_solvability_tests`, `step_tests`, `small_fix_tests`, `edit_mode_tests`, `continuous_controls_tests`, `constellation_view_tests`, `prompt_tests`, `readability_tests`, `app_flow_tests`; no failure.
+- Known: on "Another way round" a slide to x = 2 still makes the stage about 18 percent smaller, because the copy does not fit at the old scale.
+- Not checked: a real phone.
+
+# Earlier check: the faster lift — 2026-11-26
 
 - Why: the owner, after play on the phone: "Feels like the height change of the mirror is too slow."
 - Change: `game.gd` `LIFT_PACE` 2.0: `LIFT_SPEED`, `LIFT_ACCELERATION` and `LIFT_STOP` are the turn's values scaled to the step, times 2 (about 3.06 units a second, 11.5 and 25.5 per second per second). The turn is not changed.

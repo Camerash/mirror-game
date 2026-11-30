@@ -935,7 +935,8 @@ styles and words.
   tap changes nothing). While the knob is held, the
   sign at the mirror is a faint ring with a dot at each of the eight
   facings (for a tilt, the upright half ring of five), a dark dot where the
-  mirror faces now and a pale ring where the hold began. The knob's mark is
+  mirror faces now and a pale ring where it goes to (until 2026-12-25,
+  where the hold began). The knob's mark is
   a dark dot with four small pale dots. The tilt in this trial is a push up
   or down on the same knob; the owner judges it in play. Seen at phone
   size: when the mirror faces the camera, the half ring of the tilt is seen
@@ -1086,6 +1087,17 @@ styles and words.
      not yet seen in the engine).
   5. The dots fade within 2 units of the mirror, so they do not show the
      edge of the placement area.
+  6. (2026-12-25, from the geometry; corrects 4.) Ground stones have their
+     centres at half heights. An upright mirror at 45 degrees puts ground
+     copies on the stone places when x and z are both whole or both half. A
+     mirror tilted 45 degrees does so at a whole height only when its place
+     along the facing is half. Turned and tilted 45 degrees, it never does.
+  PROPOSED PLAN (2026-12-25, not built; the owner chose "Fix faults first").
+  Upright and square: half through the glass, whole along it. Upright at 45
+  degrees: whole. Tilted 45 degrees: half places (n + 0.5) along the facing,
+  whole for the rest. Flat: half in height, whole on the ground. A turn never
+  moves the mirror; only the axis that then moves goes to a new stop. One
+  lift push is 1 unit in about 0.6 s, half a unit for a flat mirror.
   TRIAL PROOF (scratch, nothing built): half steps only through the glass,
   whole steps along the glass. On "Another way round" the move shows 21
   dots (now 45), in rows across the glass, and the lift 2 (now 5). The
