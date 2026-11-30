@@ -1058,6 +1058,42 @@ styles and words.
   lift). The agent's advice: an engine proof of that core first, then
   each addition alone. Review: `test-output/polish/sign-ideas/index.html`
   and `sign-ideas-sheet.jpg` (git-ignored). The owner decides.
+  REFUSED (owner, 2026-12-01: "None of these idea are actually sound", and
+  "smaller dots / ruler are not sound and does not look good"): smaller
+  dots, the ruler, only the near stops, Rain rings, Seam light, The Beat.
+  Do not offer them again.
+- AGREED PROBLEM (2026-12-01; the agent's restatement, owner: "Yes, that
+  is it"). While the glass or the lift knob is held, the hint must show
+  where the mirror can go from here. The dots are a true drawing of the
+  stops, and the stops themselves are too close: half a unit is 20 to 25
+  points on the phone, two stops fall in the width of one stone, and the
+  ground has a field of 9 by 9. A change of the dot's look does not change
+  the spacing. A sound answer does one of two things: it has fewer stops
+  where the puzzle does not need them, or it shows the reach without one
+  mark for each stop. Facts, checked the same day:
+  1. `snapped_pivot` (`core/mirror_state.gd`) puts the pivot on a
+     half-unit lattice on all three axes, whatever the mirror faces.
+  2. A copy moves two units for each unit of the mirror only through the
+     glass (along the facing). A step along the glass (sideways, or in
+     height for an upright mirror) does not move the copy; it shifts what
+     the frame takes in. The agent's earlier reason for half steps on
+     every axis was wrong.
+  3. The tested solutions of the seven stages
+     (`tests/level_solvability_tests.gd`) use half steps only through the
+     glass, whole units of height, and no step sideways.
+  4. With a 45 degree facing or a 45 degree tilt, a half step on one axis
+     puts the copy half a unit off the block places (from the geometry;
+     not yet seen in the engine).
+  5. The dots fade within 2 units of the mirror, so they do not show the
+     edge of the placement area.
+  TRIAL PROOF (scratch, nothing built): half steps only through the glass,
+  whole steps along the glass. On "Another way round" the move shows 21
+  dots (now 45), in rows across the glass, and the lift 2 (now 5). The
+  stops through the glass keep their spacing. Review:
+  `test-output/polish/stops/stops-turn.jpg` (git-ignored). Open, for a
+  plan: where the first raise stands sideways; stones on half places; the
+  45 degree facings and tilts; the lift feel with whole steps. The owner
+  decides.
 - OPEN (2026-11-19): a warning before a fall. Owner: "would be nice but it
   depends on how we achieve it. Don't want it to hinder the puzzle
   experience." OPEN: what a block that comes onto her does (now: dark, then
