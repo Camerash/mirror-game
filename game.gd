@@ -71,17 +71,17 @@ const TURN_ACCELERATION := 9.0
 const TURN_STOP := 20.0
 ## The lift knob moves the mirror up and down as the turn knob turns it
 ## (owner, 2026-11-25: "same behaviour as the rotation"): one push is one
-## step of LIFT_STEP, a held push keeps it going, and it stops on release as
-## the turn does. Its motion is the turn's, scaled to the step and made
-## LIFT_PACE times as fast: a step of height is a small move on the screen,
-## and at the turn's pace it was "too slow" (owner, 2026-11-26). One step
-## takes about 0.4 s; a held push goes about 6 steps a second (units per
-## second, and per second per second).
-const LIFT_STEP := 0.5
+## stop (`MirrorRules.stops`: one unit, or half a unit for a flat mirror), a
+## held push keeps it going, and it stops on release as the turn does. Its
+## motion is the turn's, with LIFT_SCALE units for one step of the turn, made
+## LIFT_PACE times as fast: at the turn's pace it was "too slow" (owner,
+## 2026-11-26). One unit takes about 0.6 s; a held push goes about 3 units a
+## second (units per second, and per second per second).
+const LIFT_SCALE := 0.5
 const LIFT_PACE := 2.0
-const LIFT_SPEED := TURN_SPEED * LIFT_STEP / Bar.AIM_STEP * LIFT_PACE
-const LIFT_ACCELERATION := TURN_ACCELERATION * LIFT_STEP / Bar.AIM_STEP * LIFT_PACE
-const LIFT_STOP := TURN_STOP * LIFT_STEP / Bar.AIM_STEP * LIFT_PACE
+const LIFT_SPEED := TURN_SPEED * LIFT_SCALE / Bar.AIM_STEP * LIFT_PACE
+const LIFT_ACCELERATION := TURN_ACCELERATION * LIFT_SCALE / Bar.AIM_STEP * LIFT_PACE
+const LIFT_STOP := TURN_STOP * LIFT_SCALE / Bar.AIM_STEP * LIFT_PACE
 ## The sign of a held knob (`_sign_traces`): a line has a point each this many
 ## units.
 const SIGN_STEP := 0.125
@@ -775,11 +775,15 @@ func _direct_fresh_mirror() -> Dictionary:
 	var normal := MirrorRules.normal(fresh)
 	var axis := normal.abs().max_axis_index()
 	var feet := walker.position
-	var pivot := Vector3(snappedf(feet.x, 0.5), feet.y, snappedf(feet.z, 0.5))
-	pivot[axis] = snappedf(feet[axis] + 0.5 * signf(normal[axis]), 0.5)
+	var pivot := feet
+	pivot[axis] = snappedf(feet[axis], 0.5) + 0.5 * signf(normal[axis])
+	var stops := MirrorRules.stops(fresh)
+	for index: int in 3:
+		var limit := MirrorRules.stop_range(index, stops[index], level["limits"])
+		pivot[index] = clampf(MirrorRules.nearest_stop(pivot[index], stops[index]), limit.x, limit.y)
 	fresh["width"] = 3.0
 	fresh["height"] = 3.0
-	fresh["pivot"] = MirrorRules.snapped_pivot(pivot, level["limits"])
+	fresh["pivot"] = pivot
 	return MirrorRules.sync(fresh)
 
 ## Opens the short preview a direct action works in: the walker holds still,
@@ -847,14 +851,22 @@ func _nudge_key(keycode: Key) -> bool:
 	nudge_mirror(axis, 0.5 * direction)
 	return true
 
-## Slides the raised mirror by `amount` along one axis, as one direct change.
+## Slides the raised mirror by about `amount` along one axis, at least to the
+## next stop that way, as one direct change.
 func nudge_mirror(axis: int, amount: float) -> void:
 	if not can_toggle_mirror() or not mirror.get("enabled", false):
 		return
 	var proposal := mirror.duplicate(true)
 	var pivot: Vector3 = proposal["pivot"]
-	pivot[axis] += amount
-	pivot = MirrorRules.snapped_pivot(pivot, level["limits"])
+	var stop := MirrorRules.stops(proposal)[axis]
+	var limit := MirrorRules.stop_range(axis, stop, level["limits"])
+	var way := 1 if amount > 0.0 else -1
+	var next := MirrorRules.step_from(pivot[axis], way, stop)
+	var goal := MirrorRules.nearest_stop(pivot[axis] + amount, stop)
+	goal = clampf(maxf(next, goal) if way > 0 else minf(next, goal), limit.x, limit.y)
+	# A place that a turn left past the last stop does not go back by itself.
+	if (goal - pivot[axis]) * way > 0.0:
+		pivot[axis] = goal
 	if pivot.is_equal_approx(mirror["pivot"]):
 		hud.show_hint("Edge of the placement area.")
 		return
@@ -950,13 +962,17 @@ func lift_by(steps: int, hold: int) -> void:
 		lift_brake = LIFT_ACCELERATION
 		# Pushes that add up past the edge still go as far as the edge.
 		var room := steps
-		while room != 0 and not _lift_allowed(_lift_height() + room * LIFT_STEP):
+		while room != 0 and not _lift_allowed(_lift_stop(room)):
 			room -= signi(steps)
 		if room != 0:
-			_lift_to(_lift_height() + room * LIFT_STEP)
+			_lift_to(_lift_stop(room))
 		if room != steps:
 			_lift_edge()
 		lift_pushed = _lift_height()
+
+## The stop `count` steps from the height that the held lift knob goes to.
+func _lift_stop(count: int) -> float:
+	return MirrorRules.step_from(_lift_height(), count, MirrorRules.stops(preview)[1])
 
 ## The height the held lift knob goes to.
 func _lift_height() -> float:
@@ -971,7 +987,7 @@ func _lift_to(height: float, tick := true) -> void:
 	var pivot: Vector3 = preview["pivot"]
 	pivot.y = height
 	var target := preview.duplicate(true)
-	target["pivot"] = MirrorRules.snapped_pivot(pivot, level["limits"])
+	target["pivot"] = pivot
 	_follow_target(MirrorRules.sync(target), tick)
 
 ## The lift knob pushes against the edge of the placement area: one firm bump
@@ -1074,7 +1090,11 @@ func _release_lift(released: int) -> void:
 	# Measured along the way of the push, so that the next step is up.
 	var shown := (display_preview["pivot"] as Vector3).y * released
 	var farthest := _lift_height() * released
-	var stop := clampf(ceilf(shown / LIFT_STEP - 0.001) * LIFT_STEP, minf(lift_pushed * released, farthest), farthest)
+	var grid := MirrorRules.stops(preview)[1]
+	var next := MirrorRules.nearest_stop(shown * released, grid)
+	if next * released < shown - 0.001:
+		next = MirrorRules.step_from(next, released, grid)
+	var stop := clampf(next * released, minf(lift_pushed * released, farthest), farthest)
 	var speed := lift_speed * released
 	if speed > 0.0 and stop - shown > 0.0001:
 		lift_brake = clampf(speed * speed / (2.0 * (stop - shown)), LIFT_ACCELERATION, LIFT_STOP)
@@ -1087,15 +1107,13 @@ func _release_lift(released: int) -> void:
 func _hold_lift(delta: float) -> void:
 	var lead := LIFT_SPEED * LIFT_SPEED / (2.0 * LIFT_ACCELERATION) + LIFT_SPEED * delta
 	var left := (_lift_height() - (display_preview["pivot"] as Vector3).y) * lift_hold
-	var next := _lift_height() + lift_hold * LIFT_STEP
+	var next := _lift_stop(lift_hold)
 	if lift_speed * lift_hold >= 0.0 and left <= lead and (left <= 0.001 or _lift_allowed(next)):
 		_lift_to(next)
 
 ## Whether the mirror can go to `height`: it is inside the placement area.
 func _lift_allowed(height: float) -> bool:
-	var pivot: Vector3 = preview["pivot"]
-	pivot.y = height
-	return is_equal_approx(MirrorRules.snapped_pivot(pivot, level["limits"]).y, height)
+	return height > float(level["limits"]["min"][1]) - 0.001 and height < float(level["limits"]["max"][1]) + 0.001
 
 ## Whether a press of the lift knob now joins the last lift, as
 ## `turn_joinable` for the turn.
@@ -2209,6 +2227,15 @@ func _drag(point: Vector2) -> void:
 		hud.show_hint("Edge of the placement area.")
 		limit_hint_shown = true
 	var selected: Vector3 = display_target["pivot"]
+	if direct_controls:
+		var stops := MirrorRules.stops(preview)
+		for axis: int in [0, 2]:
+			selected[axis] = Targets.slide_stop(limited[axis], selected[axis], drag_pivot[axis], stops[axis],
+				MirrorRules.stop_range(axis, stops[axis], level["limits"]))
+		var slid := preview.duplicate(true)
+		slid["pivot"] = selected
+		_follow_target(MirrorRules.sync(slid))
+		return
 	for axis: int in 3:
 		selected[axis] = Targets.step(limited[axis], selected[axis], 0.5)
 	var target := preview.duplicate(true)
@@ -2535,7 +2562,8 @@ func _constellation_data(displayed: Dictionary, target: Dictionary, kind: String
 	var destination: Vector3 = target["pivot"]
 	var aim_traces: Array[Dictionary] = []
 	if kind in ["ground","height"]:
-		dots = Targets.position_dots(displayed["pivot"],origin["pivot"],level["limits"],kind == "height")
+		if direct_controls: dots = Targets.stop_dots(displayed["pivot"],origin,level["limits"],kind == "height")
+		else: dots = Targets.position_dots(displayed["pivot"],origin["pivot"],level["limits"],kind == "height")
 	elif kind == "aim":
 		var facings := _aim_sign(displayed, MirrorRules.normalized(origin), MirrorRules.normalized(target))
 		dots = facings["dots"]

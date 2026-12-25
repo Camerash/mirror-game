@@ -17,8 +17,9 @@ is in `VALIDATION.md`. The still-water rules for the surface still stand.
 
 - Since 2026-12-25: the faults of a control review are fixed (`VALIDATION.md`):
   `_near_thin_glass`, `_wait_press`, `_abandon_change`, `_turn_by_key` in
-  `game.gd`. Next, if the owner agrees: fewer stops (the proposed plan in
-  `docs/VISION.md`). The next feel check is on the phone, with the faster lift.
+  `game.gd`. Fewer stops are built as a trial (`MirrorRules.stops`, "Stops" in
+  `GAME_DESIGN.md`): use it, not `snapped_pivot`, for the direct controls.
+  Next: the owner's feel check on the phone.
 - Since 2026-11-20: the world floats (owner; `docs/VISION.md`). The water
   is `FLOAT_GAP` (2 units) below the lowest stone
   (`world/trial_lighting.gd`). Each stone and each copy has a soft shadow

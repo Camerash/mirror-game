@@ -1,7 +1,16 @@
 Entries before commit `b1d2b6d` name studies that were removed. Git history
 keeps them; this log is not rewritten to match.
 
-# Latest check: the faults of the control review — 2026-12-25
+# Latest check: fewer stops for the mirror — 2026-12-25
+
+- Why: the owner found the place dots "too concentrated"; the plan of fewer stops, owner: "Do it".
+- Change: `stops`, `step_from`, `stop_range` in `core/mirror_state.gd`; `slide_stop`, `stop_dots` in `core/mirror_targets.gd`; the slide, the lift, the keys and the first raise in `game.gd`. The speed of the lift is not changed. The classic editor keeps `snapped_pivot`.
+- Measured at 390x844 on "Another way round": 21 dots for a slide (before 45), 15 at a 45 degree turn; one push of the lift is one unit in about 0.58 s; a hold of up to 0.45 s is one step and 0.50 s is two (before 0.30 and 0.35).
+- Tests: `edit_mode_tests` (new: from each stop, the copy of a ground stone is on a stone place, for all turns and tilts but both at 45 degrees), `direct_controls_tests` (new `check_stops`), `level_solvability_tests` (each stage keeps its solution), `mirror_bar_tests`, `step_tests`, `small_fix_tests`, `prompt_tests`, `constellation_tests`, `run_tests` (739 checks with `--fixed-fps 60`, as before the change); no failure. Tests that asked for half a unit of height or sideways now ask for one.
+- "Only the ground" and "Together" now need one push of the lift, not two.
+- Not checked: the feel on a phone.
+
+# Earlier check: the faults of the control review — 2026-12-25
 
 - Why: the owner asked for a review of the controls (three blind reviewers: touch, puzzle reading, code; real pointer events at 390x844), then: "Fix faults first".
 - Change: a pane seen from its edge has a touch area of 44 points (before 4 to 12); a new window size in a hold drops the change (before, the game locked); a tap or a slide during a settle waits (before, lost); Undo in a hold or a settle takes back only that change (before, Z took two and the button none); waiting pushes are dropped with an Undo, a focus loss, a fall or a new stage; two quick lifts near the edge go to the edge; a change made in a fall gives one dark cycle, not two; the lift takes pushes up to 60 degrees from upright; the pale ring of the turn's sign is where the mirror goes to; A, D, W and S turn and tilt; the view changes scale after a slide only when it must.

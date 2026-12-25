@@ -20,7 +20,7 @@ The game plays with the **direct controls** (trial 03 in `GAME_DESIGN.md`):
 | --- | --- | --- |
 | Walk | Short tap on a platform top, through the mirror's glass too | — |
 | Raise / lower the mirror | Mirror button, low in the middle. It opens into the bar; the red button beside the bar lowers the mirror. A lowered mirror keeps its place | M |
-| Move the mirror | Slide on the mirror's glass. The mirror goes under the finger on the ground, in half-unit steps | Arrow keys |
+| Move the mirror | Slide on the mirror's glass. The mirror goes under the finger on the ground, in half steps through the glass and whole steps along it | Arrow keys |
 | Lift the mirror | Hold the lift knob (right of the bar) and push up or down: each short push is one step, and a held push keeps going | Page Up / Page Down |
 | Turn the mirror | Hold the turn knob (left of the bar) and push: each short push is one step of 45°, and a held push keeps going. Push sideways to turn, up to tilt to the sky, down to tilt to the ground | A / D turn, W / S tilt; a held key keeps going |
 | Turn camera | Swipe or drag sideways on empty space | Q / E |

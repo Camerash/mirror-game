@@ -83,15 +83,15 @@ func run() -> void:
 	check(pivot().is_equal_approx(start), "Keys: Left nudges it back")
 	await key(KEY_UP)
 	var up := pivot() - start
-	check(is_equal_approx(up.length(), 0.5) and is_zero_approx(up.y) and is_zero_approx(up.dot(moved)), "Keys: Up nudges along the other ground axis (%s)" % up)
+	check(is_equal_approx(up.length(), 1.0) and is_zero_approx(up.y) and is_zero_approx(up.dot(moved)), "Keys: Up nudges along the other ground axis (%s)" % up)
 	await key(KEY_DOWN)
 	await key(KEY_PAGEUP)
-	check(pivot().is_equal_approx(start + Vector3(0, 0.5, 0)), "Keys: Page Up lifts the mirror half a unit")
+	check(pivot().is_equal_approx(start + Vector3(0, 1, 0)), "Keys: Page Up lifts the mirror one unit")
 	await key(KEY_PAGEDOWN)
 	check(pivot().is_equal_approx(start), "Keys: Page Down lowers it again")
 	game.release_mode = true
 	await key(KEY_PAGEUP)
-	check(pivot().is_equal_approx(start + Vector3(0, 0.5, 0)), "Keys: Page Up still works in the release build")
+	check(pivot().is_equal_approx(start + Vector3(0, 1, 0)), "Keys: Page Up still works in the release build")
 
 	game.queue_free()
 	await frames(2)

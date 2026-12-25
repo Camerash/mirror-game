@@ -1,6 +1,7 @@
 extends SceneTree
 const Game := preload("res://game.gd")
 const Targets := preload("res://core/mirror_targets.gd")
+const Rules := preload("res://core/mirror_state.gd")
 const Gesture := preload("res://ui/world_gesture.gd")
 var game: Node3D
 var checks := 0
@@ -22,11 +23,42 @@ func settle() -> void:
 			return
 	check(false, "Interaction settles and predicts")
 
+## The stops of the direct controls (`Rules.stops`): from each stop, the copy of
+## a ground stone (its middle at a half height) stands on a stone place, but
+## for a mirror that is both turned and tilted 45 degrees.
+func _check_stops() -> void:
+	for turn: int in 8:
+		for tilt: int in 8:
+			var state := Rules.normalized({"enabled": true, "axis": 0, "source": 1, "offset": 0.0, "pivot": Vector3.ZERO})
+			state["yaw"] = turn * PI * 0.25
+			state["pitch"] = tilt * PI * 0.25
+			var normal := Rules.normal(state)
+			if turn % 2 == 1 and tilt % 2 == 1:
+				continue
+			var stops := Rules.stops(state)
+			var good := true
+			for x: int in range(-2, 3):
+				for y: int in range(-2, 3):
+					for z: int in range(-2, 3):
+						var pivot := Vector3(x * stops[0].x + stops[0].y, y * stops[1].x + stops[1].y, z * stops[2].x + stops[2].y)
+						var stone := Vector3(1, -0.5, 2)
+						var copy := stone - 2.0 * (stone - pivot).dot(normal) * normal + Vector3(0, 0.5, 0)
+						good = good and copy.distance_to(copy.round()) < 0.001
+			check(good, "Stops: copies stand on stone places at turn %d, tilt %d" % [turn * 45, tilt * 45])
+	var whole := Vector2(1, 0)
+	check(Rules.step_from(1.0, 1, whole) == 2.0 and Rules.step_from(0.5, 1, whole) == 1.0 and Rules.step_from(0.5, -1, whole) == 0.0, "Stops: a step from between two stops goes to the next one")
+	check(Rules.stop_range(2, whole, {"min": [0, 0, -2.5], "max": [0, 0, 2.5]}) == Vector2(-2, 2), "Stops: the last stop is inside the area")
+	var limit := Vector2(-5, 5)
+	check(Targets.slide_stop(0.5, 0.0, 0.0, whole, limit) == 0.0 and Targets.slide_stop(0.6, 0.0, 0.0, whole, limit) == 1.0, "Stops: a slide goes to a whole stop just past the middle")
+	check(Targets.slide_stop(0.7, 0.5, 0.5, whole, limit) == 0.5 and Targets.slide_stop(0.9, 0.5, 0.5, whole, limit) == 1.0 and Targets.slide_stop(0.6, 0.0, 0.5, whole, limit) == 0.5,
+		"Stops: a slide can come back to a half place where it began")
+
 func _run() -> void:
 	check(Targets.step(0.29, 0.0, 0.5) == 0.0, "Snap hysteresis retains current target near midpoint")
 	check(Targets.step(0.31, 0.0, 0.5) == 0.5, "Crossing the threshold selects next target")
 	check(Targets.step(0.21, 0.5, 0.5) == 0.5 and Targets.step(0.19, 0.5, 0.5) == 0, "Reverse travel uses the same hysteresis")
 	check(Targets.step(0.123, 0, 0) == 0.123, "No snap keeps continuous targets")
+	_check_stops()
 	var gesture := Gesture.new()
 	var actions: Array[String] = []
 	gesture.action_requested.connect(func(action: String, _value: Variant) -> void: actions.append(action))

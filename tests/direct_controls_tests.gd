@@ -133,12 +133,12 @@ func knob(index: int) -> Vector2:
 func slide(axis: int, units: float) -> void:
 	## A glass slide (x or z) is held, dragged until the mirror goes `units`
 	## along one axis, and let go. The lift knob (y) is held, pushed once for
-	## each step of height, and let go.
+	## each unit of height, and let go.
 	var start: Vector2 = game.bar.centre
 	var kind := "lift" if axis == 1 else "move"
 	game.begin_grip(kind, start)
 	if axis == 1:
-		for step: int in roundi(absf(units) / game.LIFT_STEP):
+		for step: int in roundi(absf(units)):
 			game.lift_by(int(signf(units)), 0)
 	else:
 		var pivot: Vector3 = game.mirror["pivot"]
@@ -229,6 +229,7 @@ func run() -> void:
 	await check_stay_and_fall()
 	await check_camera_stays()
 	await check_keyboard()
+	await check_stops()
 	await check_classic_toggle()
 	game.queue_free()
 	await frames(1)
@@ -329,11 +330,11 @@ func check_lift_knob() -> void:
 	await frames(6)
 	mouse_button(start + Vector2(0, -12), false)
 	await direct_settled()
-	check(pivot().is_equal_approx(before + Vector3(0, 0.5, 0)), "Lift: one push up raises the mirror one step, and nothing else")
-	await nudge(Vector2.UP, 2, 1)
-	check(pivot().is_equal_approx(before + Vector3(0, 1.5, 0)), "Lift: two pushes up in one hold are two steps")
-	await nudge(Vector2.DOWN, 3, 1)
-	check(pivot().is_equal_approx(before), "Lift: pushes down lower it again")
+	check(pivot().is_equal_approx(before + Vector3(0, 1, 0)), "Lift: one push up raises the mirror one unit, and nothing else")
+	await nudge(Vector2.DOWN, 2, 1)
+	check(pivot().is_equal_approx(before - Vector3(0, 1, 0)), "Lift: two pushes down in one hold are two steps")
+	await nudge(Vector2.UP, 1, 1)
+	check(pivot().is_equal_approx(before), "Lift: a push up raises it again")
 	check("lower" in events, "Lift: lowering the mirror reports lower")
 	var changes: int = game.history.size()
 	await nudge(Vector2.RIGHT, 1, 1)
@@ -372,8 +373,8 @@ func check_glass_slide() -> void:
 	# One slide changes both ground axes.
 	before = pivot()
 	start = glass_point()
-	await drag(start, start + ground_travel(Vector3(1.0, 0, 0.5)))
-	check(pivot().is_equal_approx(before + Vector3(1, 0, 0.5)), "Glass: one slide moves along X and Z and keeps the height")
+	await drag(start, start + ground_travel(Vector3(0.5, 0, 1.0)))
+	check(pivot().is_equal_approx(before + Vector3(0.5, 0, 1)), "Glass: one slide moves along X and Z and keeps the height")
 	game.undo()
 	await direct_settled()
 	game.undo()
@@ -652,8 +653,7 @@ func check_held_lift() -> void:
 		speed_was = game.lift_speed
 		rest += 1
 	var end := (game.display_preview["pivot"] as Vector3).y
-	var step: float = game.LIFT_STEP
-	var next := height + ceilf((released - height) / step - 0.001) * step
+	var next := height + ceilf(released - height - 0.001)
 	check(is_equal_approx(end, next) and firmest <= game.LIFT_STOP + 0.01,
 		"Held lift: when the push ends, the mirror stops on the step it goes to (%.2f units on, braking at most %.1f)" % [end - released, firmest])
 	check(not game.lift_edge and not game.limit_hint_shown, "Held lift: no bump and no edge hint inside the area")
@@ -691,7 +691,30 @@ func check_joined_lift() -> void:
 		"Joined lift: a press while the lift still moves joins it and keeps its speed")
 	game.end_grip("lift")
 	await direct_settled()
-	check(game.history.size() == history_at + 1 and is_equal_approx(pivot().y, height + 1.0), "Joined lift: the two steps apply as one change")
+	check(game.history.size() == history_at + 1 and is_equal_approx(pivot().y, height + 2.0), "Joined lift: the two steps apply as one change")
+
+
+func check_stops() -> void:
+	## Half steps only through the glass (owner, 2026-12-25). A turn never moves
+	## the mirror, and then only the axis that moves goes to a new stop.
+	await load_stage("14_turn")
+	await press_mirror_button()
+	var start := pivot()
+	check(is_equal_approx(start.x, 0.5) and start.is_equal_approx(Vector3(0.5, 0, 0)), "Stops: the first raise stands on a stop")
+	await nudge(Vector2.RIGHT, 2, 0)
+	check(pivot().is_equal_approx(start), "Stops: a quarter turn leaves the mirror on its half place")
+	await nudge(Vector2.UP, 1, 1)
+	check(pivot().is_equal_approx(start + Vector3.UP), "Stops: a lift then does not move it on the ground")
+	game.nudge_mirror(0, 0.5)
+	await direct_settled()
+	check(pivot().is_equal_approx(Vector3(1, 1, 0)), "Stops: the next step along the glass goes to the next whole place")
+	await nudge(Vector2.UP, 2, 0)
+	check(MirrorRules.horizontal(game.mirror), "Stops: the mirror lies flat")
+	await nudge(Vector2.UP, 1, 1)
+	check(is_equal_approx(pivot().y, 1.5), "Stops: a flat mirror lifts by half a unit")
+	await nudge(Vector2.DOWN, 2, 0)
+	await nudge(Vector2.DOWN, 1, 1)
+	check(is_equal_approx(pivot().y, 1.0), "Stops: upright again, a push down from a half height goes to the whole one below")
 
 
 func check_level_ring() -> void:

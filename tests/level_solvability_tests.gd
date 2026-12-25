@@ -222,12 +222,12 @@ func press_mirror_button() -> void:
 func slide(axis: int, units: float) -> void:
 	## A glass slide (x or z) is held, dragged until the mirror goes `units`
 	## along one axis, and let go. The lift knob (y) is held, pushed once for
-	## each step of height, and let go.
+	## each unit of height, and let go.
 	var start: Vector2 = game.bar.centre
 	var kind := "lift" if axis == 1 else "move"
 	game.begin_grip(kind, start)
 	if axis == 1:
-		for step: int in roundi(absf(units) / game.LIFT_STEP):
+		for step: int in roundi(absf(units)):
 			game.lift_by(int(signf(units)), 0)
 	else:
 		var pivot: Vector3 = game.mirror["pivot"]

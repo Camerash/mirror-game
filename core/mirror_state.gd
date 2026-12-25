@@ -100,6 +100,46 @@ static func snapped_pivot(pivot: Vector3, limits: Dictionary) -> Vector3:
 		pivot[axis] = clampf(snappedf(pivot[axis], 0.5), ceilf(float(limits["min"][axis]) * 2) * 0.5, floorf(float(limits["max"][axis]) * 2) * 0.5)
 	return pivot
 
+## Where a mirror that faces as `state` does can stop with the direct controls:
+## for each axis, the space between two stops (x) and the place of one (y).
+## A copy moves only when the mirror moves through its glass, so an upright or
+## a flat mirror has half steps on the axis that it faces and whole steps along
+## the glass. The ground stones have their middles at half heights: a mirror
+## tilted 45 degrees puts their copies on stone places at a whole height only
+## from a half place along its facing. At 45 degrees on the ground, whole
+## places do that. Turned and tilted 45 degrees, no place does.
+static func stops(state: Dictionary) -> Array[Vector2]:
+	var facing := normal(state).abs()
+	var result: Array[Vector2] = [Vector2(1, 0), Vector2(1, 0), Vector2(1, 0)]
+	for axis: int in 3:
+		if facing[axis] > 0.999:
+			result[axis].x = 0.5
+		elif axis != 1 and facing[axis] > 0.001 and facing.y > 0.001 and facing[2 - axis] < 0.001:
+			result[axis].y = 0.5
+	return result
+
+static func on_stop(value: float, stop: Vector2) -> bool:
+	return absf(value - nearest_stop(value, stop)) < 0.001
+
+static func nearest_stop(value: float, stop: Vector2) -> float:
+	return roundf((value - stop.y) / stop.x) * stop.x + stop.y
+
+## The stop `count` steps from `value` (down when negative). From a place
+## between two stops, the first step goes to the next stop that way.
+static func step_from(value: float, count: int, stop: Vector2) -> float:
+	if count == 0:
+		return value
+	var place := (value - stop.y) / stop.x
+	var from := roundf(place)
+	if not on_stop(value, stop):
+		from = floorf(place) if count > 0 else ceilf(place)
+	return (from + count) * stop.x + stop.y
+
+## The first and the last stop inside the placement area on `axis`.
+static func stop_range(axis: int, stop: Vector2, limits: Dictionary) -> Vector2:
+	return Vector2(ceilf((float(limits["min"][axis]) - stop.y) / stop.x - 0.001) * stop.x + stop.y,
+		floorf((float(limits["max"][axis]) - stop.y) / stop.x + 0.001) * stop.x + stop.y)
+
 static func resized(state: Dictionary, dimension: String, length: float) -> Dictionary:
 	# Derive from the gesture's initial state: the negative edge stays fixed.
 	var result := state.duplicate(true)

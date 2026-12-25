@@ -1092,20 +1092,17 @@ styles and words.
      copies on the stone places when x and z are both whole or both half. A
      mirror tilted 45 degrees does so at a whole height only when its place
      along the facing is half. Turned and tilted 45 degrees, it never does.
-  PROPOSED PLAN (2026-12-25, not built; the owner chose "Fix faults first").
+  BUILT AS A TRIAL (2026-12-25, owner: "Do it"; the feel on the phone is open).
   Upright and square: half through the glass, whole along it. Upright at 45
   degrees: whole. Tilted 45 degrees: half places (n + 0.5) along the facing,
   whole for the rest. Flat: half in height, whole on the ground. A turn never
   moves the mirror; only the axis that then moves goes to a new stop. One
   lift push is 1 unit in about 0.6 s, half a unit for a flat mirror.
-  TRIAL PROOF (scratch, nothing built): half steps only through the glass,
+  EARLIER PROOF (scratch): half steps only through the glass,
   whole steps along the glass. On "Another way round" the move shows 21
   dots (now 45), in rows across the glass, and the lift 2 (now 5). The
   stops through the glass keep their spacing. Review:
-  `test-output/polish/stops/stops-turn.jpg` (git-ignored). Open, for a
-  plan: where the first raise stands sideways; stones on half places; the
-  45 degree facings and tilts; the lift feel with whole steps. The owner
-  decides.
+  `test-output/polish/stops/stops-turn.jpg` (git-ignored).
 - OPEN (2026-11-19): a warning before a fall. Owner: "would be nice but it
   depends on how we achieve it. Don't want it to hinder the puzzle
   experience." OPEN: what a block that comes onto her does (now: dark, then

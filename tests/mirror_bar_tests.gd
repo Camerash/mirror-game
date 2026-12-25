@@ -296,13 +296,13 @@ func check_bar(size: Vector2i) -> void:
 		"%s: the bar has two knobs, turn to the left and lift to the right" % label)
 
 	# The lift knob works as the turn knob (owner, 2026-11-25): out and back
-	# to the press twice, up, is two steps of half a unit; a push to the side
+	# to the press twice, up, is two steps of one unit; a push to the side
 	# gives none.
 	pivot = game.mirror["pivot"]
 	var from := knob(1)
 	await path(from, [from + Vector2(0, -24), from, from + Vector2(0, -24), from])
 	var moved: Vector3 = game.mirror["pivot"] - pivot
-	check(is_equal_approx(moved.y, 1.0) and is_zero_approx(moved.x) and is_zero_approx(moved.z), "%s: two pushes up of the lift knob lift by 1 and nothing else" % label)
+	check(is_equal_approx(moved.y, 2.0) and is_zero_approx(moved.x) and is_zero_approx(moved.z), "%s: two pushes up of the lift knob lift by 2 and nothing else" % label)
 	await path(from, [from + Vector2(24, 0), from])
 	check((game.mirror["pivot"] as Vector3).is_equal_approx(pivot + moved), "%s: a push to the side of the lift knob changes nothing" % label)
 

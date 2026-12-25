@@ -12,6 +12,18 @@ static func step(value: float, current: float, increment: float) -> float:
 		return current
 	return snappedf(value, increment)
 
+## The stop under a slide on one axis (`Rules.stops`). `current` is the stop it
+## has now, and it keeps that a little past the middle between two stops.
+## `origin` is where the slide began: that place is a stop too, also when a
+## turn left the mirror between two stops.
+static func slide_stop(value: float, current: float, origin: float, stop: Vector2, limit: Vector2) -> float:
+	var between := not Rules.on_stop(origin, stop)
+	if absf(value - current) <= (0.3 if between and is_equal_approx(current, origin) else stop.x * 0.5 + 0.05):
+		return current
+	if between and absf(value - origin) < 0.2:
+		return origin
+	return clampf(Rules.nearest_stop(value, stop), limit.x, limit.y)
+
 static func interpolate(start: Dictionary, finish: Dictionary, weight: float) -> Dictionary:
 	var result := finish.duplicate(true)
 	result["pivot"] = (start["pivot"] as Vector3).lerp(finish["pivot"], weight)
@@ -49,6 +61,30 @@ static func _steps(centre: float, low: float, high: float) -> Array[float]:
 	var last := floori(minf(high, centre+GUIDE_RADIUS)*2.0)
 	for index: int in range(first,last+1): result.append(float(index)*0.5)
 	return result
+
+## The dots of the direct controls: the stops that a slide or a lift from
+## `origin` can go to. The place where it began is one of them.
+static func stop_dots(displayed: Vector3, origin: Dictionary, limits: Dictionary, vertical: bool) -> Array[Dictionary]:
+	var stops := Rules.stops(origin)
+	var start: Vector3 = origin["pivot"]
+	var places: Array[PackedFloat32Array] = []
+	for axis: int in 3:
+		var list := PackedFloat32Array([start[axis]])
+		if (axis == 1) == vertical:
+			var limit := Rules.stop_range(axis, stops[axis], limits)
+			var place := maxf(limit.x, Rules.nearest_stop(displayed[axis] - GUIDE_RADIUS, stops[axis]))
+			while place <= minf(limit.y, displayed[axis] + GUIDE_RADIUS):
+				if not is_equal_approx(place, start[axis]):
+					list.append(place)
+				place += stops[axis].x
+		places.append(list)
+	var dots: Array[Dictionary] = []
+	for x: float in places[0]:
+		for y: float in places[1]:
+			for z: float in places[2]:
+				var point := Vector3(x, y, z)
+				_append_dot(dots, point, point.distance_to(displayed))
+	return dots
 
 static func _append_dot(dots: Array[Dictionary], point: Vector3, distance: float) -> void:
 	var weight := spatial_weight(distance)
