@@ -358,6 +358,7 @@ func _setup_scene() -> void:
 	add_child(goal_root)
 	add_child(meeting)
 	add_child(two_lights)
+	two_lights.landed.connect(func(at: Vector3) -> void: ice.ring(at))
 	add_child(walker)
 	add_child(sweep)
 	sweep.finished.connect(_finish_sweep)
@@ -799,7 +800,8 @@ func toggle_mirror() -> void:
 			var passed := clampf(inverse_lerp(middle - reach, middle + reach, up.dot(feet)), 0.0, 1.0)
 			_direct_wait = maxf(Motion.time_at("reveal", passed if proposal["enabled"] else 1.0 - passed) - float(APPLY_STEPS) / Engine.physics_ticks_per_second, 0.0)
 		# The pane disturbs the water where it rises or sinks.
-		ice.ring(proposal["pivot"])
+		if not two_lights.active:
+			ice.ring(proposal["pivot"])
 		if proposal["enabled"]:
 			sheet.rise()
 			_hold_up_hand_mirror()
@@ -813,7 +815,9 @@ func _hold_up_hand_mirror() -> void:
 	var visual := walker.character_visual
 	if visual == null or visual.player == null:
 		return
-	visual.play_action("Raise")
+	# At the ring she already holds it up.
+	if not two_lights.active or visual.action != "Raise":
+		visual.play_action("Raise")
 	var lower := create_tween()
 	lower.tween_interval(Motion.duration("reveal"))
 	lower.tween_callback(func() -> void:
@@ -2030,7 +2034,7 @@ func _unhandled_input(event: InputEvent) -> void:
 
 func _process(delta: float) -> void:
 	meeting.follow(_display_state(), mirror, phase != "preview" and pending.is_empty(), walker.character_visual, delta)
-	two_lights.follow(_display_state(), walker.character_visual, meeting.sister if meeting.active and meeting.sister != null and meeting.sister.visible else null, meeting.active and meeting.aligned(mirror), _at_ring_with_mirror_down(), meeting.face, delta)
+	two_lights.follow(_display_state(), walker.character_visual, meeting, meeting.active and meeting.aligned(mirror), _at_ring_with_mirror_down(), meeting.face, delta)
 	_turn_display(delta)
 	gesture.advance(delta)
 	_run_waiting_press(delta)

@@ -18,6 +18,9 @@ void vertex() {
 }
 
 void fragment() {
+	if (in_glass && through_glass(world, CAMERA_POSITION_WORLD) > 0.0) {
+		discard;
+	}
 	vec2 p = world.xz;
 	float t = ice_time;
 	// Long, slow ripples: a slope, not a texture.
@@ -56,6 +59,8 @@ void fragment() {
 	float along = smoothstep(-0.25, 0.9, at.z) * (1.0 - smoothstep(max(front - 1.3, 0.0), front + 0.5, at.z));
 	float across = 1.0 - smoothstep(pane_reach.x * 0.45, pane_reach.x + 0.9, abs(at.x));
 	float pool = open * smoothstep(0.2, 1.5, front) * along * across;
+	// Whole in the glass, faint around it.
+	pool *= through_glass(world, CAMERA_POSITION_WORLD) > 0.0 ? 1.0 : 0.45;
 	// Low sun on dark water: a sheen in the ripples and on the mist, not paint.
 	float sheen = 0.10 + 0.30 * smoothstep(0.02, 0.34, slope.x + slope.y) + 0.22 * smoothstep(0.42, 0.75, bank);
 	seen = mix(seen, seen * vec3(1.14, 1.02, 0.92), pool * 0.4);

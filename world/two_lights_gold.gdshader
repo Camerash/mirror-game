@@ -16,8 +16,8 @@ void vertex() {
 
 void fragment() {
 	vec3 at = at_pane(world);
-	bool lit = beside(at) && at.z > 0.0 && at.z < edge_of(world);
-	if (reflection != lit) {
+	int morning = reflection ? in_morning(world, CAMERA_POSITION_WORLD, FRAGCOORD.xy) : 0;
+	if (reflection ? morning == 0 : taken(world, CAMERA_POSITION_WORLD, FRAGCOORD.xy)) {
 		discard;
 	}
 	float worn = 0.55 + 0.75 * smoothstep(0.15, 0.85, noise31(world * vec3(17.0, 3.0, 17.0))) * (0.6 + 0.4 * noise31(world * 60.0));
@@ -27,7 +27,7 @@ void fragment() {
 	gold *= 0.85 + lip * 0.9;
 	vec3 seen = gold * vec3(0.40, 0.46, 0.58);
 	if (reflection) {
-		seen = gold * vec3(1.65, 1.25, 0.90);
+		seen = mix(seen, gold * vec3(1.65, 1.25, 0.90), dawn);
 	} else {
 		seen += gold * morning_color * spill(at, vec3(0.0, 1.0, 0.0)) * 1.5;
 		seen *= 1.0 - contact(world) * 0.5;

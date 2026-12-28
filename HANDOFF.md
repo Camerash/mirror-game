@@ -24,6 +24,9 @@ is in `VALIDATION.md`. The still-water rules for the surface still stand.
   stage, the bridge (`levels/24_bridge.json`, first with `-- --meet`), as a
   proof in the engine: `docs/art/two-lights.md`. Wait for the owner's word on
   it. Do not make more places or puzzle stages until then.
+  The owner loves the style (2026-12-28). On trial there now: the glass shows a
+  true reflection all the way from her hand to the ground, and outside the
+  glass the other side is a memory in the mist, real where she walks.
 - Since 2026-12-28: the owner finds the stages dull, the play not intuitive
   enough and the art in need of work, and wants one stage refined first, then
   the rest. Direction on trial: the mirror completes what is broken. The

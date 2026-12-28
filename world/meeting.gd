@@ -111,11 +111,24 @@ func follow(shown: Dictionary, mirror: Dictionary, still: bool, her: CharacterVi
 	material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA if material.albedo_color.a < 0.999 else BaseMaterial3D.TRANSPARENCY_DISABLED
 	material.emission_energy_multiplier = 0.2 * material.albedo_color.a
 	_warmth.light_energy = 0.8 * material.albedo_color.a
+	if plain:
+		# `TwoLights` shows her reflection there, in the glass itself.
+		return
 	var here := still and her != null and aligned(mirror) and _in_reach(mirror, her.global_position)
 	if here and sister == null:
 		_make_sister()
 	_come(move_toward(_shown, 1.0, delta / COME_SECONDS) if here else 0.0)
 	if here:
+		sister.global_transform = reflection * her.global_transform
+		_mimic(her)
+
+## Shows her reflection by a glass that stands anywhere, as in a place that is
+## drawn as a set. Without `her` the glass is empty.
+func reflect(her: CharacterVisual, reflection: Transform3D) -> void:
+	if her != null and sister == null:
+		_make_sister()
+	_come(1.0 if her != null else 0.0)
+	if her != null:
 		sister.global_transform = reflection * her.global_transform
 		_mimic(her)
 
@@ -138,10 +151,13 @@ static func _on_pane(mirror: Dictionary, point: Vector3) -> Vector3:
 static func _beside(mirror: Dictionary, at: Vector3) -> bool:
 	return absf(at.x) <= float(mirror.get("width", 3.0)) * 0.5 and absf(at.y) <= float(mirror.get("height", 3.0)) * 0.5
 
-static func _reflection(mirror: Dictionary) -> Transform3D:
-	var n := Rules.normal(mirror).normalized()
+static func reflection_by(plane: Vector3, on: Vector3) -> Transform3D:
+	var n := plane.normalized()
 	var turned := Basis(Vector3.RIGHT - n * 2.0 * n.x, Vector3.UP - n * 2.0 * n.y, Vector3.BACK - n * 2.0 * n.z)
-	return Transform3D(turned, n * 2.0 * n.dot(mirror["pivot"] as Vector3))
+	return Transform3D(turned, n * 2.0 * n.dot(on))
+
+static func _reflection(mirror: Dictionary) -> Transform3D:
+	return reflection_by(Rules.normal(mirror), mirror["pivot"])
 
 func _make_sister() -> void:
 	sister = CharacterVisual.new()

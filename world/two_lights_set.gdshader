@@ -7,6 +7,9 @@ render_mode unshaded, cull_disabled, shadows_disabled;
 
 uniform sampler2D light : source_color, filter_linear_mipmap_anisotropic, repeat_disable;
 uniform float scale = 1.0;
+// The other light, for a reflection where the sun has not risen yet.
+uniform sampler2D dusk_light : source_color, filter_linear_mipmap_anisotropic, repeat_disable;
+uniform float dusk_scale = 1.0;
 uniform bool reflection = false;
 uniform float water = -1.7;
 uniform vec3 mist : source_color = vec3(0.2, 0.26, 0.36);
@@ -26,9 +29,13 @@ void vertex() {
 
 void fragment() {
 	vec3 at = at_pane(world);
-	float edge = edge_of(world);
-	bool lit = beside(at) && at.z > 0.0 && at.z < edge;
-	if (world.y < water - 0.02 || reflection != lit) {
+	int morning = 0;
+	if (reflection) {
+		morning = in_morning(world, CAMERA_POSITION_WORLD, FRAGCOORD.xy);
+		if (morning == 0 || !in_glass && world.y < water - 0.02) {
+			discard;
+		}
+	} else if (world.y < water - 0.02 || taken(world, CAMERA_POSITION_WORLD, FRAGCOORD.xy)) {
 		discard;
 	}
 	vec3 seen = texture(light, UV).rgb * scale;
@@ -42,8 +49,10 @@ void fragment() {
 		seen *= 1.0 - contact(world) * 0.90;
 		// First sun: gold, and never so bright that the snow loses its shape.
 		seen *= vec3(0.86, 0.75, 0.63);
-		// Where the morning is still coming, its edge burns.
-		seen += morning_color * 2.2 * exp(-(edge - at.z) * 16.0) * (1.0 - step(pane_reach.z, front));
+		if (dawn < 1.0) {
+			vec3 before = texture(dusk_light, UV).rgb * dusk_scale * vec3(1.14, 1.12, 1.10) * (1.0 - contact(world) * 0.92);
+			seen = mix(before, seen, dawn);
+		}
 	} else {
 		seen *= vec3(1.14, 1.12, 1.10) * (1.0 - contact(world) * 0.92);
 		seen *= 1.0 - 0.42 * figure_shade(world + up * 0.01, normalize(dusk_way), 1.2, 0.20) * clamp(up.y, 0.0, 1.0);
@@ -71,8 +80,22 @@ void fragment() {
 		seen = (reflection ? vec3(0.300, 0.205, 0.135) : vec3(0.070, 0.082, 0.110)) * (0.80 + 0.40 * noise31(vec3(SCREEN_UV * 60.0, 1.0)));
 	}
 	// The foot of the place goes into the mist on the water.
-	float low = 1.0 - smoothstep(water, water + 0.75, world.y + (noise31(world * 2.5 + vec3(TIME * 0.05, 0.0, 0.0)) - 0.5) * 0.35);
+	float low = in_glass && reflection ? 0.0 : 1.0 - smoothstep(water, water + 0.75, world.y + (noise31(world * 2.5 + vec3(TIME * 0.05, 0.0, 0.0)) - 0.5) * 0.35);
 	vec3 air = reflection ? mix(mist, morning_color * vec3(0.62, 0.50, 0.46), 0.75) : mist;
-	seen = mix(seen, air, low * 0.62);
+	seen = mix(seen, air, low * (morning == 2 ? 0.25 : 0.62));
+	if (morning == 2) {
+		// The memory is thin: the dusk behind it shows through, less near the
+		// glass, where its light still warms the stone.
+		float out_of = length(vec3(max(abs(at.x) - glass.x, 0.0), at.y * 0.3, at.z));
+		vec3 warm_haze = vec3(0.150, 0.150, 0.190) + morning_color * 0.075 * exp(-out_of * 0.5);
+		vec3 thin = warm_haze + seen * vec3(0.98, 0.90, 0.88) * mix(0.24, 0.50, exp(-out_of * 0.42));
+		// The water keeps less of it, and stays dark.
+		if (CAMERA_POSITION_WORLD.y < water) {
+			thin = seen * vec3(0.62, 0.56, 0.56) + vec3(0.020, 0.028, 0.045);
+		}
+		seen = mix(thin, seen, made_real(at));
+		// Where the morning is still coming, it is all light.
+		seen += morning_color * 1.3 * exp(-behind_edge(at, world) * 6.0);
+	}
 	ALBEDO = film(seen);
 }

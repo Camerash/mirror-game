@@ -11,6 +11,7 @@ extends Node3D
 const Rules := preload("res://core/mirror_state.gd")
 const Geometry := preload("res://core/world_geometry.gd")
 const CharacterVisual := preload("res://world/character_visual.gd")
+const Meeting := preload("res://world/meeting.gd")
 const Ice := preload("res://world/ice.gd")
 const Motion := preload("res://ui/motion/motion.gd")
 const SetShader := preload("res://world/two_lights_set.gdshader")
@@ -19,6 +20,7 @@ const AirShader := preload("res://world/two_lights_air.gdshader")
 const FigureShader := preload("res://world/two_lights_figure.gdshader")
 const SilverShader := preload("res://world/two_lights_silver.gdshader")
 const PaneShader := preload("res://world/two_lights_pane.gdshader")
+const BeyondShader := preload("res://world/two_lights_beyond.gdshader")
 const GoldShader := preload("res://world/two_lights_gold.gdshader")
 const NOISES := "res://assets/sets/noise.png"
 const MirrorScene := "res://assets/sets/hand_mirror.glb"
@@ -31,9 +33,12 @@ const SETS := {
 }
 ## The glass above the mirror's foot: half its width, and its height.
 const GLASS := Vector2(0.6, 1.86)
-## The mirror grows from her hand, then the morning comes out of it.
-const GROW_SECONDS := 0.9
-const DAWN_SECONDS := 1.7
+## The mirror leaves her hand, grows and stands down; the sun rises in it; then
+## the morning comes out of it.
+const GROW_SECONDS := 1.25
+const DAWN_SECONDS := 2.0
+## The part of the growing after which it stands on the ground.
+const LANDS := 0.86
 const CLOSE_SECONDS := 0.55
 const TAP_SECONDS := 0.9
 ## The mirror in her hand before it grows: its size, and how fast she lifts it.
@@ -41,6 +46,25 @@ const HAND_SIZE := 0.165
 const LIFT_SECONDS := 0.5
 ## Her clothes for the figure shader: the kind of cloth by material name.
 const CLOTH := {"Beanie": 1, "Hair": 2, "Skin": 3}
+
+## Turns her head to the glass that she holds. Her sister has one too, so that the
+## two do the same.
+class Look extends SkeletonModifier3D:
+	## The way to the glass from straight ahead, and how much she looks there.
+	var way := 0.0
+	var much := 0.0
+
+	func _process_modification() -> void:
+		var skeleton := get_skeleton()
+		var bone := skeleton.find_bone("Head_2") if skeleton != null else -1
+		if bone < 0 or much <= 0.0:
+			return
+		var pose := skeleton.get_bone_global_pose(bone)
+		var ahead := pose.basis * skeleton.get_bone_global_rest(bone).basis.inverse() * Vector3.BACK
+		pose.basis = Basis(Vector3.UP, angle_difference(atan2(ahead.x, ahead.z), way) * much) * pose.basis
+		skeleton.set_bone_global_pose(bone, pose)
+
+signal landed(at: Vector3)
 
 var active := false
 var height := -1.7
@@ -58,18 +82,37 @@ var _dressed := {}
 var _state := {}
 var _open := 0.0
 var _front := 0.0
+var _out := 0.0
 var _whole := 0.0
 var _held := 0.0
 var _lifted := false
 var _hand: BoneAttachment3D
 var _face := Vector3.FORWARD
+var _let_go := Vector3.ZERO
+var _looks := {}
+var _way := 0.0
 var _time := 0.0
 var _tap := Vector4()
+## The glass as drawn: the way out of its far side, and what it shows.
+var _facing := Vector3.BACK
+var _beyond: MeshInstance3D
+var _clear := 0.0
+var _dawn := 0.0
+var _landed := false
+var _puff := _snow_puff()
+## In her hand the glass first shows her as she is, in the dusk. While she looks,
+## the first light comes into it.
+const GLEAM := 0.85
+const GLEAM_SECONDS := 3.0
+var _gleam := 0.0
+## How much of her reflection is in the glass.
+var _shown := 0.0
 var _water: ShaderMaterial
 
 func _ready() -> void:
 	add_child(_place)
 	add_child(_air)
+	add_child(_puff)
 	_air.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	visible = false
 
@@ -86,10 +129,18 @@ func show_place(level: Dictionary, ice: Ice) -> void:
 	_hers.clear()
 	_sisters.clear()
 	_dressed.clear()
+	for look: Variant in _looks.values():
+		if is_instance_valid(look):
+			(look as Node).queue_free()
+	_looks.clear()
 	_state = {}
 	_open = 0.0
 	_front = 0.0
+	_out = 0.0
+	_landed = false
 	_whole = 0.0
+	_gleam = 0.0
+	_shown = 0.0
 	_held = 0.0
 	_lifted = false
 	active = has_set(level)
@@ -115,6 +166,9 @@ func show_place(level: Dictionary, ice: Ice) -> void:
 				var name := "morning" if side == 1 else "dusk"
 				material.set_shader_parameter("light", load(path + name + ".webp"))
 				material.set_shader_parameter("scale", _set[name])
+				if side == 1:
+					material.set_shader_parameter("dusk_light", load(path + "dusk.webp"))
+					material.set_shader_parameter("dusk_scale", _set["dusk"])
 				material.set_shader_parameter("water", height)
 			copy.material_override = material
 			_place.add_child(copy)
@@ -126,6 +180,12 @@ func show_place(level: Dictionary, ice: Ice) -> void:
 		part.material_override = _material(PaneShader if glass else SilverShader)
 		part.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		part.layers = 1 if glass else 1 | Ice.MIRRORED_LAYER
+		if glass:
+			_beyond = part.duplicate()
+			_beyond.material_override = _material(BeyondShader)
+			_beyond.material_override.render_priority = -1
+			_beyond.material_override.set_shader_parameter("water", height)
+			part.add_sibling(_beyond)
 	_place.add_child(_mirror)
 	_mirror.visible = false
 	var box := BoxMesh.new()
@@ -171,12 +231,13 @@ func ground_under(origin: Vector3, way: Vector3) -> Vector3:
 func answer_tap(point: Vector3) -> void:
 	_tap = Vector4(point.x, point.y + lift(point), point.z, 1.0)
 
-## `shown` is the mirror as drawn. `sister` is her sister, when they meet.
+## `shown` is the mirror as drawn. `meeting` has her sister, who is her
+## reflection here.
 ## `there` is true while she stands where the mirror belongs and has not raised
 ## it: she lifts it, and the morning shows in it. `face` is the way to the glass;
 ## she turns a little to the right of the picture, so that the small glass is
 ## seen, and later her sister's face.
-func follow(shown: Dictionary, her: CharacterVisual, sister: CharacterVisual, whole: bool, there: bool, face: Vector3, delta: float) -> void:
+func follow(shown: Dictionary, her: CharacterVisual, meeting: Meeting, whole: bool, there: bool, face: Vector3, delta: float) -> void:
 	if not active:
 		return
 	_time += delta
@@ -187,19 +248,21 @@ func follow(shown: Dictionary, her: CharacterVisual, sister: CharacterVisual, wh
 		_state = shown.duplicate()
 	if enabled:
 		_open = move_toward(_open, 1.0, delta * Motion.speed / GROW_SECONDS)
-		if _open > 0.55:
-			_front = move_toward(_front, Rules.depth(_state) + 0.01, delta * Motion.speed * Rules.depth(_state) / DAWN_SECONDS)
+		if _open >= 1.0:
+			_out = move_toward(_out, 1.0, delta * Motion.speed / DAWN_SECONDS)
 	else:
-		_front = move_toward(_front, 0.0, delta * Motion.speed * 9.0 / CLOSE_SECONDS)
-		if _front < 0.4:
+		_out = move_toward(_out, 0.0, delta * Motion.speed / CLOSE_SECONDS)
+		if _out < 0.2:
 			_open = move_toward(_open, 0.0, delta * Motion.speed / CLOSE_SECONDS)
+	# It wells up slowly at the glass, then runs along the place.
+	_front = (Rules.depth(_state) + 0.01) * pow(_out, 1.7) if _out > 0.0 else 0.0
 	_whole = move_toward(_whole, 1.0 if whole and _front > 0.6 else 0.0, delta * 1.6)
 	if her != null:
 		her.position.y = lift(her.global_position * Vector3(1, 0, 1))
 		if not _dressed.has(her):
 			_dress(her, _hers, false)
 		if there or enabled and her.action == "Raise":
-			var look := face + (get_viewport().get_camera_3d().global_basis.x * (1.5 if there else 1.0))
+			var look := face + (get_viewport().get_camera_3d().global_basis.x * lerpf(2.6, 1.0, smoothstep(0.3, 1.0, _open)))
 			her.rotation.y = lerp_angle(her.rotation.y, atan2(look.x, look.z), minf(delta * 7.0, 1.0))
 		if there and not _lifted and her.action == "":
 			her.play_action("Raise")
@@ -207,33 +270,62 @@ func follow(shown: Dictionary, her: CharacterVisual, sister: CharacterVisual, wh
 			her.play_action("Lower")
 	_lifted = there
 	_held = move_toward(_held, 1.0 if there or _open > 0.0 else 0.0, delta * Motion.speed / LIFT_SECONDS)
-	if sister != null and not _dressed.has(sister):
-		_dress(sister, _sisters, true)
 	_tap.w = maxf(_tap.w - delta / TAP_SECONDS, 0.0)
-	_place_mirror(her)
-	_tell(her, sister)
+	_place_mirror(her, enabled)
+	_tell(her, meeting, whole)
+	_land(enabled)
 
-func _place_mirror(her: CharacterVisual) -> void:
+func _place_mirror(her: CharacterVisual, enabled: bool) -> void:
 	_mirror.visible = _held > 0.0 and (her != null or _open > 0.0)
 	if not _mirror.visible:
 		return
-	var grown := smoothstep(0.0, 1.0, _open)
+	var grown := smoothstep(0.0, 1.0, minf(_open / LANDS, 1.0))
 	var full := Transform3D.IDENTITY
 	if _state.has("pivot"):
 		var foot: Vector3 = _state["pivot"]
 		full = Transform3D(Rules.frame(_state).orthonormalized(), foot + Vector3.UP * lift(foot))
 	var hand := _hand_of(her)
-	var from := full
-	if hand != null:
-		# In her hand the small glass stands as the large one will. Its two faces
-		# are alike, so it grows by the shorter turn.
-		var stood := Basis.looking_at(_face, Vector3.UP)
-		if stood.z.dot(full.basis.z) < 0.0:
-			stood = stood.rotated(Vector3.UP, PI)
-		from = Transform3D(stood, hand.global_position + Vector3.UP * 0.045)
+	# It leaves from where she let go of it.
+	if hand != null and (_open <= 0.0 or not enabled):
+		_let_go = hand.global_position + Vector3.UP * 0.045
+	var from := full.origin if hand == null else _let_go
 	var size := lerpf(HAND_SIZE * smoothstep(0.0, 1.0, _held), 1.0, grown)
-	var stand := Basis(from.basis.get_rotation_quaternion().slerp(full.basis.get_rotation_quaternion(), grown))
-	_mirror.global_transform = Transform3D(stand.scaled(Vector3.ONE * size), from.origin.lerp(full.origin, grown))
+	# It rises a little on the way, as a thing does that is set down with care,
+	# and swings out past her, so that her face stays in it.
+	var camera := get_viewport().get_camera_3d()
+	var foot_at := from.lerp(full.origin, grown) + Vector3.UP * 0.22 * sin(PI * grown) * (1.0 - grown * 0.4)
+	# She holds it by its corner, to the side.
+	foot_at += camera.global_basis.x * 0.055 * (1.0 - grown)
+	foot_at += camera.global_basis.x * 0.34 * sin(PI * grown) * (1.0 - grown * 0.6)
+	var stand := full.basis
+	if hand != null:
+		# She holds the glass so that it shows us her face: halfway between the way
+		# to her and the way to the eye. It keeps doing that while it grows, and
+		# turns to its place at the end. Its two faces are alike, so it takes the
+		# shorter turn.
+		var middle := foot_at + Vector3.UP * GLASS.y * 0.5 * size
+		var her_face := her.global_position + Vector3.UP * 0.585 + her.global_basis.z * 0.10 - camera.global_basis.x * 0.05
+		var out := ((camera.global_position - middle).normalized() + (her_face - middle).normalized()).normalized()
+		# She looks into it the way that we look at her in it.
+		var to := her.global_basis.inverse() * (middle - her_face)
+		_way = clampf(atan2(to.x, to.z), -0.9, 0.9)
+		stand = Basis.looking_at(-out, Vector3.UP)
+		if stand.z.dot(full.basis.z) < 0.0:
+			stand = stand.rotated(stand.y, PI)
+		stand = Basis(stand.get_rotation_quaternion().slerp(full.basis.get_rotation_quaternion(), smoothstep(0.35, 1.0, grown)))
+	_mirror.global_transform = Transform3D(stand.scaled(Vector3.ONE * size), foot_at)
+
+## Turns the head of `who` as she looks at the glass.
+func _look(who: CharacterVisual) -> void:
+	if not is_instance_valid(_looks.get(who)):
+		var skeletons := who.find_children("*", "Skeleton3D", true, false)
+		if skeletons.is_empty():
+			return
+		_looks[who] = Look.new()
+		skeletons[0].add_child(_looks[who])
+	var look := _looks[who] as Look
+	look.way = _way
+	look.much = _held * (1.0 - smoothstep(0.35, 1.0, _open)) if _mirror.visible else 0.0
 
 ## The place of the hand that she raises.
 func _hand_of(her: CharacterVisual) -> BoneAttachment3D:
@@ -247,7 +339,7 @@ func _hand_of(her: CharacterVisual) -> BoneAttachment3D:
 	skeletons[0].add_child(_hand)
 	return _hand
 
-func _tell(her: CharacterVisual, sister: CharacterVisual) -> void:
+func _tell(her: CharacterVisual, meeting: Meeting, whole: bool) -> void:
 	var pane := Transform3D.IDENTITY
 	var turned := Basis.IDENTITY
 	var image := Transform3D.IDENTITY
@@ -257,16 +349,46 @@ func _tell(her: CharacterVisual, sister: CharacterVisual) -> void:
 		pane = Transform3D(Basis(frame.y.cross(n), frame.y, n), _state["pivot"]).affine_inverse()
 		turned = Basis(Vector3.RIGHT - n * 2.0 * n.x, Vector3.UP - n * 2.0 * n.y, Vector3.BACK - n * 2.0 * n.z)
 		image = Transform3D(turned, n * 2.0 * n.dot(_state["pivot"] as Vector3))
+	# Until it stands, the glass shows what a glass in its place shows, wherever
+	# it is on its way.
+	var in_glass := _mirror.visible and _out <= 0.0
+	var glass_at := Transform3D.IDENTITY
+	if _mirror.visible:
+		var eye := get_viewport().get_camera_3d().global_position
+		var plane := _mirror.global_transform
+		_facing = plane.basis.z.normalized()
+		if _facing.dot(eye - plane.origin) > 0.0:
+			_facing = -_facing
+		glass_at = Transform3D(Basis(plane.basis.x, plane.basis.y, _facing * plane.basis.get_scale().z), plane.origin).affine_inverse()
+		if in_glass:
+			image = Meeting.reflection_by(_facing, plane.origin)
+			turned = image.basis
+	var grown := smoothstep(0.25, 1.0, _open)
+	_dawn = lerpf(GLEAM * smoothstep(0.0, 1.0, _gleam), 1.0, grown)
+	# The small glass shows her. The one that stands shows her only where she
+	# meets her sister (see `Meeting`).
+	var delta := get_process_delta_time() * Motion.speed
+	_shown = move_toward(_shown, 1.0 if _lifted or whole or _open > 0.0 and _open < 0.5 and _shown > 0.0 else 0.0, delta / 0.4)
+	_gleam = move_toward(_gleam, 1.0, delta / GLEAM_SECONDS) if _lifted and _held >= 1.0 else (_gleam if _open > 0.0 else 0.0)
+	var shows_her := her != null and _mirror.visible and _shown > 0.0
+	meeting.reflect(her if shows_her else null, image)
+	var sister := meeting.sister if shows_her else null
+	if sister != null and not _dressed.has(sister):
+		_dress(sister, _sisters, true)
+	if her != null:
+		_look(her)
+	if sister != null:
+		_look(sister)
 	var reach := Vector3(float(_state.get("width", 3.0)) * 0.5, float(_state.get("height", 3.0)) * 0.5, Rules.depth(_state) if _state.has("pivot") else 3.0)
 	var sun: Vector3 = turned * (_set["sun"] as Vector3).normalized()
 	for part: MeshInstance3D in _there:
 		part.global_transform = image
-		part.visible = _front > 0.0
+		part.visible = _front > 0.0 or in_glass
 	_air.visible = _front > 0.05
 	var glint := Vector4(0.0, -100.0, 0.0, 0.0)
 	if _mirror.visible:
 		var small := _mirror.global_transform * Vector3(0.0, GLASS.y * 0.5, 0.0)
-		glint = Vector4(small.x, small.y, small.z, _held * (1.0 - smoothstep(0.0, 0.35, _open)))
+		glint = Vector4(small.x, small.y, small.z, _held * _dawn * (1.0 - smoothstep(0.0, 0.35, _open)))
 	for material: ShaderMaterial in _all + _hers + _sisters:
 		material.set_shader_parameter("glint", glint)
 		material.set_shader_parameter("to_pane", Projection(pane))
@@ -274,6 +396,11 @@ func _tell(her: CharacterVisual, sister: CharacterVisual) -> void:
 		material.set_shader_parameter("front", _front)
 		material.set_shader_parameter("open", smoothstep(0.0, 1.0, _open))
 		material.set_shader_parameter("sun_way", sun)
+		material.set_shader_parameter("to_glass", Projection(glass_at))
+		material.set_shader_parameter("in_glass", in_glass)
+		material.set_shader_parameter("dawn", _dawn)
+		if her != null:
+			material.set_shader_parameter("her_now", pane * her.global_position)
 		material.set_shader_parameter("ice_time", _time)
 		material.set_shader_parameter("whole", _whole)
 		material.set_shader_parameter("tap", _tap)
@@ -287,13 +414,82 @@ func _tell(her: CharacterVisual, sister: CharacterVisual) -> void:
 	var theirs := Vector4(0.0, -100.0, 0.0, 0.8)
 	if sister != null and sister.visible:
 		theirs = Vector4(sister.global_position.x, sister.global_position.y, sister.global_position.z, 0.8)
+	elif her != null and _front > 0.0 and (pane * her.global_position).z > 0.0:
+		theirs = feet
 	for part: MeshInstance3D in _there:
 		(part.material_override as ShaderMaterial).set_shader_parameter("figure", theirs)
 	for material: ShaderMaterial in _sisters:
 		material.set_shader_parameter("figure", theirs)
+		material.set_shader_parameter("turned", turned)
+		material.set_shader_parameter("shown", _shown)
+		material.set_shader_parameter("dusk_way", turned * Vector3(-0.55, 0.78, -0.30))
+	if _beyond != null:
+		_beyond.visible = _out < 0.55
+		_beyond.material_override.set_shader_parameter("facing", _facing)
+		_beyond.material_override.set_shader_parameter("cover", 1.0 - smoothstep(0.10, 0.55, _out))
+
+## Where it stands down, the snow flies up a little, and a ring runs out over the
+## water.
+func _land(enabled: bool) -> void:
+	if enabled and _open >= LANDS and not _landed and _state.has("pivot"):
+		_landed = true
+		var foot: Vector3 = _state["pivot"]
+		_puff.global_transform = Transform3D(Rules.frame(_state).orthonormalized(), foot + Vector3.UP * (lift(foot) + 0.02))
+		_puff.restart()
+		landed.emit(foot)
+	elif not enabled:
+		_landed = false
+
+## The snow that flies up along the foot of the frame.
+static func _snow_puff() -> CPUParticles3D:
+	var puff := CPUParticles3D.new()
+	puff.emitting = false
+	puff.one_shot = true
+	puff.amount = 90
+	puff.lifetime = 1.2
+	puff.explosiveness = 0.96
+	puff.randomness = 0.5
+	puff.emission_shape = CPUParticles3D.EMISSION_SHAPE_BOX
+	puff.emission_box_extents = Vector3(0.68, 0.01, 0.07)
+	puff.direction = Vector3.UP
+	puff.spread = 62.0
+	puff.initial_velocity_min = 0.15
+	puff.initial_velocity_max = 0.85
+	puff.gravity = Vector3(0.0, -1.1, 0.0)
+	puff.damping_min = 0.5
+	puff.damping_max = 1.4
+	puff.scale_amount_min = 0.4
+	puff.scale_amount_max = 1.5
+	puff.color = Color(0.80, 0.86, 0.97, 0.75)
+	var fade := Gradient.new()
+	fade.set_color(0, Color.WHITE)
+	fade.set_color(1, Color(1.0, 1.0, 1.0, 0.0))
+	puff.color_ramp = fade
+	var fleck := QuadMesh.new()
+	fleck.size = Vector2.ONE * 0.022
+	var soft := Gradient.new()
+	soft.set_color(0, Color.WHITE)
+	soft.set_color(1, Color(1.0, 1.0, 1.0, 0.0))
+	var round_ := GradientTexture2D.new()
+	round_.gradient = soft
+	round_.fill = GradientTexture2D.FILL_RADIAL
+	round_.fill_from = Vector2(0.5, 0.5)
+	round_.fill_to = Vector2(0.5, 0.0)
+	round_.width = 32
+	round_.height = 32
+	var cloth := StandardMaterial3D.new()
+	cloth.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	cloth.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	cloth.vertex_color_use_as_albedo = true
+	cloth.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED
+	cloth.albedo_texture = round_
+	fleck.material = cloth
+	puff.mesh = fleck
+	puff.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	return puff
 
 ## Gives a figure of her the cloth of this place, on this instance only.
-func _dress(who: CharacterVisual, list: Array[ShaderMaterial], in_sun: bool) -> void:
+func _dress(who: CharacterVisual, list: Array[ShaderMaterial], reflection: bool) -> void:
 	_dressed[who] = true
 	if DisplayServer.get_name() == "headless":
 		return
@@ -307,7 +503,7 @@ func _dress(who: CharacterVisual, list: Array[ShaderMaterial], in_sun: bool) -> 
 			# Emission holds the model's own colour (`CharacterVisual._tuned`).
 			made.set_shader_parameter("colour", source.emission)
 			made.set_shader_parameter("kind", int(CLOTH.get(source.resource_name, 0)))
-			made.set_shader_parameter("in_sun", in_sun)
+			made.set_shader_parameter("reflection", reflection)
 			made.set_shader_parameter("glass", GLASS)
 			mesh.set_surface_override_material(surface, made)
 			list.append(made)

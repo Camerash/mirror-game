@@ -1,8 +1,9 @@
 # Two lights: a proposal for the look
 
-ON TRIAL (agent's proposal, 2026-12-28), after the owner asked for the visuals
-first and for an approach with no limits. `STYLE.md` holds for the other
-stages until the owner approves the proof below. The four pictures in `two-lights/` are drafts painted by
+The owner on the proof below: "I love the style" (2026-12-28). It began as the
+agent's proposal, after the owner asked for the visuals first and for an
+approach with no limits. `STYLE.md` holds for the stages that are not yet drawn
+this way. The four pictures in `two-lights/` are drafts painted by
 Gemini Flash. They show the aim, not the game, and are not exact reflections.
 
 **The rule.** Her side of the mirror is blue dusk. The other side is the same
@@ -34,8 +35,8 @@ Keeps: her design, the story, the lens, the mirror's geometry and rules.
 The owner answered "Try it. Try your best" (2026-12-28). One stage is built,
 `levels/24_bridge.json`; start with `-- --meet`. Pictures from the game's own
 camera are `two-lights/built-before.jpg` and `two-lights/built-mirror.jpg`,
-to judge beside `1-before.jpg` and `2-mirror.jpg`. **The owner has not
-approved the look yet.**
+to judge beside `1-before.jpg` and `2-mirror.jpg`. They show the first
+version, before "The glass" below.
 
 How it is made:
 
@@ -52,8 +53,51 @@ How it is made:
 - The boxes of the level still decide where she walks and what the mirror
   does. `"view"` lists the points that the camera must show; `"reach"` in
   `mirror` sets how far the mirror reaches there.
-- At the ring she lifts her small glass, and the morning shows in it. When it
-  is raised it grows from her hand, and the light comes out of it.
+
+## The glass: a mirror has a size
+
+ON TRIAL (agent's proposal, 2026-12-28). The owner asked for a finer change
+from the small mirror to the tall one, for a true reflection in the small one,
+and for a better answer to this: a mirror with a size seems to show a world
+without end. The first version made that worse: the glass was drawn 1.2 by
+1.86, and the rule changes 4 by 4.
+
+**Only in the glass is the morning whole.** Around the glass the same place is
+a memory in the mist: its shape can be read, its light is not there. It is real
+where she walks. The rule's box does not change; its far edges thin out in the
+mist and are not cuts.
+
+- The reflection is exact at every moment, in her hand, on the way and
+  standing: the place and she are mirrored by the plane that the glass has in
+  that frame, and are drawn only where the eye's ray goes through the glass
+  (`through_glass`). No second camera and no texture is used.
+- In her hand it first shows her as she is, in the dusk. While she looks, the
+  first light comes into it (`GLEAM`). As it grows, the sun rises in it. She
+  turns her head to it (`Look`), so that her reflection looks back at us.
+- It swings out past her, turns, and stands down: snow flies up along its foot
+  and a ring runs over the water. Then the memory grows out of it, from the
+  ground up.
+- She turns from dusk to morning as she passes through the glass.
+
+- The memory is thin and warm: the dusk shows through it, less near the glass.
+  The water keeps little of it and stays dark.
+
+Her left eye was inside out in `girl.blend`, so the game drew a thin ring and
+not a dot. The mirror showed it. It is turned in the `.blend` and exported
+again; nothing else in the file changed. `build_blockout.py` still makes it
+wrong, so do not build her again from that script.
+
+Tried and not kept: the morning as wide as what she sees in the glass from
+where she stands (true, but it lights half the picture with a hard edge), and
+the morning as far as the glass's light carries (a bridge that ends in the
+air). The first of the two could be a rule of play: near the glass she sees
+much in it, from farther away little.
+
+Pictures: `two-lights/glass-steps.jpg` (the whole change; the last two steps go
+past the end of this stage, to show her on the other side) and
+`two-lights/glass-trials.jpg` (the three ways to give the morning an end).
+
+## Checks and open points
 
 An agent that did not make it compared the captures with the paintings twice
 and said "nearly", the second time "clearly closer". After the second look the
@@ -61,6 +105,13 @@ shadows under both girls, the warm light on her sister's face and round the
 small glass, and the foot of the frame were worked on; it has not seen those.
 Open from its list: the water under the light is still brown, one length of
 snow on the ledge is too smooth, the top half of the first picture is empty.
+
+A third look, at the glass and its change, said "nearly": the tall mirror's
+reflection is right, inside against outside "reads at once", but the memory was
+a cold grey, the water looked like mud, the small glass had lost its glow and
+one of her eyes, and her light changed in hard patches as she crossed. All
+five were worked on; it has not seen that. Open from it: there is no moment
+in which she lets the mirror go.
 
 Known and left: a mirror that is turned here cuts the stone in odd places; the
 stage was only composed for the mirror across the bridge.
