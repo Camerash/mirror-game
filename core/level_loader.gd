@@ -95,6 +95,8 @@ static func validate(data: Dictionary) -> String:
 	if data.has("meet") and (not _vector_valid(data["meet"]) or float(data["meet"][1]) != 0.0 \
 			or Vector2(data["meet"][0], data["meet"][2]).length() < 0.5):
 		return "meet must be a level direction."
+	if data.has("view") and not (data["view"] is Array and data["view"].size() > 1 and data["view"].all(_vector_valid)):
+		return "view must be a list of points."
 	if data.has("answer") and not data["answer"] is bool:
 		return "answer must be true or false."
 	if data.has("prompts"):

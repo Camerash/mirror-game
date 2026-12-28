@@ -91,6 +91,16 @@ func set_place(name: String) -> void:
 	backdrop.set_shader_parameter("light_top", colors["sky"])
 	backdrop.set_shader_parameter("light_bottom", colors["ground"])
 
+## A place with a set carries its own light (`world/two_lights.gd`).
+func show_set(value: bool) -> void:
+	key.visible = not value
+	fill.visible = not value
+	var settings := environment.environment
+	settings.tonemap_mode = Environment.TONE_MAPPER_LINEAR if value else Environment.TONE_MAPPER_FILMIC
+	settings.glow_intensity = 0.55 if value else 0.42
+	settings.glow_bloom = 0.0 if value else 0.05
+	settings.glow_hdr_threshold = 0.92 if value else 1.0
+
 ## Sets the water for a place whose lowest ground has its underside at
 ## `lowest`. Falls end at `kill_y`, somewhere under the water.
 func set_floor(kill_y: float, lowest: float) -> void:

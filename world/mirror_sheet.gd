@@ -21,6 +21,8 @@ const LIGHT_LIFT := 0.03
 const LIGHT_MARGIN := 3.0
 
 var frame := Frame.new()
+## True in a place that draws its own mirror (`world/two_lights.gd`).
+var put_away := false
 ## Holds every visible part, so the whole pane can rise without touching the
 ## mirror's own pose.
 var body := Node3D.new()
@@ -115,7 +117,7 @@ func set_state(next_state: Dictionary, bounds: AABB, is_editing: bool) -> void:
 	lowered = next_lowered
 	drawn_bounds = bounds
 	has_geometry = state.has("axis")
-	visible = has_geometry
+	visible = has_geometry and not put_away
 	if not has_geometry:
 		cancel_transition()
 		return

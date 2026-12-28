@@ -116,7 +116,7 @@ func _run() -> void:
 		check(game.load_level(index), "Level loads: %s" % path)
 		check(game.walker.character_visual != null, "She shows on every stage: %s" % path)
 		var garden := _garden(game)
-		check((garden != null) != game.level.has("story"), "The garden stands round every place but the story's: %s" % path)
+		check((garden != null) != (game.level.has("story") or game.level.has("set")), "The garden stands round every place but the story's and a modelled set: %s" % path)
 		if garden != null:
 			# The swing is the nearest thing: it hangs 1.8 units over the water.
 			var low: Array = game.level["limits"]["min"]

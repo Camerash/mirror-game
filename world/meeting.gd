@@ -27,13 +27,16 @@ const TRACE := 0.25
 const COME_SECONDS := 0.7
 
 var active := false
+## The place is drawn as a set, which has its own ring and light.
+var plain := false
 var goal := Vector3.ZERO
 ## The way she looks at her sister: level, one unit long.
 var face := Vector3.RIGHT
 var _half := MeshInstance3D.new()
 var _image := MeshInstance3D.new()
 var _warmth := OmniLight3D.new()
-var _sister: CharacterVisual
+## Her sister, once she has been seen here.
+var sister: CharacterVisual
 var _shown := 0.0
 var _materials: Array[StandardMaterial3D] = []
 
@@ -59,6 +62,12 @@ func _ready() -> void:
 ## Sets up the place, or puts everything away for a level without `meet`.
 func show_place(level: Dictionary) -> void:
 	active = level.has("meet")
+	if plain != level.has("set") and sister != null:
+		# She wears the light of the place she was seen in.
+		sister.free()
+		sister = null
+		_materials.clear()
+	plain = level.has("set")
 	visible = active
 	_come(0.0)
 	if not active:
@@ -68,6 +77,8 @@ func show_place(level: Dictionary) -> void:
 	_half.mesh = _half_ring()
 	_image.mesh = _half.mesh
 	_image.visible = false
+	_half.visible = not plain
+	_warmth.visible = not plain
 	_warmth.position = goal + Vector3.UP * 0.3 - face * 0.2
 
 ## Where she stands to meet her sister.
@@ -91,21 +102,21 @@ func follow(shown: Dictionary, mirror: Dictionary, still: bool, her: CharacterVi
 		return
 	var up: bool = shown.get("enabled", false) and shown.has("pivot")
 	var reflection := _reflection(shown) if up else Transform3D.IDENTITY
-	_image.visible = up and _in_reach(shown, goal - face * 0.01)
+	_image.visible = not plain and up and _in_reach(shown, goal - face * 0.01)
 	if _image.visible:
 		_image.transform = reflection
-	var taken := up and not _image.visible and _replaced(shown, goal - face * 0.01)
+	var taken := up and not plain and not _image.visible and _replaced(shown, goal - face * 0.01)
 	var material := _half.material_override as StandardMaterial3D
 	material.albedo_color.a = move_toward(material.albedo_color.a, TRACE if taken else 1.0, delta * 3.0)
 	material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA if material.albedo_color.a < 0.999 else BaseMaterial3D.TRANSPARENCY_DISABLED
 	material.emission_energy_multiplier = 0.2 * material.albedo_color.a
 	_warmth.light_energy = 0.8 * material.albedo_color.a
 	var here := still and her != null and aligned(mirror) and _in_reach(mirror, her.global_position)
-	if here and _sister == null:
+	if here and sister == null:
 		_make_sister()
 	_come(move_toward(_shown, 1.0, delta / COME_SECONDS) if here else 0.0)
 	if here:
-		_sister.global_transform = reflection * her.global_transform
+		sister.global_transform = reflection * her.global_transform
 		_mimic(her)
 
 ## `point` is on the side that the mirror copies, and near enough.
@@ -133,12 +144,12 @@ static func _reflection(mirror: Dictionary) -> Transform3D:
 	return Transform3D(turned, n * 2.0 * n.dot(mirror["pivot"] as Vector3))
 
 func _make_sister() -> void:
-	_sister = CharacterVisual.new()
-	_sister.frozen = true
-	add_child(_sister)
-	_sister.set_process(false)
+	sister = CharacterVisual.new()
+	sister.frozen = true
+	add_child(sister)
+	sister.set_process(false)
 	# Her own materials, so that she can come into sight slowly.
-	for mesh: MeshInstance3D in _sister.find_children("*", "MeshInstance3D", true, false):
+	for mesh: MeshInstance3D in sister.find_children("*", "MeshInstance3D", true, false):
 		for surface: int in mesh.mesh.get_surface_count():
 			var source := mesh.mesh.surface_get_material(surface) as StandardMaterial3D
 			if source != null:
@@ -148,16 +159,18 @@ func _make_sister() -> void:
 
 func _come(amount: float) -> void:
 	_shown = amount
-	if _sister == null:
+	if sister == null:
 		return
-	_sister.visible = amount > 0.0
+	sister.visible = amount > 0.0
+	if plain:
+		return
 	for material: StandardMaterial3D in _materials:
 		material.albedo_color.a = amount
 		material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA_DEPTH_PRE_PASS if amount < 1.0 else BaseMaterial3D.TRANSPARENCY_DISABLED
 
 func _mimic(her: CharacterVisual) -> void:
 	var from := her.find_children("*", "Skeleton3D", true, false)
-	var to := _sister.find_children("*", "Skeleton3D", true, false)
+	var to := sister.find_children("*", "Skeleton3D", true, false)
 	if from.is_empty() or to.is_empty():
 		return
 	for bone: int in (from[0] as Skeleton3D).get_bone_count():

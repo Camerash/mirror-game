@@ -37,6 +37,7 @@ const StageCameraView := preload("res://world/stage_camera.gd")
 const Sweep := preload("res://world/stage_sweep.gd")
 const Sounds := preload("res://world/sounds.gd")
 const PrologueScene := preload("res://world/prologue.gd")
+const TwoLightsView := preload("res://world/two_lights.gd")
 const MeetingScene := preload("res://world/meeting.gd")
 const PropsScene := preload("res://world/place_props.gd")
 ## The two stand together a little longer.
@@ -117,7 +118,7 @@ const LEVEL_PATHS: Array[String] = PUZZLE_PATHS + ["res://levels/02_partial_cut.
 	"res://levels/16_bridge.json"] + MEET_PATHS
 ## On trial (owner, 2026-12-28, `docs/direction.md`): the places where she meets
 ## her sister. They follow each other; `--meet` starts the app at the first.
-const MEET_PATHS: Array[String] = ["res://levels/20_halfway.json", "res://levels/22_the_corner.json", "res://levels/23_the_turn.json"]
+const MEET_PATHS: Array[String] = ["res://levels/24_bridge.json", "res://levels/20_halfway.json", "res://levels/22_the_corner.json", "res://levels/23_the_turn.json"]
 
 var level: Dictionary = {}
 var level_index := 0
@@ -183,6 +184,8 @@ var walker := Walker.new()
 var camera := StageCameraView.new()
 var goal_root := Node3D.new()
 var meeting := MeetingScene.new()
+## Draws a place that is modelled as a whole (`"set"` in its level file).
+var two_lights := TwoLightsView.new()
 var hud := HUD.new()
 ## The shared 2D layer for the HUD, the resize handles, and the failure
 ## veil. `set_overlay_visible` hides this whole layer, plus the rings' and
@@ -354,6 +357,7 @@ func _setup_scene() -> void:
 	tutorial_event.connect(sounds.play_event)
 	add_child(goal_root)
 	add_child(meeting)
+	add_child(two_lights)
 	add_child(walker)
 	add_child(sweep)
 	sweep.finished.connect(_finish_sweep)
@@ -436,6 +440,7 @@ func load_level(index: int) -> bool:
 	sheet.water_level = trial_lighting.floor_height
 	world.ice_height = trial_lighting.floor_height
 	ice.set_palette(trial_lighting.palette())
+	_show_set()
 	for child: Node in goal_root.get_children():
 		child.free()
 	meeting.show_place(level)
@@ -446,7 +451,7 @@ func load_level(index: int) -> bool:
 	props = PropsScene.new()
 	add_child(props)
 	props.build(level.get("props", []))
-	if not level.has("story"):
+	if not level.has("story") and not two_lights.active:
 		# The pond round the place, and the garden round the pond, leave with
 		# it, like its props.
 		props.add_child(PondScenery.build(level["limits"], trial_lighting.floor_height, str(level.get("title", "")), trial_lighting.palette()["haze"]))
@@ -468,6 +473,29 @@ func load_level(index: int) -> bool:
 	if not _loading_via_sweep:
 		stage_reached.emit(level_index)
 	return true
+
+## She stands where the mirror belongs and has not raised it yet.
+func _at_ring_with_mirror_down() -> bool:
+	return meeting.active and phase == "play" and not mirror.get("enabled", false) and preview.is_empty() and walker.route.is_empty() and walker.position.distance_to(meeting.spot()) < 0.35
+
+## A place with a set is drawn by `two_lights`; the stones, the pane, the garden
+## and the lights of the other places are put away.
+func _show_set() -> void:
+	var before := two_lights.active
+	two_lights.show_place(level, ice)
+	if two_lights.active:
+		ice.height = two_lights.height
+	if two_lights.active == before:
+		return
+	var own := not two_lights.active
+	sheet.put_away = not own
+	for part: Node3D in [world, sheet, contact, placement_guide]:
+		part.visible = own
+	trial_lighting.show_set(not own)
+	# Thin iron and silver need the smoother edges; the baked light pays for them.
+	get_viewport().msaa_3d = Viewport.MSAA_2X if own else Viewport.MSAA_4X
+	if own:
+		two_lights.undress(walker.character_visual)
 
 func _physics_process(delta: float) -> void:
 	if level.is_empty():
@@ -811,8 +839,9 @@ func _direct_fresh_mirror() -> Dictionary:
 	for index: int in 3:
 		var limit := MirrorRules.stop_range(index, stops[index], level["limits"])
 		pivot[index] = clampf(MirrorRules.nearest_stop(pivot[index], stops[index]), limit.x, limit.y)
-	fresh["width"] = 3.0
-	fresh["height"] = 3.0
+	# The pane is 3 by 3 everywhere but in a place that is modelled as a whole.
+	fresh["width"] = float(level["mirror"]["width"]) if two_lights.active else 3.0
+	fresh["height"] = float(level["mirror"]["height"]) if two_lights.active else 3.0
 	fresh["pivot"] = pivot
 	return MirrorRules.sync(fresh)
 
@@ -2001,6 +2030,7 @@ func _unhandled_input(event: InputEvent) -> void:
 
 func _process(delta: float) -> void:
 	meeting.follow(_display_state(), mirror, phase != "preview" and pending.is_empty(), walker.character_visual, delta)
+	two_lights.follow(_display_state(), walker.character_visual, meeting.sister if meeting.active and meeting.sister != null and meeting.sister.visible else null, meeting.active and meeting.aligned(mirror), _at_ring_with_mirror_down(), meeting.face, delta)
 	_turn_display(delta)
 	gesture.advance(delta)
 	_run_waiting_press(delta)
@@ -2193,6 +2223,8 @@ func _gesture_action(action: String, value: Variant) -> void:
 
 func _walk_at(point: Vector2) -> void:
 	var target: Variant = _floor_point(point)
+	if target != null and two_lights.active:
+		two_lights.answer_tap(target)
 	if target == null:
 		hud.show_hint("Tap a platform top to walk.")
 	elif not request_walk(target):
@@ -2203,6 +2235,10 @@ func _walk_at(point: Vector2) -> void:
 
 ## The walkable point under a screen point, or null when it is not a floor.
 func _floor_point(point: Vector2) -> Variant:
+	if two_lights.active:
+		# The drawn ground curves; the ground of the rules under it is flat.
+		var under := two_lights.ground_under(camera.project_ray_origin(point), camera.project_ray_normal(point))
+		return under if Geometry.walkable(navigation.nearest_walkable(under), solids) else null
 	var query := PhysicsRayQueryParameters3D.create(camera.project_ray_origin(point),
 		camera.project_ray_origin(point) + camera.project_ray_normal(point) * 100, 1)
 	var hit := get_world_3d().direct_space_state.intersect_ray(query)
@@ -2382,6 +2418,16 @@ func _fit_camera(rect: Rect2, instant := false) -> void:
 	# mirror, the goal and the girl. It also holds the shadow of each solid and
 	# the light of the mirror on the water, straight below them: they show
 	# where a thing is. `framing` is the box round all of them.
+	if two_lights.active and level.has("view"):
+		# A set is one picture: the view frames what the level names.
+		var picture := PackedVector3Array()
+		for corner: Array in level["view"]:
+			picture.append(Geometry.vector(corner))
+		var round_it := AABB(picture[0], Vector3.ZERO)
+		for corner: Vector3 in picture:
+			round_it = round_it.expand(corner)
+		camera.fit(round_it, hud.get_camera_rect(), instant, picture)
+		return
 	var water := trial_lighting.floor_height
 	var shown := PackedVector3Array()
 	for solid: Dictionary in world.drawn_solids:
