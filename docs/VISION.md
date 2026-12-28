@@ -43,8 +43,11 @@ agreed) or **OPEN** (not yet discussed). Only the owner decides.
   (the drawing puts it on the right). Her twin is the mirror image: mitten
   on the right hand, parting on the right.
 - AGENT DECISION (2026-10-31, under the owner's delegation): she is
-  modelled and animated in Blender (`art_sources/girl/`) and replaces the
-  traveller in the game; her walk is a careful 1.1 u/s.
+  modelled and animated in Blender and replaces the traveller in the game;
+  her walk is a careful 1.1 u/s.
+- The owner (2026-12-28): make her again from the drawing, with smooth motion
+  that blends across all her animations and states. Built
+  (`docs/art/her/her.md`), waiting for the owner's word.
 - DRAFT (2026-10-30): alone on screen, like Ida; a second figure is optional.
 - OPEN: whether the sister appears in reflections or as a figure on the copy
   side; it depends on the story. The prologue's glimpse (grey box,

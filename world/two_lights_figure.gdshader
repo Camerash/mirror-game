@@ -3,9 +3,8 @@ render_mode unshaded, shadows_disabled;
 // Her, or her sister, in the light of the place she stands in.
 #include "res://world/two_lights.gdshaderinc"
 
-uniform vec3 colour : source_color = vec3(0.5);
-// 0 plain cloth, 1 knitted wool, 2 hair, 3 skin.
-uniform int kind = 0;
+uniform sampler2D colour : source_color, filter_linear_mipmap_anisotropic, repeat_disable;
+uniform sampler2D relief : hint_normal, filter_linear_mipmap_anisotropic, repeat_disable;
 // Her reflection, which is her sister once the sun is up in it.
 uniform bool reflection = false;
 // How much of the reflection is there: it comes and goes, it never cuts.
@@ -13,16 +12,21 @@ uniform float shown = 1.0;
 uniform vec3 sun_way = vec3(0.7, 0.4, -0.55);
 uniform vec3 sky : source_color = vec3(0.40, 0.50, 0.68);
 uniform vec3 ground : source_color = vec3(0.30, 0.36, 0.48);
-// Turns a reflection back, so that her clothes have the same weave in it.
-uniform mat3 turned = mat3(1.0);
 uniform vec3 dusk_way = vec3(-0.55, 0.78, -0.30);
 
 varying vec3 world;
 varying vec3 way;
+varying vec3 along;
+varying vec3 across;
+// 0 cloth, 1 knitted wool, 2 hair, 3 skin, 4 eyes, 5 leather and horn.
+varying float cloth;
 
 void vertex() {
 	world = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 	way = (MODEL_MATRIX * vec4(NORMAL, 0.0)).xyz;
+	along = (MODEL_MATRIX * vec4(TANGENT, 0.0)).xyz;
+	across = (MODEL_MATRIX * vec4(BINORMAL, 0.0)).xyz;
+	cloth = COLOR.r * 8.0;
 }
 
 void fragment() {
@@ -30,22 +34,16 @@ void fragment() {
 	if (reflection && (shown <= grain_at(FRAGCOORD.xy) || in_morning(world, CAMERA_POSITION_WORLD, FRAGCOORD.xy) == 0)) {
 		discard;
 	}
-	vec3 n = normalize(way);
+	int kind = int(cloth + 0.5);
+	vec2 bump = texture(relief, UV).rg * 2.0 - 1.0;
+	vec3 n = normalize(normalize(way) + (normalize(along) * bump.x + normalize(across) * bump.y) * 1.15);
 	vec3 eye = normalize(CAMERA_POSITION_WORLD - world);
-	vec3 local = turned * (world - figure.xyz);
-	vec3 body = colour;
-	if (kind == 1) {
-		// Ribs that run up to the pompom.
-		float around = atan(local.x, local.z);
-		float rib = abs(sin(around * 19.0));
-		float row = abs(sin(local.y * 330.0 + rib * 1.4));
-		body *= 0.80 + 0.17 * smoothstep(0.1, 0.8, rib) + 0.05 * row;
-	} else if (kind == 0) {
-		body *= 0.94 + 0.12 * noise31(local * vec3(150.0, 90.0, 150.0));
-	}
-	// The cloth low on her is a little darker: less sky comes there.
-	float open_sky = mix(0.68, 1.0, smoothstep(0.02, 0.45, local.y));
-	float under = kind == 3 ? 0.88 : 1.0;
+	vec3 local = world - figure.xyz;
+	// The shade in the folds is painted in already (`art_sources/her/build.py`).
+	vec3 body = texture(colour, UV).rgb;
+	// Less sky comes low on her.
+	float open_sky = mix(0.76, 1.0, smoothstep(0.02, 0.45, local.y));
+	float under = kind == 3 ? 0.92 : 1.0;
 	float edge = pow(1.0 - clamp(dot(n, eye), 0.0, 1.0), 3.0);
 	// She steps through the glass into the morning, and it takes her as she goes.
 	float risen = reflection ? dawn : (front > 0.5 && beside(at) ? smoothstep(-0.10, 0.14, at.z) : 0.0);

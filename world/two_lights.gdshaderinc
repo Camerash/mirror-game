@@ -10,6 +10,9 @@ uniform float front = 0.0;
 uniform float open = 0.0;
 // The half width and the height of the glass, above the mirror's foot.
 uniform vec2 glass = vec2(0.6, 1.8);
+// The glass as it is drawn, in the same measure: its middle and its foot, its
+// half width and its height. The morning comes out from the edge that is there.
+uniform vec4 mouth = vec4(0.0, 0.0, 0.6, 1.8);
 uniform vec3 morning_color : source_color = vec3(1.0, 0.80, 0.58);
 // The figure that throws a shadow here: her feet and her height.
 uniform vec4 figure = vec4(0.0, -100.0, 0.0, 0.8);
@@ -86,12 +89,13 @@ bool beside(vec3 at) {
 // The morning comes out of the glass on all sides, as light does: how far
 // behind its edge a point is. `at` is the point seen from the mirror.
 float behind_edge(vec3 at, vec3 world) {
-	if (front >= pane_reach.z) {
+	if (front >= pane_reach.z * 1.2) {
 		return 9.0;
 	}
-	vec3 out_of = vec3(max(abs(at.x) - glass.x, 0.0), max(at.y - glass.y, 0.0) + max(-at.y, 0.0), at.z);
-	// What stands on the ground grows up from it.
-	return front - length(out_of.xz) * 0.88 - max(at.y, 0.0) * 0.36 - max(-at.y, 0.0) * 0.5 - noise31(world * 5.0) * 0.16 * smoothstep(0.0, 0.5, front);
+	vec3 out_of = vec3(max(abs(at.x - mouth.x) - mouth.z, 0.0), max(at.y - mouth.y - mouth.w, 0.0) + max(mouth.y - at.y, 0.0), at.z);
+	// What stands on the ground grows up from it. The edge is like blown snow:
+	// large waves, and flakes at their rim.
+	return front - length(out_of.xz) * 0.88 - max(at.y, 0.0) * 0.36 - max(-at.y, 0.0) * 0.5 - (noise31(world * 5.0) * 0.16 + noise31(world * 34.0) * 0.20) * smoothstep(0.0, 0.3, front);
 }
 
 // Where she is, seen from the mirror.
@@ -129,7 +133,7 @@ int in_morning(vec3 world, vec3 eye, vec2 pixel) {
 	if (window) {
 		return 1;
 	}
-	return behind_edge(at, world) > grain_at(pixel) * 0.16 && thins(at) > grain_at(pixel) ? 2 : 0;
+	return behind_edge(at, world) > 0.0 && thins(at) > grain_at(pixel) ? 2 : 0;
 }
 
 // The same for a thing on her side: it gives way where the morning comes.
@@ -138,7 +142,8 @@ bool taken(vec3 world, vec3 eye, vec2 pixel) {
 		return through_glass(world, eye) > 0.0;
 	}
 	vec3 at = at_pane(world);
-	return front > 0.0 && at.z > 0.0 && at.z <= pane_reach.z && beside(at) && behind_edge(at, world) > grain_at(pixel) * 0.16;
+	return front > 0.0 && at.z > 0.0 && at.z <= pane_reach.z && beside(at)
+		&& (through_glass(world, eye) > 0.0 || behind_edge(at, world) > 0.0);
 }
 
 // How much a ray from `from` toward `way` is stopped by the figure. `soft` is

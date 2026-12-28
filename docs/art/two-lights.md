@@ -73,19 +73,20 @@ mist and are not cuts.
   (`through_glass`). No second camera and no texture is used.
 - In her hand it first shows her as she is, in the dusk. While she looks, the
   first light comes into it (`GLEAM`). As it grows, the sun rises in it. She
-  turns her head to it (`Look`), so that her reflection looks back at us.
-- It swings out past her, turns, and stands down: snow flies up along its foot
-  and a ring runs over the water. Then the memory grows out of it, from the
-  ground up.
+  turns her head to it, so that her reflection looks back at us.
+- **It never tilts** (owner, 2026-12-28). She holds it upright, in the plane
+  that it will stand in. To place it is to move it and to make it larger. So
+  the reflection stays where it is and only the opening grows.
+- **One breath, 一氣呵成** (owner, 2026-12-28). There is no wait between the
+  reflection and the real place. The morning runs out over the glass's own
+  edge while the glass still grows (`SPILLS`), and the whole place is there
+  about 1.7 seconds after the press. To close it is the same, backwards.
+- She lets it go from her hand and lowers the arm ("Give"). When it comes back
+  she lifts the hand to take it.
 - She turns from dusk to morning as she passes through the glass.
 
 - The memory is thin and warm: the dusk shows through it, less near the glass.
   The water keeps little of it and stays dark.
-
-Her left eye was inside out in `girl.blend`, so the game drew a thin ring and
-not a dot. The mirror showed it. It is turned in the `.blend` and exported
-again; nothing else in the file changed. `build_blockout.py` still makes it
-wrong, so do not build her again from that script.
 
 Tried and not kept: the morning as wide as what she sees in the glass from
 where she stands (true, but it lights half the picture with a hard edge), and
@@ -110,8 +111,15 @@ A third look, at the glass and its change, said "nearly": the tall mirror's
 reflection is right, inside against outside "reads at once", but the memory was
 a cold grey, the water looked like mud, the small glass had lost its glow and
 one of her eyes, and her light changed in hard patches as she crossed. All
-five were worked on; it has not seen that. Open from it: there is no moment
-in which she lets the mirror go.
+five were worked on. Its last open point, that there is no moment in which she
+lets the mirror go, is answered by "Give".
+
+A fourth look, at the straight mirror, the one breath and the new girl, by an
+agent that did not make them: "no tilt: met", "one breath: met", the girl and
+her motions "nearly". It found no shadow under her in the morning, a dotted
+edge on the arriving morning, teeth on the rim of the small glass, a memory
+like plain clay, holes beside her neck, a seam down her hat, and a stiffer jaw,
+bob, fringe, cuff and boot than in the drawing. All were worked on.
 
 Known and left: a mirror that is turned here cuts the stone in odd places; the
 stage was only composed for the mirror across the bridge.

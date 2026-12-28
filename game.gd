@@ -535,7 +535,7 @@ func _physics_process(delta: float) -> void:
 		tutorial_event.emit("goal")
 		if meeting.active and walker.character_visual != null:
 			# She holds her hand up to the glass, and so does her sister.
-			walker.character_visual.play_action("Raise")
+			walker.character_visual.play_action("Reach")
 		var is_final := _next_index() < 0
 		status = "The end of the tutorial so far." if is_final else "A new way through. You reached the goal."
 		if is_final:
@@ -815,9 +815,11 @@ func _hold_up_hand_mirror() -> void:
 	var visual := walker.character_visual
 	if visual == null or visual.player == null:
 		return
-	# At the ring she already holds it up.
-	if not two_lights.active or visual.action != "Raise":
-		visual.play_action("Raise")
+	if two_lights.active and visual.action == "Raise":
+		# At the ring she already holds it up: she gives it to its place.
+		visual.play_action("Give")
+		return
+	visual.play_action("Raise")
 	var lower := create_tween()
 	lower.tween_interval(Motion.duration("reveal"))
 	lower.tween_callback(func() -> void:

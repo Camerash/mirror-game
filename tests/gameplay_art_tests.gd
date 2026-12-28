@@ -47,15 +47,18 @@ func _run() -> void:
 		box = local if not measured else box.merge(local)
 		measured = true
 	check(measured and absf(box.size.y - Queries.HEIGHT) < 0.02, "She is scaled to the walker's capsule")
-	for action: String in ["Idle", "Walk", "Wake", "Lift", "Raise", "Lower", "Wave"]:
+	for action: String in ["Idle", "Walk", "Wake", "Lift", "Raise", "Give", "Reach", "Lower", "Wave", "Fall", "Land"]:
 		check(character.player != null and character.player.has_animation(action), "She carries the %s animation" % action)
-	check(character.primary_mesh != null, "Her coat is found as the primary mesh")
+	check(character.primary_mesh != null, "Her body is found as the primary mesh")
 	for tick: int in 12:
 		character.update_motion(0.016, Vector3(1, 0, 0), true, false)
 	check(character.player.current_animation == "Walk", "Moving plays the walk")
 	var walked: float = character.player.current_animation_position
 	character.update_motion(1.0, Vector3.ZERO, true, true)
-	check(is_equal_approx(character.player.current_animation_position, walked), "Editing freezes her where she is")
+	check(is_equal_approx(character.player.current_animation_position, walked), "A short stop holds her in her step")
+	for tick: int in 4:
+		character.update_motion(0.05, Vector3.ZERO, true, true)
+	check(character.player.current_animation == "Idle", "When the game holds her longer, she stands")
 	character.reset_motion()
 	for tick: int in 30:
 		character.update_motion(0.016, Vector3.ZERO, true, false)
@@ -110,7 +113,7 @@ func _run() -> void:
 	check(is_equal_approx(frame.mesh.get_aabb().size.z, depth), "Mirror frame thickness stays fixed during resize")
 	check(frame.get_child_count() == 0, "Frame adds no collision nodes")
 	game.preview_view.show_result({"status":"failure", "path":PackedVector3Array([Vector3.ZERO, Vector3.DOWN]), "seconds":1.0}, game.world)
-	check(game.preview_view._mesh_children(game.preview_view.ghost).size() > 1, "Fall ghost uses the character silhouette")
+	check(game.preview_view._mesh_children(game.preview_view.ghost).any(func(part: MeshInstance3D) -> bool: return part.name == "Her"), "Fall ghost uses the character silhouette")
 	for index: int in Game.LEVEL_PATHS.size():
 		var path: String = Game.LEVEL_PATHS[index]
 		check(game.load_level(index), "Level loads: %s" % path)

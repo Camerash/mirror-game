@@ -89,11 +89,13 @@ func stop() -> void:
 	velocity.z = 0.0
 
 func restore(feet: Vector3, saved_velocity: Vector3) -> void:
+	var stays := visible and position.distance_to(feet) < 0.05
 	grounded = false
 	position = feet
 	velocity = saved_velocity
 	route.clear()
 	visible = true
 	scale = Vector3.ONE
-	if character_visual != null:
+	if character_visual != null and not stays:
+		# Where she has not moved she goes on with what she does.
 		character_visual.reset_motion()

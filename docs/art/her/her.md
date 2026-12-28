@@ -1,0 +1,56 @@
+# Her, in the game
+
+Made again from the drawing `beanie_b.jpg` (decided by the owner, 2026-10-31)
+after the owner's word of 2026-12-28: "the character clearly need much more
+work", and "smooth and natural motions that blends naturally across all her
+animations and states". `built.jpg` shows her beside the drawing. Waiting for
+the owner's approval.
+
+One thing differs from the drawing on purpose: the red mitten is on her left
+hand (`docs/VISION.md`). Her sister is her mirror image.
+
+## Her shape
+
+- `art_sources/her/her.blend` is the model. Work on it. The scripts beside it
+  made it from nothing and would write over an edit made by hand. After an edit,
+  `python export.py` alone takes it to the game.
+- One mesh of 14,308 triangles, 29 joints, 0.8 high. Her colours and the relief
+  of the knit, the wool and the hair are two pictures of 2048 by 2048, painted
+  by where each dot lies on her (`paint.py`).
+- Vertex colour red says what a place is made of (cloth, wool, hair, skin, eyes,
+  leather), so that the two kinds of light in the game can treat each
+  differently.
+- The skirt has four bones, a quarter for each leg in front and behind, so the
+  legs do not come through the coat.
+
+To make her from nothing (about a minute, needs bpy, numpy and scipy):
+
+```bash
+cd art_sources/her
+python build.py DIR && python motion.py DIR/her.blend && python export.py DIR
+python look.py DIR/her.blend OUT.jpg 24 body    # beside the drawing; or: head
+python strip.py DIR/her.blend Walk OUT.jpg      # a motion, frame by frame
+```
+
+## Her motions
+
+`motion.py` keys them; a foot on the ground and a hand that holds are solved, so
+they stay where they are. Stand, walk (1.1 u/s), raise the mirror and hold it,
+give it away, reach for her sister, lower, fall, land, lift the hand mirror from
+the ice, wave, wake.
+
+How one motion becomes the next is not in the clips. `world/her_motion.gd` does
+it at run time, in every state in the same way:
+
+- **No cut and no cross-fade.** She keeps the pose and the speed that she has,
+  and what is left of them dies away inside the new motion. The arms take
+  longer than the legs. A motion can be broken off at any moment.
+- **Feet.** While she stands, a foot stays where it is until she has turned or
+  moved away from it; then it takes a step. A walk begins with the foot that is
+  free.
+- **Weight.** She leans into a start, a stop and a turn. Her head turns first.
+- **Loose things.** Hair, pompom, hood and hem hang on springs.
+- **Alive.** She breathes in every held pose, blinks, and can look at a thing
+  (`look_at`); at the bridge she looks at the mirror.
+
+Her walking pace is still constant, with no ease (owner's decision).

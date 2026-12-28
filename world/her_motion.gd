@@ -1,0 +1,519 @@
+class_name HerMotion
+extends RefCounted
+## Makes one body out of her many motions (`art_sources/her/motion.py`).
+##
+## `CharacterVisual` says which motion plays. Every frame this takes the pose of
+## that motion and finishes it:
+## - A new motion never cuts and never cross-fades. She keeps the pose and the
+##   speed that she has, and what is left of them dies away inside the new motion.
+## - While she stands, each foot stays where it is on the ground until she has
+##   turned or moved away from it. Then it takes a step.
+## - Her back leans with a start, a stop and a turn, and her head turns first.
+## - Her hair, the pompom, the hood and the hem of her coat hang on springs.
+## - She blinks.
+
+const LN2 := 0.69314718
+## Bones that hang: length, swings in a second, damping, air, furthest angle.
+const HANGS := {
+	"Hair.B": [0.11, 2.4, 0.30, 1.2, 14.0], "Hair.L": [0.11, 2.6, 0.30, 1.2, 11.0], "Hair.R": [0.11, 2.6, 0.30, 1.2, 11.0],
+	"Pompom": [0.062, 3.4, 0.16, 0.6, 26.0], "Hood": [0.08, 3.0, 0.40, 0.4, 6.0],
+	"Hem.FL": [0.13, 2.1, 0.34, 1.5, 13.0], "Hem.FR": [0.13, 2.1, 0.34, 1.5, 13.0],
+	"Hem.BL": [0.13, 1.9, 0.34, 1.5, 16.0], "Hem.BR": [0.13, 1.9, 0.34, 1.5, 16.0],
+}
+const LEGS := [["UpperLeg.L", "LowerLeg.L", "Foot.L"], ["UpperLeg.R", "LowerLeg.R", "Foot.R"]]
+const ARM := ["UpperArm.L", "LowerArm.L", "Hand.L"]
+## A foot takes a step when it is this far from its place; a turn of one radian
+## counts as so much distance.
+const STEP_FROM := 0.026
+const STEP_TURN := 0.11
+const STEP_SECONDS := 0.23
+const LAND_SECONDS := 0.09
+## In her first step the foot under her stays on its place this long.
+const FIRST_SECONDS := 0.16
+## Degrees that her back leans for each unit of speed that she gains or loses.
+const LEAN := 5.0
+const BLINK_SECONDS := 0.17
+
+var skeleton: Skeleton3D
+## Where she looks, as a point in the world, and how much she does.
+var look_at := Vector3.ZERO
+var look_much := 0.0
+## The foot that is under her when she starts to walk: 0 left, 1 right, -1 none.
+var first_foot := -1
+## 1 while she sleeps.
+var asleep := 0.0
+
+var _clips := {}
+var _count := 0
+var _id := {}
+var _parent := PackedInt32Array()
+var _rest_at := PackedVector3Array()
+var _rest_turn: Array[Quaternion] = []
+var _rest_whole: Array[Quaternion] = []
+## Her pose without what leans, looks and hangs: this is what motions join.
+var _turn: Array[Quaternion] = []
+var _speed := PackedVector3Array()
+var _hips := Vector3.ZERO
+var _hips_speed := Vector3.ZERO
+var _known := false
+var _left := PackedVector3Array()
+var _left_speed := PackedVector3Array()
+var _hips_left := Vector3.ZERO
+var _hips_left_speed := Vector3.ZERO
+var _half_life := 0.1
+var _loose := 1.0
+## How much of `_loose` a bone has: her arms all of it, her legs nothing.
+var _slack := PackedFloat32Array()
+var _joins := false
+## The whole pose, in the skeleton's space.
+var _at := PackedVector3Array()
+var _whole: Array[Quaternion] = []
+var _standing := false
+var _ankle: Array[Vector3] = [Vector3.ZERO, Vector3.ZERO]
+var _ankle_speed: Array[Vector3] = [Vector3.ZERO, Vector3.ZERO]
+var _ankle_turn: Array[Quaternion] = [Quaternion(), Quaternion()]
+var _from: Array[Vector3] = [Vector3.ZERO, Vector3.ZERO]
+var _from_speed: Array[Vector3] = [Vector3.ZERO, Vector3.ZERO]
+var _from_turn: Array[Quaternion] = [Quaternion(), Quaternion()]
+var _step: Array[float] = [1.0, 1.0]
+var _step_seconds := STEP_SECONDS
+## Her first step: the foot that stays on the ground, and how firmly.
+var _stays := -1
+var _firm := 0.0
+var _carried := Vector3.ZERO
+var _lean := Vector3.ZERO
+var _lean_speed := Vector3.ZERO
+var _look := Vector3.ZERO
+var _look_speed := Vector3.ZERO
+var _tips := {}
+var _time := 0.0
+var _blink := 0.0
+var _next_blink := 2.0
+
+
+func _init(of: Skeleton3D, player: AnimationPlayer) -> void:
+	skeleton = of
+	_count = of.get_bone_count()
+	for bone: int in _count:
+		_id[of.get_bone_name(bone)] = bone
+		_parent.append(of.get_bone_parent(bone))
+		var rest := of.get_bone_rest(bone)
+		_rest_at.append(rest.origin)
+		_rest_turn.append(rest.basis.get_rotation_quaternion())
+		_rest_whole.append(of.get_bone_global_rest(bone).basis.get_rotation_quaternion())
+		var bone_name := of.get_bone_name(bone)
+		_slack.append(1.0 if bone_name.contains("Arm") or bone_name.begins_with("Hand") else (0.5 if bone_name in ["Spine", "Chest", "Neck", "Head"] else 0.0))
+	_turn = _rest_turn.duplicate()
+	_whole = _rest_whole.duplicate()
+	for list: PackedVector3Array in [_speed, _left, _left_speed, _at]:
+		list.resize(_count)
+	_speed.resize(_count)
+	_left.resize(_count)
+	_left_speed.resize(_count)
+	_at.resize(_count)
+	for name: StringName in player.get_animation_list():
+		var clip := player.get_animation(name)
+		var turns := PackedInt32Array()
+		turns.resize(_count)
+		turns.fill(-1)
+		var hips := -1
+		for track: int in clip.get_track_count():
+			var bone: int = _id.get(String(clip.track_get_path(track).get_concatenated_subnames()), -1)
+			if bone < 0:
+				continue
+			if clip.track_get_type(track) == Animation.TYPE_ROTATION_3D:
+				turns[bone] = track
+			elif clip.track_get_type(track) == Animation.TYPE_POSITION_3D and bone == _id["Hips"]:
+				hips = track
+		_clips[String(name)] = {"clip": clip, "turns": turns, "hips": hips}
+
+
+## The next motion takes over what she does now. What is left of it halves in
+## `half_life` seconds; in her arms that takes `loose` times as long.
+func join(half_life: float, loose := 1.0) -> void:
+	_joins = _known
+	_half_life = half_life
+	_loose = loose
+
+
+## Forgets what she did: the next pose is there at once.
+func forget() -> void:
+	_known = false
+	_joins = false
+	_standing = false
+	_step = [1.0, 1.0]
+	_stays = -1
+	_left.fill(Vector3.ZERO)
+	_left_speed.fill(Vector3.ZERO)
+	_hips_left = Vector3.ZERO
+	_hips_left_speed = Vector3.ZERO
+	_carried = Vector3.ZERO
+	_lean = Vector3.ZERO
+	_lean_speed = Vector3.ZERO
+	_look = Vector3.ZERO
+	_look_speed = Vector3.ZERO
+	_tips.clear()
+
+
+## The time in the first part of `name` where her left arm is nearest to where it
+## is now, so that an arm that is already up does not go down first.
+func entry(name: String) -> float:
+	if not _known or not _clips.has(name):
+		return 0.0
+	var clip: Animation = _clips[name]["clip"]
+	var best := 0.0
+	var least := INF
+	for index: int in 13:
+		var time := clip.length * 0.6 * index / 12.0
+		var cost := 0.012 * index
+		for bone_name: String in ARM:
+			var bone: int = _id[bone_name]
+			var angle := _turn[bone].angle_to(_clip_turn(name, bone, time))
+			cost += angle * angle
+		if cost < least:
+			least = cost
+			best = time
+	return best
+
+
+## `stands` is true while both her feet belong on the ground. `movement` is her
+## speed over the ground. `turning` is the angle that she still has to turn.
+func finish(name: String, time: float, delta: float, stands: bool, movement: Vector3, turning: float) -> void:
+	if not _clips.has(name) or delta <= 0.0:
+		return
+	_time += delta
+	var place := skeleton.global_transform
+	_pose(name, time, delta)
+	_set_lean(delta, movement, place)
+	_feet_first(delta, stands, place)
+	_stack(delta, turning, place)
+	if stands:
+		_plant(delta, place)
+	elif _stays >= 0:
+		_hold_foot(delta, place)
+	_remember_feet(delta, place)
+	_standing = stands
+	_hang(delta, place)
+	_blink_eyes(delta)
+	for bone: int in _count:
+		var parent := _parent[bone]
+		skeleton.set_bone_pose_rotation(bone, _whole[bone] if parent < 0 else (_whole[parent].inverse() * _whole[bone]).normalized())
+	skeleton.set_bone_pose_position(_id["Hips"], _at[_id["Hips"]] - (_at[_parent[_id["Hips"]]] if _parent[_id["Hips"]] >= 0 else Vector3.ZERO))
+
+
+## The motion's pose and what is left of the motion before.
+func _pose(name: String, time: float, delta: float) -> void:
+	var clip: Animation = _clips[name]["clip"]
+	var before := time - delta
+	if before < 0.0:
+		before = before + clip.length if clip.loop_mode != Animation.LOOP_NONE else 0.0
+	var hips := _clip_hips(name, time)
+	if _joins:
+		# From a crouch it takes longer.
+		_half_life += minf(maxf((_hips - hips).length() - 0.02, 0.0) * 0.7, 0.07)
+	for bone: int in _count:
+		var y := 2.0 * LN2 / (_half_life * (1.0 + (_loose - 1.0) * _slack[bone]))
+		var fade := exp(-y * delta)
+		var goal := _clip_turn(name, bone, time)
+		if _joins:
+			var own := _way(goal * _clip_turn(name, bone, before).inverse()) / delta if time > 0.0 else Vector3.ZERO
+			_left[bone] = _way(_turn[bone] * goal.inverse())
+			_left_speed[bone] = (_speed[bone] - own).limit_length(22.0)
+		if _left[bone] != Vector3.ZERO or _left_speed[bone] != Vector3.ZERO:
+			var j := _left_speed[bone] + _left[bone] * y
+			_left[bone] = (_left[bone] + j * delta) * fade
+			_left_speed[bone] = (_left_speed[bone] - j * y * delta) * fade
+			if _left[bone].length_squared() < 1e-9 and _left_speed[bone].length_squared() < 1e-7:
+				_left[bone] = Vector3.ZERO
+				_left_speed[bone] = Vector3.ZERO
+			goal = (_turned(_left[bone]) * goal).normalized()
+		_speed[bone] = _way(goal * _turn[bone].inverse()) / delta if _known else Vector3.ZERO
+		_turn[bone] = goal
+	var y := 2.0 * LN2 / _half_life
+	var fade := exp(-y * delta)
+	if _joins:
+		var own := (hips - _clip_hips(name, before)) / delta if time > 0.0 else Vector3.ZERO
+		_hips_left = _hips - hips
+		_hips_left_speed = (_hips_speed - own).limit_length(1.5)
+	var k := _hips_left_speed + _hips_left * y
+	_hips_left = (_hips_left + k * delta) * fade
+	_hips_left_speed = (_hips_left_speed - k * y * delta) * fade
+	hips += _hips_left
+	_hips_speed = (hips - _hips) / delta if _known else Vector3.ZERO
+	_hips = hips
+	_joins = false
+	_known = true
+
+
+func _clip_turn(name: String, bone: int, time: float) -> Quaternion:
+	var track: int = _clips[name]["turns"][bone]
+	return _rest_turn[bone] if track < 0 else (_clips[name]["clip"] as Animation).rotation_track_interpolate(track, time)
+
+
+func _clip_hips(name: String, time: float) -> Vector3:
+	var track: int = _clips[name]["hips"]
+	return _rest_at[_id["Hips"]] if track < 0 else (_clips[name]["clip"] as Animation).position_track_interpolate(track, time)
+
+
+## Her weight: it goes before her when she starts, runs on when she stops, and
+## leans into a turn.
+func _set_lean(delta: float, movement: Vector3, place: Transform3D) -> void:
+	movement.y = 0.0
+	_carried = _carried.lerp(movement, 1.0 - exp(-LN2 * delta / 0.13))
+	var push := movement - _carried if movement.length_squared() > 0.0025 else _carried * 0.75
+	var goal := (place.basis.inverse() * push) * deg_to_rad(LEAN)
+	var pair := _spring(_lean, _lean_speed, goal, 0.075, delta)
+	_lean = pair[0]
+	_lean_speed = pair[1]
+
+
+## Starts the steps, so that her weight can go over the foot that stays.
+func _feet_first(delta: float, stands: bool, place: Transform3D) -> void:
+	if not stands:
+		if _standing and first_foot >= 0:
+			_stays = first_foot
+			_firm = 1.0
+		_step = [1.0, 1.0]
+		return
+	_stays = -1
+	var flat := _flat(place)
+	var need: Array[float] = [0.0, 0.0]
+	for side: int in 2:
+		if _step[side] < 1.0:
+			_step[side] = minf(_step[side] + delta / _step_seconds, 1.0)
+			continue
+		var rest := _foot_rest(side, flat)
+		var off := _ankle[side] - rest.origin
+		need[side] = Vector2(off.x, off.z).length() + absf(off.y) * 2.0 + _ankle_turn[side].angle_to(rest.basis.get_rotation_quaternion()) * STEP_TURN
+	var side := 0 if need[0] >= need[1] else 1
+	var fresh := not _standing
+	if fresh:
+		_step_seconds = STEP_SECONDS
+	if fresh and minf(_ankle[0].y - _foot_rest(0, flat).origin.y, _ankle[1].y - _foot_rest(1, flat).origin.y) > 0.012:
+		# She comes down on both.
+		_step_seconds = LAND_SECONDS
+		for foot: int in 2:
+			_lift_foot(foot, fresh)
+		return
+	if need[side] > (0.012 if fresh else STEP_FROM) and _step[1 - side] >= 0.62:
+		if not fresh and _step[1 - side] >= 1.0:
+			_step_seconds = STEP_SECONDS
+		_lift_foot(side, fresh)
+
+
+func _lift_foot(side: int, moving: bool) -> void:
+	_step[side] = 0.0
+	_from[side] = _ankle[side]
+	_from_turn[side] = _ankle_turn[side]
+	_from_speed[side] = _ankle_speed[side].limit_length(2.0) if moving else Vector3.ZERO
+
+
+## The bones from her hips out, with her lean and her look on top.
+func _stack(delta: float, turning: float, place: Transform3D) -> void:
+	var shift := Vector3.ZERO
+	for side: int in 2:
+		if _step[side] < 1.0:
+			# Her weight is on the other foot.
+			var rise := sin(PI * _step[side])
+			shift += Vector3(-0.009 if side == 0 else 0.009, -0.004, 0.0) * rise
+	var lean := Vector3(_lean.z, 0.0, -_lean.x)
+	var goal := Vector3(clampf(turning * 0.65, -0.75, 0.75), 0.0, 0.0)
+	var head: int = _id["Head"]
+	for bone: int in _count:
+		var parent := _parent[bone]
+		var bone_name := skeleton.get_bone_name(bone)
+		var turn := _turn[bone]
+		var at := _hips + shift if bone == _id["Hips"] else _rest_at[bone]
+		_at[bone] = at if parent < 0 else _at[parent] + _whole[parent] * at
+		_whole[bone] = turn if parent < 0 else _whole[parent] * turn
+		match bone_name:
+			"Spine":
+				_whole[bone] = _turned(lean * 0.6) * _whole[bone]
+			"Chest":
+				_whole[bone] = _turned(lean * 0.5) * _whole[bone]
+			"Neck":
+				_whole[bone] = _turned(-lean * 0.5 + Vector3(_look.y, _look.x, 0.0) * 0.35) * _whole[bone]
+			"Head":
+				_whole[bone] = _turned(Vector3(0.0, _look.x, 0.0) * 0.65) * _turned(_whole[bone] * _rest_whole[bone].inverse() * Vector3(_look.y * 0.65, 0.0, 0.0)) * _whole[bone]
+	# Where her look has to go from here, for the next frame.
+	if look_much > 0.0:
+		var ahead := _whole[head] * _rest_whole[head].inverse() * Vector3.BACK
+		var to := place.affine_inverse() * look_at - (_at[head] + _whole[head] * _rest_whole[head].inverse() * Vector3(0.0, 0.085, 0.05))
+		var yaw := angle_difference(atan2(ahead.x, ahead.z), clampf(atan2(to.x, to.z), -1.0, 1.0)) + _look.x
+		var pitch := asin(clampf(ahead.y, -1.0, 1.0)) - clampf(atan2(to.y, Vector2(to.x, to.z).length()), -0.45, 0.45) + _look.y
+		goal = goal.lerp(Vector3(clampf(yaw, -1.0, 1.0), clampf(pitch, -0.4, 0.4), 0.0), look_much)
+	var pair := _spring(_look, _look_speed, goal, 0.085, delta)
+	_look = pair[0]
+	_look_speed = pair[1]
+
+
+## Puts each foot on its place on the ground and bends the leg to it.
+func _plant(delta: float, place: Transform3D) -> void:
+	var flat := _flat(place)
+	var back := flat.affine_inverse()
+	var back_turn := back.basis.get_rotation_quaternion()
+	for side: int in 2:
+		var at := _ankle[side]
+		var turn := _ankle_turn[side]
+		if _step[side] < 1.0:
+			var rest := _foot_rest(side, flat)
+			var t := _step[side]
+			var way := rest.origin - _from[side]
+			var far := Vector2(way.x, way.z).length()
+			# From where it was and as fast as it was, to rest.
+			var s := t * t * (3.0 - 2.0 * t)
+			at = _from[side].lerp(rest.origin, s) + _from_speed[side] * _step_seconds * t * (1.0 - t) * (1.0 - t)
+			at.y += (0.013 + minf(far * 0.12, 0.022)) * sin(PI * t) * clampf(1.0 - (_from[side].y - rest.origin.y) / 0.04, 0.0, 1.0)
+			at.y = maxf(at.y, rest.origin.y)
+			turn = _from_turn[side].slerp(rest.basis.get_rotation_quaternion(), s)
+			var tip := flat.basis * Vector3.RIGHT
+			turn = Quaternion(tip.normalized(), 0.20 * sin(TAU * minf(t * 1.1, 1.0)) * minf(far * 14.0, 1.0)) * turn
+		elif not _standing:
+			at.y = _rest_ankle(side).y
+		_bend(side, back * at, (back_turn * turn).normalized())
+	if delta > 0.0:
+		for side: int in 2:
+			for bone_name: String in LEGS[side]:
+				var bone: int = _id[bone_name]
+				# The next motion joins the leg as it is.
+				var turn := (_whole[_parent[bone]].inverse() * _whole[bone]).normalized()
+				_turn[bone] = turn
+
+
+## When she starts to walk, the foot under her does not slip.
+func _hold_foot(delta: float, place: Transform3D) -> void:
+	_firm -= delta / FIRST_SECONDS
+	if _firm <= 0.0:
+		_stays = -1
+		return
+	var back := _flat(place).affine_inverse()
+	var foot: int = _id[LEGS[_stays][2]]
+	var much := smoothstep(0.0, 0.7, _firm)
+	_bend(_stays, _at[foot].lerp(back * _ankle[_stays], much), _whole[foot].slerp((back.basis.get_rotation_quaternion() * _ankle_turn[_stays]).normalized(), much))
+
+
+func _bend(side: int, ankle: Vector3, foot: Quaternion) -> void:
+	var up: int = _id[LEGS[side][0]]
+	var low: int = _id[LEGS[side][1]]
+	var end: int = _id[LEGS[side][2]]
+	var thigh := _rest_at[low].length()
+	var shin := _rest_at[end].length()
+	var way := ankle - _at[up]
+	var far := minf(way.length(), (thigh + shin) * 0.9994)
+	var along := way.normalized()
+	var ahead := foot * _rest_whole[end].inverse() * Vector3.BACK
+	ahead = (ahead + Vector3.BACK).normalized()
+	var pole := (ahead - along * ahead.dot(along)).normalized()
+	var k := clampf((thigh * thigh + far * far - shin * shin) / (2.0 * thigh * far), -1.0, 1.0)
+	var knee := _at[up] + along * thigh * k + pole * thigh * sqrt(1.0 - k * k)
+	var end_at := _at[up] + along * far
+	_whole[up] = (Quaternion((_whole[up] * _rest_at[low]).normalized(), (knee - _at[up]).normalized()) * _whole[up]).normalized()
+	_at[low] = knee
+	_whole[low] = _whole[up] * _turn[low]
+	_whole[low] = (Quaternion((_whole[low] * _rest_at[end]).normalized(), (end_at - knee).normalized()) * _whole[low]).normalized()
+	_at[end] = end_at
+	_whole[end] = foot
+
+
+func _remember_feet(delta: float, place: Transform3D) -> void:
+	var flat := _flat(place)
+	var turn := flat.basis.get_rotation_quaternion()
+	for side: int in 2:
+		var foot: int = _id[LEGS[side][2]]
+		var at := flat * _at[foot]
+		_ankle_speed[side] = (at - _ankle[side]) / delta
+		_ankle[side] = at
+		_ankle_turn[side] = (turn * _whole[foot]).normalized()
+
+
+func _rest_ankle(side: int) -> Vector3:
+	return skeleton.get_bone_global_rest(_id[LEGS[side][2]]).origin
+
+
+func _foot_rest(side: int, flat: Transform3D) -> Transform3D:
+	var bone: int = _id[LEGS[side][2]]
+	return Transform3D(Basis((flat.basis.get_rotation_quaternion() * _rest_whole[bone]).normalized()), flat * _rest_ankle(side))
+
+
+## Her place on the ground, whatever its height.
+static func _flat(place: Transform3D) -> Transform3D:
+	return Transform3D(place.basis, Vector3(place.origin.x, 0.0, place.origin.z))
+
+
+func _hang(delta: float, place: Transform3D) -> void:
+	var turn := place.basis.get_rotation_quaternion()
+	var size := place.basis.get_scale().x
+	var breeze := Vector3(0.7, 0.0, 0.7) * (0.30 * sin(_time * 1.7) + 0.22 * sin(_time * 2.9 + 1.0) + 0.18)
+	for bone_name: String in HANGS:
+		var bone: int = _id.get(bone_name, -1)
+		if bone < 0:
+			continue
+		var hang: Array = HANGS[bone_name]
+		var length: float = hang[0] * size
+		var joint := place * _at[bone]
+		var way := (turn * (_whole[bone] * Vector3.UP)).normalized()
+		var goal := joint + way * length
+		if not _tips.has(bone) or (_tips[bone][2] as Vector3).distance_to(goal) > 0.35:
+			_tips[bone] = [goal, Vector3.ZERO, goal]
+			continue
+		var tip: Vector3 = _tips[bone][0]
+		var speed: Vector3 = _tips[bone][1]
+		var last: Vector3 = _tips[bone][2]
+		var goal_speed := (goal - last) / delta
+		var w: float = TAU * hang[1]
+		var damping: float = 2.0 * hang[2] * w
+		var steps := maxi(ceili(delta * 120.0), 1)
+		var h := delta / steps
+		for index: int in steps:
+			var now := last.lerp(goal, float(index + 1) / steps)
+			speed += ((now - tip) * w * w + (goal_speed - speed) * damping - speed * hang[3] + breeze) * h
+			tip += speed * h
+		var out := (tip - joint).normalized()
+		var angle := way.angle_to(out)
+		var most := deg_to_rad(hang[4])
+		if angle > most * 0.5:
+			# It gets harder to bend towards the end, and never goes past it.
+			var soft := most * (1.0 - 0.5 * exp(-(angle - most * 0.5) / (most * 0.5)))
+			out = way.slerp(out, soft / angle).normalized()
+			if angle > most:
+				speed = speed.lerp(goal_speed, 0.25)
+		tip = joint + out * length
+		_tips[bone] = [tip, speed, goal]
+		var bent := Quaternion(way, out)
+		_whole[bone] = (turn.inverse() * bent * turn * _whole[bone]).normalized()
+
+
+func _blink_eyes(delta: float) -> void:
+	_next_blink -= delta
+	if _next_blink <= 0.0:
+		_blink = 1.0
+		_next_blink = randf_range(2.2, 5.6) if randf() > 0.15 else 0.32
+	_blink = maxf(_blink - delta / BLINK_SECONDS, 0.0)
+	var t := 1.0 - _blink
+	var shut := smoothstep(0.0, 0.32, t) * (1.0 - smoothstep(0.50, 1.0, t)) if _blink > 0.0 else 0.0
+	shut = maxf(shut, asleep)
+	for bone_name: String in ["Eye.L", "Eye.R"]:
+		skeleton.set_bone_pose_scale(_id[bone_name], Vector3(1.0 + 0.10 * shut, 1.0 - 0.90 * shut, 1.0))
+
+
+## The turn as an axis with its angle for a length.
+static func _way(turn: Quaternion) -> Vector3:
+	if turn.w < 0.0:
+		turn = -turn
+	var axis := Vector3(turn.x, turn.y, turn.z)
+	var length := axis.length()
+	return axis * 2.0 if length < 1e-6 else axis * (2.0 * atan2(length, turn.w) / length)
+
+
+static func _turned(way: Vector3) -> Quaternion:
+	var angle := way.length()
+	return Quaternion() if angle < 1e-7 else Quaternion(way / angle, angle)
+
+
+## A step of a spring that goes to `goal` without swinging past it.
+static func _spring(value: Vector3, speed: Vector3, goal: Vector3, half_life: float, delta: float) -> Array[Vector3]:
+	var y := 2.0 * LN2 / half_life
+	var off := value - goal
+	var j := speed + off * y
+	var fade := exp(-y * delta)
+	return [goal + (off + j * delta) * fade, (speed - j * y * delta) * fade]

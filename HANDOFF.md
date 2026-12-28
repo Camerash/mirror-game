@@ -24,9 +24,12 @@ is in `VALIDATION.md`. The still-water rules for the surface still stand.
   stage, the bridge (`levels/24_bridge.json`, first with `-- --meet`), as a
   proof in the engine: `docs/art/two-lights.md`. Wait for the owner's word on
   it. Do not make more places or puzzle stages until then.
-  The owner loves the style (2026-12-28). On trial there now: the glass shows a
-  true reflection all the way from her hand to the ground, and outside the
-  glass the other side is a memory in the mist, real where she walks.
+  The owner loves the style (2026-12-28) and said "Nice work" to the glass:
+  a true reflection from her hand to the ground, and outside the glass a
+  memory in the mist, real where she walks. Asked for then, and built: the
+  mirror never tilts, the morning comes out of it in one breath, and she is
+  made again from the drawing with motions that join. Waiting for the owner's
+  word on these, and on whether the next place uses the memory idea.
 - Since 2026-12-28: the owner finds the stages dull, the play not intuitive
   enough and the art in need of work, and wants one stage refined first, then
   the rest. Direction on trial: the mirror completes what is broken. The
@@ -279,10 +282,11 @@ Fixtures (`is_test`): `02`–`07`, `09`, `10`, `12_block_gallery`.
   stone's shape; `world/trial_lighting.gd` is the light and the colour
   scripts; `world/ice.gd` is the water and its mirror image;
   `world/pond_scenery.gd` is the reeds round a place.
-- `world/character_visual.gd` plays the girl (`assets/character/girl.glb`,
-  0.8 u, Idle/Walk/Wake/Lift/Raise/Lower/Wave). Sources in
-  `art_sources/girl/`. `assets/character/traveller.glb` is the old character,
-  unused by gameplay.
+- `world/character_visual.gd` says which motion the girl plays
+  (`assets/character/her.glb`, 0.8 u); `world/her_motion.gd` makes one body of
+  them (joins, feet, head, hair and coat). Sources and scripts are in
+  `art_sources/her/`; read `docs/art/her/her.md`. `girl.glb` and
+  `traveller.glb` are old and unused by gameplay.
 - `world/place_props.gd`: grey-box props; `world/prologue.gd`: the pond.
 - UI: `ui/style/` tokens, `ui/motion/motion.gd` verbs (press, appear,
   dismiss, settle, swing 0.6, reveal 0.8, breathe 1.6, transition 1.6). Use
@@ -311,7 +315,6 @@ $G --headless --path . --editor --quit                  # import changed assets
 $G --headless --path . -s res://tests/<name>.gd         # most tests
 xvfb-run -a $G --path . --rendering-method mobile -s res://tests/tutorial_playthrough.gd
 xvfb-run -a $G --path . --rendering-method mobile -s res://tests/capture_stage.gd -- --level 01_route --out /abs/dir --clean 1 --turns 1
-blender -b art_sources/girl/girl.blend --python art_sources/girl/export.py
 ```
 
 Tests are in `tests/`; `run_tests` is the main one (≈690 checks). Run only

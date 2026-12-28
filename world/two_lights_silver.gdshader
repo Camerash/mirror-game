@@ -6,18 +6,26 @@ render_mode unshaded, shadows_disabled, cull_disabled;
 uniform vec3 sun_way = vec3(0.7, 0.4, -0.55);
 varying vec3 world;
 varying vec3 way;
+varying vec3 plain;
+// How many dots of the screen the frame is wide.
+varying float wide;
 
 void vertex() {
 	world = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 	way = normalize((MODEL_MATRIX * vec4(NORMAL, 0.0)).xyz);
+	plain = normalize(MODEL_MATRIX[2].xyz) * (NORMAL.z < 0.0 ? -1.0 : 1.0);
+	wide = 0.10 * length(MODEL_MATRIX[0].xyz) * VIEWPORT_SIZE.y * 0.5 * PROJECTION_MATRIX[1][1] / max(-(MODELVIEW_MATRIX * vec4(VERTEX, 1.0)).z, 0.1);
 }
 
 void fragment() {
-	vec3 n = normalize(way);
+	// In her hand the frame is a few dots wide: its beads and grooves would only
+	// flicker there.
+	float fine = smoothstep(5.0, 16.0, wide);
+	vec3 n = normalize(mix(plain, normalize(way), mix(0.15, 1.0, fine)));
 	n = normalize(n + (vec3(noise31(world * 60.0), noise31(world * 60.0 + 7.0), noise31(world * 60.0 + 19.0)) - 0.5) * 0.03);
 	vec3 eye = normalize(CAMERA_POSITION_WORLD - world);
 	vec3 r = reflect(-eye, n);
-	float hollow = smoothstep(0.25, 0.95, COLOR.r);
+	float hollow = mix(0.72, smoothstep(0.25, 0.95, COLOR.r), fine);
 	// A dusk sky with one bright band, over dark water.
 	vec3 around = mix(vec3(0.030, 0.040, 0.062), vec3(0.20, 0.26, 0.36), smoothstep(-0.75, 0.25, r.y));
 	around += vec3(0.44, 0.52, 0.66) * smoothstep(-0.10, 0.55, r.y) * (1.0 - smoothstep(0.62, 0.98, r.y));

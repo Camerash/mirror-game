@@ -87,8 +87,9 @@ void fragment() {
 		// The memory is thin: the dusk behind it shows through, less near the
 		// glass, where its light still warms the stone.
 		float out_of = length(vec3(max(abs(at.x) - glass.x, 0.0), at.y * 0.3, at.z));
-		vec3 warm_haze = vec3(0.150, 0.150, 0.190) + morning_color * 0.075 * exp(-out_of * 0.5);
-		vec3 thin = warm_haze + seen * vec3(0.98, 0.90, 0.88) * mix(0.24, 0.50, exp(-out_of * 0.42));
+		float near = exp(-out_of * 0.42);
+		vec3 warm_haze = vec3(0.150, 0.150, 0.190) * mix(1.0, 0.55, near) + morning_color * 0.055 * near;
+		vec3 thin = warm_haze + seen * vec3(0.98, 0.90, 0.88) * mix(0.24, 0.74, near);
 		// The water keeps less of it, and stays dark.
 		if (CAMERA_POSITION_WORLD.y < water) {
 			thin = seen * vec3(0.62, 0.56, 0.56) + vec3(0.020, 0.028, 0.045);

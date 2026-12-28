@@ -33,37 +33,24 @@ const SETS := {
 }
 ## The glass above the mirror's foot: half its width, and its height.
 const GLASS := Vector2(0.6, 1.86)
-## The mirror leaves her hand, grows and stands down; the sun rises in it; then
-## the morning comes out of it.
-const GROW_SECONDS := 1.25
-const DAWN_SECONDS := 2.0
+## One breath: the mirror leaves her hand and grows, and before it has grown the
+## morning runs out from its edge. It goes back the same way, faster.
+const GROW_SECONDS := 0.85
+## The part of the growing after which the morning comes out.
+const SPILLS := 0.56
+const DAWN_SECONDS := 1.25
 ## The part of the growing after which it stands on the ground.
-const LANDS := 0.86
-const CLOSE_SECONDS := 0.55
+const LANDS := 0.74
+const CLOSE_SECONDS := 0.50
+## The part of the growing in which it is still in her hand.
+const LEAVES := 0.10
 const TAP_SECONDS := 0.9
 ## The mirror in her hand before it grows: its size, and how fast she lifts it.
 const HAND_SIZE := 0.165
 const LIFT_SECONDS := 0.5
-## Her clothes for the figure shader: the kind of cloth by material name.
-const CLOTH := {"Beanie": 1, "Hair": 2, "Skin": 3}
-
-## Turns her head to the glass that she holds. Her sister has one too, so that the
-## two do the same.
-class Look extends SkeletonModifier3D:
-	## The way to the glass from straight ahead, and how much she looks there.
-	var way := 0.0
-	var much := 0.0
-
-	func _process_modification() -> void:
-		var skeleton := get_skeleton()
-		var bone := skeleton.find_bone("Head_2") if skeleton != null else -1
-		if bone < 0 or much <= 0.0:
-			return
-		var pose := skeleton.get_bone_global_pose(bone)
-		var ahead := pose.basis * skeleton.get_bone_global_rest(bone).basis.inverse() * Vector3.BACK
-		pose.basis = Basis(Vector3.UP, angle_difference(atan2(ahead.x, ahead.z), way) * much) * pose.basis
-		skeleton.set_bone_global_pose(bone, pose)
-
+## The foot of the small glass from her wrist: to the right of the picture, up,
+## and ahead.
+const GRIP := Vector3(0.108, 0.045, 0.022)
 signal landed(at: Vector3)
 
 var active := false
@@ -88,9 +75,10 @@ var _held := 0.0
 var _lifted := false
 var _hand: BoneAttachment3D
 var _face := Vector3.FORWARD
+## Where the small glass is while she holds it.
+var _glass_at := Vector3.ZERO
+var _grown := 0.0
 var _let_go := Vector3.ZERO
-var _looks := {}
-var _way := 0.0
 var _time := 0.0
 var _tap := Vector4()
 ## The glass as drawn: the way out of its far side, and what it shows.
@@ -129,10 +117,6 @@ func show_place(level: Dictionary, ice: Ice) -> void:
 	_hers.clear()
 	_sisters.clear()
 	_dressed.clear()
-	for look: Variant in _looks.values():
-		if is_instance_valid(look):
-			(look as Node).queue_free()
-	_looks.clear()
 	_state = {}
 	_open = 0.0
 	_front = 0.0
@@ -246,27 +230,36 @@ func follow(shown: Dictionary, her: CharacterVisual, meeting: Meeting, whole: bo
 	var enabled: bool = shown.get("enabled", false) and shown.has("pivot")
 	if shown.has("pivot"):
 		_state = shown.duplicate()
+	# When she puts it away it comes back to the hand that she lifts for it.
+	there = there or not enabled and _open > 0.0 and meeting.active and her != null \
+		and Vector2(her.global_position.x, her.global_position.z).distance_to(Vector2(meeting.spot().x, meeting.spot().z)) < 0.35
 	if enabled:
 		_open = move_toward(_open, 1.0, delta * Motion.speed / GROW_SECONDS)
-		if _open >= 1.0:
+		if _open >= SPILLS:
 			_out = move_toward(_out, 1.0, delta * Motion.speed / DAWN_SECONDS)
 	else:
 		_out = move_toward(_out, 0.0, delta * Motion.speed / CLOSE_SECONDS)
-		if _out < 0.2:
+		if _out < 0.5:
 			_open = move_toward(_open, 0.0, delta * Motion.speed / CLOSE_SECONDS)
-	# It wells up slowly at the glass, then runs along the place.
-	_front = (Rules.depth(_state) + 0.01) * pow(_out, 1.7) if _out > 0.0 else 0.0
+	# It starts softly and is quick at once; the end is long and soft.
+	_grown = 1.0 - pow(1.0 - _open, 3.0) * (1.0 + 3.0 * _open)
+	# The morning leaves the edge as fast as the edge was moving, then runs.
+	_front = (Rules.depth(_state) * 1.2 + 0.01) * lerpf(_out, _out * _out * (3.0 - 2.0 * _out), 0.60) if _out > 0.0 else 0.0
 	_whole = move_toward(_whole, 1.0 if whole and _front > 0.6 else 0.0, delta * 1.6)
 	if her != null:
 		her.position.y = lift(her.global_position * Vector3(1, 0, 1))
 		if not _dressed.has(her):
 			_dress(her, _hers, false)
-		if there or enabled and her.action == "Raise":
-			var look := face + (get_viewport().get_camera_3d().global_basis.x * lerpf(2.6, 1.0, smoothstep(0.3, 1.0, _open)))
-			her.rotation.y = lerp_angle(her.rotation.y, atan2(look.x, look.z), minf(delta * 7.0, 1.0))
+		if there or enabled and her.action in ["Raise", "Give", "Reach"]:
+			var look := face + (get_viewport().get_camera_3d().global_basis.x * lerpf(2.2, 0.8, _grown))
+			her.turn_to(atan2(look.x, look.z), delta, 0.10)
+		if her.motion != null:
+			# She looks into the glass, and it grows around what she looks at.
+			her.motion.look_at = _glass_at
+			her.motion.look_much = _held * (1.0 - smoothstep(0.30, 1.0, _open)) if there or _open > 0.0 else 0.0
 		if there and not _lifted and her.action == "":
 			her.play_action("Raise")
-		elif _lifted and not there and not enabled and her.action == "Raise":
+		elif _lifted and not there and not enabled and _open <= 0.0 and her.action == "Raise":
 			her.play_action("Lower")
 	_lifted = there
 	_held = move_toward(_held, 1.0 if there or _open > 0.0 else 0.0, delta * Motion.speed / LIFT_SECONDS)
@@ -279,53 +272,27 @@ func _place_mirror(her: CharacterVisual, enabled: bool) -> void:
 	_mirror.visible = _held > 0.0 and (her != null or _open > 0.0)
 	if not _mirror.visible:
 		return
-	var grown := smoothstep(0.0, 1.0, minf(_open / LANDS, 1.0))
-	var full := Transform3D.IDENTITY
-	if _state.has("pivot"):
+	var full := Transform3D(Basis(Vector3.UP.cross(-_face), Vector3.UP, -_face), Vector3.ZERO)
+	if _state.has("pivot") and (enabled or _open > 0.0):
 		var foot: Vector3 = _state["pivot"]
 		full = Transform3D(Rules.frame(_state).orthonormalized(), foot + Vector3.UP * lift(foot))
+		if full.basis.z.dot(_face) > 0.0:
+			# Its two faces are alike.
+			full.basis = full.basis.rotated(full.basis.y, PI)
 	var hand := _hand_of(her)
+	var right := full.basis.x * signf(full.basis.x.dot(get_viewport().get_camera_3d().global_basis.x))
 	# It leaves from where she let go of it.
-	if hand != null and (_open <= 0.0 or not enabled):
-		_let_go = hand.global_position + Vector3.UP * 0.045
+	if hand != null and (_open <= LEAVES or not enabled):
+		# She holds it by its near lower corner.
+		_let_go = hand.global_position + full.basis.y * GRIP.y + right * GRIP.x - full.basis.z * GRIP.z
 	var from := full.origin if hand == null else _let_go
-	var size := lerpf(HAND_SIZE * smoothstep(0.0, 1.0, _held), 1.0, grown)
-	# It rises a little on the way, as a thing does that is set down with care,
-	# and swings out past her, so that her face stays in it.
-	var camera := get_viewport().get_camera_3d()
-	var foot_at := from.lerp(full.origin, grown) + Vector3.UP * 0.22 * sin(PI * grown) * (1.0 - grown * 0.4)
-	# She holds it by its corner, to the side.
-	foot_at += camera.global_basis.x * 0.055 * (1.0 - grown)
-	foot_at += camera.global_basis.x * 0.34 * sin(PI * grown) * (1.0 - grown * 0.6)
-	var stand := full.basis
-	if hand != null:
-		# She holds the glass so that it shows us her face: halfway between the way
-		# to her and the way to the eye. It keeps doing that while it grows, and
-		# turns to its place at the end. Its two faces are alike, so it takes the
-		# shorter turn.
-		var middle := foot_at + Vector3.UP * GLASS.y * 0.5 * size
-		var her_face := her.global_position + Vector3.UP * 0.585 + her.global_basis.z * 0.10 - camera.global_basis.x * 0.05
-		var out := ((camera.global_position - middle).normalized() + (her_face - middle).normalized()).normalized()
-		# She looks into it the way that we look at her in it.
-		var to := her.global_basis.inverse() * (middle - her_face)
-		_way = clampf(atan2(to.x, to.z), -0.9, 0.9)
-		stand = Basis.looking_at(-out, Vector3.UP)
-		if stand.z.dot(full.basis.z) < 0.0:
-			stand = stand.rotated(stand.y, PI)
-		stand = Basis(stand.get_rotation_quaternion().slerp(full.basis.get_rotation_quaternion(), smoothstep(0.35, 1.0, grown)))
-	_mirror.global_transform = Transform3D(stand.scaled(Vector3.ONE * size), foot_at)
-
-## Turns the head of `who` as she looks at the glass.
-func _look(who: CharacterVisual) -> void:
-	if not is_instance_valid(_looks.get(who)):
-		var skeletons := who.find_children("*", "Skeleton3D", true, false)
-		if skeletons.is_empty():
-			return
-		_looks[who] = Look.new()
-		skeletons[0].add_child(_looks[who])
-	var look := _looks[who] as Look
-	look.way = _way
-	look.much = _held * (1.0 - smoothstep(0.35, 1.0, _open)) if _mirror.visible else 0.0
+	# It is upright and in its own plane from the start: placing it only makes it
+	# larger, and what is in it stays where it is.
+	var ahead := full.basis.z * full.basis.z.dot(full.origin - from)
+	var foot_at := from + ahead * smoothstep(0.0, 0.40, _open) + (full.origin - from - ahead) * _grown if _open > 0.0 else from
+	var size := lerpf(HAND_SIZE * smoothstep(0.0, 1.0, _held), 1.0, _grown)
+	_mirror.global_transform = Transform3D(full.basis.scaled(Vector3.ONE * size), foot_at)
+	_glass_at = foot_at + full.basis.y * GLASS.y * 0.5 * size
 
 ## The place of the hand that she raises.
 func _hand_of(her: CharacterVisual) -> BoneAttachment3D:
@@ -363,8 +330,7 @@ func _tell(her: CharacterVisual, meeting: Meeting, whole: bool) -> void:
 		if in_glass:
 			image = Meeting.reflection_by(_facing, plane.origin)
 			turned = image.basis
-	var grown := smoothstep(0.25, 1.0, _open)
-	_dawn = lerpf(GLEAM * smoothstep(0.0, 1.0, _gleam), 1.0, grown)
+	_dawn = lerpf(GLEAM * smoothstep(0.0, 1.0, _gleam), 1.0, _grown)
 	# The small glass shows her. The one that stands shows her only where she
 	# meets her sister (see `Meeting`).
 	var delta := get_process_delta_time() * Motion.speed
@@ -375,10 +341,6 @@ func _tell(her: CharacterVisual, meeting: Meeting, whole: bool) -> void:
 	var sister := meeting.sister if shows_her else null
 	if sister != null and not _dressed.has(sister):
 		_dress(sister, _sisters, true)
-	if her != null:
-		_look(her)
-	if sister != null:
-		_look(sister)
 	var reach := Vector3(float(_state.get("width", 3.0)) * 0.5, float(_state.get("height", 3.0)) * 0.5, Rules.depth(_state) if _state.has("pivot") else 3.0)
 	var sun: Vector3 = turned * (_set["sun"] as Vector3).normalized()
 	for part: MeshInstance3D in _there:
@@ -389,12 +351,19 @@ func _tell(her: CharacterVisual, meeting: Meeting, whole: bool) -> void:
 	if _mirror.visible:
 		var small := _mirror.global_transform * Vector3(0.0, GLASS.y * 0.5, 0.0)
 		glint = Vector4(small.x, small.y, small.z, _held * _dawn * (1.0 - smoothstep(0.0, 0.35, _open)))
+	# The drawn glass in the measure of the mirror's place.
+	var mouth := Vector4(0.0, 0.0, GLASS.x, GLASS.y)
+	if _mirror.visible and _state.has("pivot"):
+		var foot := pane * (_mirror.global_position - Vector3.UP * lift(_state["pivot"]))
+		var size := _mirror.global_basis.get_scale().x
+		mouth = Vector4(foot.x, foot.y, GLASS.x * size, GLASS.y * size)
 	for material: ShaderMaterial in _all + _hers + _sisters:
+		material.set_shader_parameter("mouth", mouth)
 		material.set_shader_parameter("glint", glint)
 		material.set_shader_parameter("to_pane", Projection(pane))
 		material.set_shader_parameter("pane_reach", reach)
 		material.set_shader_parameter("front", _front)
-		material.set_shader_parameter("open", smoothstep(0.0, 1.0, _open))
+		material.set_shader_parameter("open", _grown)
 		material.set_shader_parameter("sun_way", sun)
 		material.set_shader_parameter("to_glass", Projection(glass_at))
 		material.set_shader_parameter("in_glass", in_glass)
@@ -412,16 +381,17 @@ func _tell(her: CharacterVisual, meeting: Meeting, whole: bool) -> void:
 	for material: ShaderMaterial in _hers:
 		material.set_shader_parameter("figure", feet)
 	var theirs := Vector4(0.0, -100.0, 0.0, 0.8)
-	if sister != null and sister.visible:
-		theirs = Vector4(sister.global_position.x, sister.global_position.y, sister.global_position.z, 0.8)
-	elif her != null and _front > 0.0 and (pane * her.global_position).z > 0.0:
+	if her != null and _front > 0.0 and (pane * her.global_position).z > 0.0:
 		theirs = feet
+	elif sister != null and sister.visible:
+		theirs = Vector4(sister.global_position.x, sister.global_position.y, sister.global_position.z, 0.8)
 	for part: MeshInstance3D in _there:
 		(part.material_override as ShaderMaterial).set_shader_parameter("figure", theirs)
+	# Where she steps through, the two become one.
+	var met := 1.0 if her == null or _front <= 0.0 else 1.0 - smoothstep(-0.15, -0.05, (pane * her.global_position).z)
 	for material: ShaderMaterial in _sisters:
 		material.set_shader_parameter("figure", theirs)
-		material.set_shader_parameter("turned", turned)
-		material.set_shader_parameter("shown", _shown)
+		material.set_shader_parameter("shown", _shown * met)
 		material.set_shader_parameter("dusk_way", turned * Vector3(-0.55, 0.78, -0.30))
 	if _beyond != null:
 		_beyond.visible = _out < 0.55
@@ -495,14 +465,10 @@ func _dress(who: CharacterVisual, list: Array[ShaderMaterial], reflection: bool)
 		return
 	for mesh: MeshInstance3D in who.find_children("*", "MeshInstance3D", true, false):
 		for surface: int in mesh.mesh.get_surface_count():
-			var source := mesh.mesh.surface_get_material(surface) as StandardMaterial3D
-			if source == null:
-				continue
 			var made := ShaderMaterial.new()
 			made.shader = FigureShader
-			# Emission holds the model's own colour (`CharacterVisual._tuned`).
-			made.set_shader_parameter("colour", source.emission)
-			made.set_shader_parameter("kind", int(CLOTH.get(source.resource_name, 0)))
+			made.set_shader_parameter("colour", CharacterVisual.Colour)
+			made.set_shader_parameter("relief", CharacterVisual.Relief)
 			made.set_shader_parameter("reflection", reflection)
 			made.set_shader_parameter("glass", GLASS)
 			mesh.set_surface_override_material(surface, made)
