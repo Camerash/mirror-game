@@ -48,10 +48,15 @@ void fragment() {
 	// She steps through the glass into the morning, and it takes her as she goes.
 	float risen = reflection ? dawn : (front > 0.5 && beside(at) ? smoothstep(-0.10, 0.14, at.z) : 0.0);
 	vec3 seen = vec3(0.0), sunlit = vec3(0.0);
+	// What is dark has no bright edge.
+	float rim = mix(0.25, 1.0, clamp(dot(body, vec3(1.1)), 0.0, 1.0));
 	if (risen > 0.0) {
 		float sun = clamp(dot(n, sun_way) * 0.78 + 0.22, 0.0, 1.0);
 		vec3 air = mix(vec3(0.42, 0.38, 0.42), vec3(0.46, 0.52, 0.70), n.y * 0.5 + 0.5);
-		sunlit = body * (air * open_sky * 0.60 + vec3(1.0, 0.72, 0.42) * sun * sun * 0.98) * under;
+		// Gold on blue is grey, so her coat meets a paler sun than her skin does.
+		vec3 gold = kind == 0 ? vec3(0.94, 0.79, 0.62) : vec3(1.0, 0.72, 0.42);
+		vec3 own = kind == 0 ? max(mix(vec3(dot(body, vec3(0.30, 0.50, 0.20))), body, 1.35), vec3(0.0)) : body;
+		sunlit = own * (air * open_sky * 0.60 + gold * sun * sun * 0.98) * under;
 		// The lit snow and the bright glass shine back at her, most on her face.
 		float back = clamp(dot(n, normalize(eye + vec3(0.0, 0.15, 0.0))), 0.0, 1.0);
 		sunlit += body * vec3(1.0, 0.64, 0.38) * back * (kind == 3 ? 0.62 : (kind == 2 ? 0.08 : 0.20));
@@ -60,7 +65,7 @@ void fragment() {
 			sunlit *= vec3(0.86, 0.72, 0.70);
 			sunlit += vec3(1.0, 0.62, 0.34) * pow(clamp(dot(n, normalize(sun_way + eye)), 0.0, 1.0), 18.0) * 0.13;
 		}
-		sunlit += vec3(1.0, 0.74, 0.46) * edge * (kind == 2 ? 0.07 : 0.20) * clamp(dot(n, sun_way) + 0.7, 0.0, 1.0);
+		sunlit += vec3(1.0, 0.74, 0.46) * edge * rim * 0.20 * clamp(dot(n, sun_way) + 0.7, 0.0, 1.0);
 	}
 	if (risen < 1.0) {
 		float key = clamp(dot(n, dusk_way) * 0.6 + 0.4, 0.0, 1.0);
@@ -70,7 +75,7 @@ void fragment() {
 		}
 		seen += sky * edge * 0.10;
 		if (!reflection) {
-			seen += body * morning_color * glow(world, n) * 1.5;
+			seen += body * morning_color * glow(world, n) * 2.6;
 			float warm = spill(at, normalize((to_pane * vec4(n, 0.0)).xyz));
 			seen += body * morning_color * warm * 0.62 + morning_color * edge * warm * 0.16;
 		}

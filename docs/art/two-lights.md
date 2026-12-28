@@ -97,6 +97,30 @@ Pictures: `two-lights/glass-steps.jpg` (the whole change; the last step goes pas
 the end of this stage, to show her on the other side) and
 `two-lights/glass-trials.jpg` (the three ways to give the morning an end).
 
+## The snow
+
+The owner sent a reference for snow (2026-12-28,
+https://x.com/wobsobby/status/2137306964044697632). It builds snow up in
+layers; these are now in the bridge (`two_lights_set.gdshader`):
+
+- **Blue shade, cream sun.** What the sun does not reach is lit by the sky. Snow
+  in the sun is cream and the stone is clearly darker, so the two never merge.
+- **Her steps** (`world/snow_prints.gd`). A real footfall presses the snow,
+  with a rim, and drifting snow fills it after 9 seconds, over 26 more. Steps on
+  her side show in the reflection too; steps beyond the glass are only there.
+  They show only where the snow lies deep, not on the swept stones.
+- **Light through thin edges, grain, and crystals** that catch the sun.
+- **Loose snow** runs over the deck in bent wisps and gusts, a little powder flies from her
+  boots, and a cloud from the foot of the mirror when it lands.
+- **Falling snow** in three sizes. A flake turns from blue to gold as it drifts
+  into the morning (`two_lights_flake.gdshader`).
+
+`art_sources/bridge/snow.py` writes into the mesh where the snow lies, where it
+is thin and where it can take a step. Run it after `export.py`.
+Not taken from the reference: the ice halo round the sun (the sun is not in the
+picture), and real displaced snow (the ground is one mesh; the steps are light
+and shade only).
+
 ## Checks and open points
 
 An agent that did not make it compared the captures with the paintings twice
@@ -125,6 +149,16 @@ through. Both are put right, the place near the glass has more stone and gold,
 and her jaw is rounder; it has not seen that. Left from its list: her sleeves
 are a little wider at the cuff, and the hat's shadow a little deeper, than in
 the drawing.
+
+A fifth look, at her face and the snow, by an agent that did not make them, in
+two rounds. Worked on after the first: a fringe like planks, thick hair tips,
+a smirk, tan snow in the sun, straight bands of blown snow, a spike at the end
+of the rail. After the second: her hair turned brown in the lit air beyond the
+glass (the air before her is clear now), the hand mirror's light did not reach
+the ground, she stood 2 cm above the stones, swirls in the shaded snow, and a
+sharp nose; it has not seen those. Left from its list: the gold half ring ends
+in square stubs, a blue end of the frame's bar beside the warm post, footprints
+have no dark inner wall, and the pompom could sit further back.
 
 Known and left: a mirror that is turned here cuts the stone in odd places; the
 stage was only composed for the mirror across the bridge.

@@ -28,8 +28,18 @@ is in `VALIDATION.md`. The still-water rules for the surface still stand.
   a true reflection from her hand to the ground, and outside the glass a
   memory in the mist, real where she walks. Asked for then, and built: the
   mirror never tilts, the morning comes out of it in one breath, and she is
-  made again from the drawing with motions that join. Waiting for the owner's
-  word on these, and on whether the next place uses the memory idea.
+  made again from the drawing with motions that join. Then asked for: more
+  detail in her, most of all her face, and snow after a reference
+  (`docs/art/her/her.md`, "The snow" in `docs/art/two-lights.md`). Both are
+  built. Waiting for the owner's word on them, on the next place, and on
+  whether it uses the memory idea.
+- Since 2026-12-28: the stop at a reflection is out. Two causes: the graph of
+  walking routes was made in the frame of the press (now on a worker,
+  `core/walk_graph.gd`; ask through `navigation.ready()` or `graph`), and
+  shaders were made at the first raise (now drawn small while a place opens,
+  `world/first_look.gd`). A new thing that appears later in a place must be
+  added to `TwoLights.comes_later`. Numbers in `VALIDATION.md`. The owner
+  asked whether an own engine is worth it; the agent's answer is no.
 - Since 2026-12-28: the owner finds the stages dull, the play not intuitive
   enough and the art in need of work, and wants one stage refined first, then
   the rest. Direction on trial: the mirror completes what is broken. The

@@ -159,7 +159,7 @@ def main(out, shaded=True):
             if name in boxes and next(p for p in parts if p.name == name).cloth == 'Skin':
                 x, y, w, h = boxes[name]
                 at = np.s_[y - 4:y + h + 4, x - 4:x + w + 4]
-                dark[at] = np.clip(k[at], 0.02, 1) ** (np.array([0.20, 0.32, 0.345]) if name == 'Head' else np.array([0.32, 0.46, 0.49]))
+                dark[at] = np.clip(k[at], 0.02, 1) ** (np.array([0.13, 0.20, 0.215]) if name == 'Head' else np.array([0.32, 0.46, 0.49]))
         colour = colour * dark
         colour = np.clip(colour, 0, 1)
     Image.fromarray((colour * 255 + 0.5).astype(np.uint8)).save(out / 'colour.png')

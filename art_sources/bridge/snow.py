@@ -9,6 +9,7 @@ import sys
 
 import numpy as np
 from PIL import Image
+from scipy.spatial import cKDTree
 
 import sculpt
 
@@ -31,6 +32,14 @@ p, n, uv = (read(prim['attributes'][k], w) for k, w in (('POSITION', 3), ('NORMA
 # The file has y up; the sculpture has z up.
 turn = lambda v: np.stack([v[:, 0], -v[:, 2], v[:, 1]], axis=1)
 p, n = turn(p), turn(n)
+# Thinning the sculpture left a small spike at the end of the rail beside the
+# break. It is drawn back into the rail.
+spike = (np.abs(p[:, 0] - 0.697) < 0.024) & (p[:, 2] > 0.30) & (p[:, 1] > -0.4461)
+p[spike] = (0.745, -0.500, 0.330)
+if spike.any():
+    a = doc['accessors'][prim['attributes']['POSITION']]
+    at = doc['bufferViews'][a['bufferView']].get('byteOffset', 0) + a.get('byteOffset', 0)
+    body[at:at + len(p) * 12] = np.stack([p[:, 0], p[:, 2], -p[:, 1]], axis=1).astype('<f4').tobytes()
 stone, snow, _, _ = sculpt.points_of(p)
 white = sculpt.smooth(-0.010, 0.010, stone - snow)
 thin = np.zeros(len(p))
@@ -42,8 +51,11 @@ picture = np.asarray(Image.open(dusk).convert('L'), float) / 255
 h, w = picture.shape
 bright = picture[np.clip((uv[:, 1] * h).astype(int), 0, h - 1), np.clip((uv[:, 0] * w).astype(int), 0, w - 1)]
 apart = np.minimum(np.abs(stone), np.abs(snow)) > 0.030
-white = np.where(apart, (bright > 0.42) & (n[:, 2] > -0.3), white)
+white = np.where(apart, (bright > 0.42) & (n[:, 2] > -0.3) & (p[:, 2] > 1.2), white)
 thin = np.where(apart, 0.35, thin) * white
+# The faces of the smooth lengths are large, so it may only change slowly.
+near = cKDTree(p).query_ball_point(p, 0.09)
+thin = np.array([thin[k].mean() for k in near]) * white
 print('snow on %.0f%% of the points, thin on %.0f%%, on the lantern %d' % (100 * (white > 0.5).mean(), 100 * (thin > 0.4).mean(), apart.sum()))
 ground = sculpt.smooth(0.002, 0.020, stone) * white * (np.abs(p[:, 0]) < 0.72) * (n[:, 2] > 0.5) * ~apart
 colour = np.zeros((len(p), 4), np.uint8)

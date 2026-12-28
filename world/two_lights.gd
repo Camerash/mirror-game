@@ -41,6 +41,8 @@ const GLASS := Vector2(0.6, 1.86)
 const GROW_SECONDS := 0.85
 ## The part of the growing after which the morning comes out.
 const SPILLS := 0.56
+## The stones lie a little lower than the ground of the level, and snow gives way.
+const SINKS := 0.018
 const DAWN_SECONDS := 1.25
 ## The part of the growing after which it stands on the ground.
 const LANDS := 0.74
@@ -293,7 +295,7 @@ func follow(shown: Dictionary, her: CharacterVisual, meeting: Meeting, whole: bo
 	_front = (Rules.depth(_state) * 1.2 + 0.01) * lerpf(_out, _out * _out * (3.0 - 2.0 * _out), 0.60) if _out > 0.0 else 0.0
 	_whole = move_toward(_whole, 1.0 if whole and _front > 0.6 else 0.0, delta * 1.6)
 	if her != null:
-		her.position.y = lift(her.global_position * Vector3(1, 0, 1))
+		her.position.y = lift(her.global_position * Vector3(1, 0, 1)) - SINKS
 		_welcome(her)
 		if there or enabled and her.action in ["Raise", "Give", "Reach"]:
 			var look := face + (get_viewport().get_camera_3d().global_basis.x * lerpf(2.2, 0.8, _grown))

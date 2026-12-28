@@ -33,7 +33,7 @@ uniform vec4 glint = vec4(0.0, -100.0, 0.0, 0.0);
 float glow(vec3 world, vec3 normal) {
 	vec3 to = glint.xyz - world;
 	float far = length(to);
-	return glint.w * clamp(dot(normal, to / max(far, 0.001)) * 0.7 + 0.3, 0.0, 1.0) * 0.045 / (0.030 + far * far) * exp(-far * far * 1.7);
+	return glint.w * clamp(dot(normal, to / max(far, 0.001)) * 0.7 + 0.3, 0.0, 1.0) * 0.045 / (0.030 + far * far) * exp(-far * far * 1.15);
 }
 
 // The glass as it is drawn now, in her hand, growing or standing: a world point
@@ -168,7 +168,7 @@ float figure_shade(vec3 from, vec3 way, float limit, float soft) {
 float contact(vec3 world) {
 	vec3 to = world - figure.xyz;
 	float d = dot(to.xz, to.xz);
-	return (0.72 * exp(-d * d / 0.00009) + 0.28 * exp(-d / 0.030)) * exp(-abs(to.y) * 9.0);
+	return min(0.70 * exp(-d * d / 0.00022) + 0.42 * exp(-d / 0.034), 1.0) * exp(-abs(to.y) * 9.0);
 }
 
 // The light that the open mirror gives to her side: strongest at its foot.

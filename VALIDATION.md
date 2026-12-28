@@ -1,7 +1,16 @@
 Entries before commit `b1d2b6d` name studies that were removed. Git history
 keeps them; this log is not rewritten to match.
 
-# Latest check: her new body and motions, and the mirror in one breath — 2026-12-28
+# Latest check: no stop at a reflection, her face, and the snow — 2026-12-28
+
+- Why: the owner: "I did saw quite a bit hiccups in Godot during reflection generations", "particularly about the detail in her face", and a reference for snow.
+- The stop, cause 1: the graph of walking routes was made in the frame of the press. Worst frame of a raise on the cloud CPU, no drawing, before and after it went to a worker: "The broken bridge" 38.5 and 12.4 ms, "Halfway" 12 and 4.4, "The turn" 14.3 and 4.9, the new bridge 13 and 2.6. The reflected shapes themselves take 0.1 to 0.8 ms.
+- The stop, cause 2: shaders made at the first press. Before: 19 on the older stages and 11 on the new bridge. After: 3 on the older stages, none on the new bridge (one is still made there when she takes out the hand mirror). A second raise makes none.
+- Change: `core/walk_graph.gd`, `world/first_look.gd`; her face in `docs/art/her/her.md`; "The snow" in `docs/art/two-lights.md`.
+- Tests: `gameplay_art_tests` 119, `meeting_tests` 19, `direct_controls_tests` 117, after all changes; `run_tests` 861, `level_solvability_tests` 71, `reflected_join_tests` 10, after the change for the stop; no failure.
+- Not checked: the Mac and a real phone. The numbers above are from the cloud container, which has no graphics chip.
+
+# Earlier check: her new body and motions, and the mirror in one breath — 2026-12-28
 
 - Why: the owner: no tilt of the mirror, a tighter change from the reflection to the real place (一氣呵成), the girl made again from the drawing, and motions that blend across all states.
 - Change: `docs/art/her/her.md` and "The glass" in `docs/art/two-lights.md`. In `walker.gd`, `restore` no longer resets her motion where she stays in place.

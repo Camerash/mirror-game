@@ -45,7 +45,7 @@ vec4 steps_at(vec2 q) {
 // How high the snow stands at a dot of that picture.
 float pressed(vec2 q) {
 	vec4 step_ = steps_at(q);
-	return step_.g * 0.010 - step_.r * 0.020;
+	return step_.g * 0.006 - step_.r * 0.020;
 }
 
 // Crystals that catch the light: each lies its own way, and turns a little.
@@ -88,6 +88,9 @@ void fragment() {
 		discard;
 	}
 	vec3 seen = texture(light, UV).rgb * scale;
+	// Where a little snow lies on the stone it looked like dirt: it is thicker.
+	float covers = smoothstep(0.04, 0.68, white.x);
+	seen *= mix(1.0, min(mix(0.16, 0.80, covers) / mix(0.16, 0.80, white.x), 1.7), smoothstep(0.5, 0.8, way.y));
 	vec3 eye = normalize(CAMERA_POSITION_WORLD - world);
 	vec3 up = normalize(way);
 	if (reflection) {
@@ -97,7 +100,7 @@ void fragment() {
 		seen *= mix(vec3(1.0), vec3(0.30, 0.34, 0.46), shade * faces_sun);
 		seen *= 1.0 - contact(world) * 0.90;
 		// First sun: gold, and never so bright that the snow loses its shape.
-		seen *= vec3(0.86, 0.75, 0.63);
+		seen *= mix(vec3(0.74, 0.65, 0.56), vec3(0.98, 0.95, 0.92), clamp(white.x * 1.4 - 0.2, 0.0, 1.0));
 		if (dawn < 1.0) {
 			vec3 before = texture(dusk_light, UV).rgb * dusk_scale * vec3(1.14, 1.12, 1.10) * (1.0 - contact(world) * 0.92);
 			seen = mix(before, seen, dawn);
@@ -110,7 +113,7 @@ void fragment() {
 		vec3 body = mix(seen, vec3(dot(seen, vec3(0.30, 0.50, 0.20))), 0.75);
 		// The last of the sky along the edges that turn away.
 		seen += vec3(0.055, 0.085, 0.140) * pow(1.0 - clamp(dot(up, eye), 0.0, 1.0), 2.5);
-		seen += body * morning_color * glow(world, up) * 26.0;
+		seen += body * morning_color * vec3(1.0, 0.72, 0.42) * glow(world, up) * 66.0;
 		vec3 way_at = normalize((to_pane * vec4(up, 0.0)).xyz);
 		float warm = spill(at, way_at);
 		if (warm > 0.002) {
@@ -147,19 +150,21 @@ void fragment() {
 		vec3 change = vec3(mix(1.0, (0.35 + now) / (0.35 + was), 0.25 + 0.75 * lit));
 		seen *= clamp(change, 0.35, 1.7);
 		if (reflection) {
-			seen = mix(seen, bright * vec3(0.74, 0.93, 1.46), snow * (1.0 - lit) * 0.80 * dawn);
+			seen = mix(seen, bright * vec3(0.70, 0.92, 1.50), snow * (1.0 - lit) * 0.88 * dawn);
 		}
 		// In a step it is darker and bluer; its rim is thin and lets light through.
-		seen *= mix(vec3(1.0), reflection ? vec3(0.34, 0.38, 0.60) : vec3(0.34, 0.44, 0.64), shaded * snow);
-		vec3 through = reflection ? vec3(0.85, 0.44, 0.24) * dawn : vec3(0.10, 0.17, 0.28);
+		seen *= mix(vec3(1.0), reflection ? vec3(0.34, 0.38, 0.58) : vec3(0.40, 0.48, 0.62), shaded * snow);
+		vec3 through = reflection ? vec3(0.85, 0.44, 0.24) * dawn : vec3(0.06, 0.10, 0.17);
 		float behind = clamp(0.55 - 0.55 * dot(n, sun), 0.0, 1.0);
-		seen += through * snow * (white.y * (0.10 + 0.34 * behind) + step_.g * 0.12);
+		seen += through * snow * (white.y * (0.10 + 0.34 * behind) + step_.g * 0.04);
 		float sparkle = glints(here, n, normalize(sun + eye), snow * (1.0 - step_.r));
 		seen += (reflection ? vec3(2.6, 2.0, 1.35) * lit * dawn : vec3(0.75, 0.92, 1.25)) * sparkle;
 		// Loose snow runs over it with the wind, in gusts.
 		vec2 wind = vec2(here.x * 0.92 + here.z * 0.38, here.z * 0.92 - here.x * 0.38);
-		float runs = texture(noises, vec2(wind.x * 0.16 - TIME * 0.055, wind.y * 1.15)).r * texture(noises, vec2(wind.x * 0.30 - TIME * 0.12, wind.y * 2.6 + 0.4)).g;
-		seen += (reflection ? vec3(0.95, 0.72, 0.50) * dawn : vec3(0.42, 0.52, 0.70)) * smoothstep(0.28, 0.52, runs) * snow * (0.05 + 0.13 * gust) * clamp(up.y, 0.0, 1.0);
+		// Its wisps bend, as the wind does.
+		wind.y += (texture(noises, vec2(wind.x * 0.30 - TIME * 0.05, wind.y * 0.22)).r - 0.5) * 0.34;
+		float runs = texture(noises, vec2(wind.x * 0.34 - TIME * 0.075, wind.y * 0.95)).r * texture(noises, vec2(wind.x * 0.75 - TIME * 0.17, wind.y * 2.3 + 0.4)).g;
+		seen += (reflection ? vec3(0.95, 0.72, 0.50) * dawn : vec3(0.42, 0.52, 0.70)) * smoothstep(0.12, 0.80, runs) * white.z * (0.06 + 0.18 * gust) * (reflection ? 0.25 + 0.75 * lit : 1.0);
 	}
 	seen += morning_color * 0.35 * tap.w * exp(-pow((distance(world, tap.xyz) - (1.0 - tap.w) * 0.32) * 26.0, 2.0));
 	// Where the mirror cuts through stone, the inside of the far wall is seen: it
@@ -179,7 +184,7 @@ void fragment() {
 		float out_of = length(vec3(max(abs(at.x) - glass.x, 0.0), at.y * 0.3, at.z));
 		float near = exp(-out_of * 0.30);
 		vec3 warm_haze = vec3(0.150, 0.150, 0.190) * mix(1.0, 0.36, near) + morning_color * 0.040 * near;
-		vec3 thin = warm_haze + seen * vec3(0.98, 0.90, 0.88) * mix(0.24, 0.88, near);
+		vec3 thin = warm_haze + seen * vec3(0.96, 0.94, 0.97) * mix(0.24, 0.88, near);
 		// The water keeps less of it, and stays dark.
 		if (CAMERA_POSITION_WORLD.y < water) {
 			thin = seen * vec3(0.62, 0.56, 0.56) + vec3(0.020, 0.028, 0.045);

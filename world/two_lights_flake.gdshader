@@ -13,7 +13,8 @@ void vertex() {
 	float size = length(MODEL_MATRIX[0].xyz);
 	MODELVIEW_MATRIX = VIEW_MATRIX * mat4(INV_VIEW_MATRIX[0] * size, INV_VIEW_MATRIX[1] * size, INV_VIEW_MATRIX[2] * size, MODEL_MATRIX[3]);
 	vec3 at = at_pane(at_world);
-	float gold = front > 0.0 && beside(at) ? smoothstep(-0.05, 0.25, at.z) * smoothstep(0.0, 0.4, front - at.z * 0.88) : 0.0;
+	// The glass shines on those that fall before it, too.
+	float gold = front > 0.0 && beside(at) ? smoothstep(-1.5, 0.1, at.z) * smoothstep(0.0, 0.4, front - max(at.z, 0.0) * 0.88) : 0.0;
 	colour = mix(vec3(0.60, 0.69, 0.88), vec3(1.0, 0.83, 0.60), gold);
 }
 

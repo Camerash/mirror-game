@@ -97,9 +97,9 @@ _head_front = curve((0.514, 0.0), (0.5155, 0.022), (0.522, 0.044), (0.535, 0.065
 
 def nose(x, z):
     """A small round button, with a bridge that fades up between her eyes."""
-    up = np.where(z > 0.5735, 0.0070, 0.0050)
-    tip = 0.0112 * np.exp(-(np.abs(x) / 0.0074) ** 2.4 - (np.abs(z - 0.5735) / up) ** 2.2)
-    bridge = 0.0042 * np.exp(-(x / (0.0052 + 0.0)) ** 2 - ((z - 0.5820) / 0.0095) ** 2)
+    up = np.where(z > 0.5735, 0.0090, 0.0064)
+    tip = 0.0080 * np.exp(-(np.abs(x) / 0.0084) ** 2.2 - (np.abs(z - 0.5735) / up) ** 2.2)
+    bridge = 0.0030 * np.exp(-(x / 0.0060) ** 2 - ((z - 0.5815) / 0.0085) ** 2)
     return tip + bridge
 
 
@@ -171,7 +171,7 @@ _hair_rx = curve((0.514, 0.0830), (0.520, 0.0960), (0.530, 0.1080), (0.544, 0.11
 _hair_back = curve((0.514, 0.0790), (0.520, 0.0910), (0.530, 0.1020), (0.544, 0.1095), (0.560, 0.1122), (0.580, 0.1105), (0.61, 0.1040), (0.64, 0.095), (0.69, 0.075))
 _hair_front = curve((0.514, 0.0780), (0.53, 0.0850), (0.548, 0.0920), (0.570, 0.0965), (0.60, 0.0985), (0.64, 0.0970), (0.69, 0.080))
 # Where it ends beside her face: it follows her cheek and tucks in under it.
-_hair_edge = curve((0.514, 0.0530), (0.522, 0.0555), (0.532, 0.0625), (0.543, 0.0728), (0.554, 0.0805), (0.568, 0.0852), (0.590, 0.0868), (0.610, 0.0855), (0.64, 0.0800), (0.69, 0.066))
+_hair_edge = curve((0.514, 0.0600), (0.522, 0.0628), (0.532, 0.0700), (0.543, 0.0790), (0.554, 0.0848), (0.568, 0.0878), (0.590, 0.0884), (0.610, 0.0862), (0.64, 0.0800), (0.69, 0.066))
 
 
 def hair(arc=40, tip=3, rows=20):
@@ -193,20 +193,22 @@ def hair(arc=40, tip=3, rows=20):
         low = lobes(t * 1.0, 8, (9, 14, 23)) * 0.0016 * smooth(0.56, 0.52, np.asarray(z))
         k = np.where(np.cos(t) > 0, rb, rf)
         # The front locks are a little lower, as they are longer.
-        low = low - 0.0020 * smooth(1.9, 2.5, np.abs(t)) * smooth(0.56, 0.52, np.asarray(z))
+        low = low - 0.0006 * smooth(1.9, 2.5, np.abs(t)) * smooth(0.56, 0.52, np.asarray(z))
+        # They grow thin toward her face, so they lie on her cheek and do not hang there.
+        w = w * (1.0 - 0.52 * smooth(end - 0.62, end, np.abs(t)) * smooth(0.600, 0.535, np.asarray(z)))
         mid = np.stack([-(rx + wave) * np.sin(t), HAIR_Y + (k + wave) * np.cos(t), z + low], axis=1)
         tan = np.gradient(mid, axis=0)
         tan /= np.linalg.norm(tan, axis=1, keepdims=True)
         nor = np.stack([tan[:, 1], -tan[:, 0], np.zeros(arc)], axis=1)
         if np.sum(nor * (mid - [0, HAIR_Y, z])) < 0:
             nor = -nor
-        outer, inner = mid + nor * w, mid - nor * w
+        outer, inner = mid + nor * w[:, None], mid - nor * w[:, None]
         caps = []
         for i, sgn in ((-1, 1), (0, -1)):
             b = np.linspace(0, math.pi, tip + 2)[1:-1]
             if i == 0:
                 b = b[::-1]
-            caps.append(mid[i] + np.outer(np.cos(b) * w, nor[i]) + np.outer(np.sin(b) * w * 1.25, tan[i] * sgn))
+            caps.append(mid[i] + np.outer(np.cos(b) * w[i], nor[i]) + np.outer(np.sin(b) * w[i] * 1.25, tan[i] * sgn))
         loop = np.concatenate([outer, caps[0], inner[::-1], caps[1]])
         # The loop starts at her back, as every ring does.
         out.append(np.roll(loop, -(arc // 2), axis=0))
@@ -220,7 +222,7 @@ def hair(arc=40, tip=3, rows=20):
 
 
 # The fringe is cut straight, with three notches: where, how high, half as wide.
-NOTCH = ((-0.0425, 0.0115, 0.0030), (0.0052, 0.0205, 0.0049), (0.0415, 0.0130, 0.0036))
+NOTCH = ((-0.0425, 0.0100, 0.0030), (0.0052, 0.0170, 0.0046), (0.0415, 0.0112, 0.0034))
 FRINGE_ENDS, FRINGE_LOW = (-0.0890, 0.0890), 0.6318
 
 
@@ -231,10 +233,13 @@ def fringe(k, cols=22):
 
     def bound(i, side, dz):
         if i < 0 or i > 2:
-            return FRINGE_ENDS[0 if i < 0 else 1]
+            # Its outer corners are round and go into the hair beside them.
+            return FRINGE_ENDS[0 if i < 0 else 1] + side * 0.0220 * math.exp(-dz / 0.0070)
         x, high, half = NOTCH[i]
         # A notch has soft corners below and closes to a point above.
-        return x + side * half * max(1.0 - dz / high, 0.0) ** 0.85 + side * 0.0012 * math.exp(-dz / 0.0012)
+        # Above it the locks lie over each other and are one sheet.
+        over = 0.0045 * float(smooth(high, high + 0.0040, dz))
+        return x + side * (half * max(1.0 - dz / high, 0.0) ** 0.85 + 0.0012 * math.exp(-dz / 0.0012) - over)
 
     for z, w in zip(zs, thick):
         dz = z - FRINGE_LOW
@@ -249,7 +254,7 @@ def fringe(k, cols=22):
         arc = -0.0088 * (np.abs(x) / 0.0835) ** 2.2
         zz = z + arc * smooth(0.050, 0.0, dz)
         base = np.array([float(face_y(np.clip(q, -0.0885, 0.0885), min(v, 0.655))) for q, v in zip(x, zz)])
-        base = base - 0.0050 - 0.10 * max(z - 0.655, 0) - 0.0014 * round_
+        base = base - 0.0050 - 0.10 * max(z - 0.655, 0) - 0.0014 * round_ * smooth(0.030, 0.008, dz)
         y = base + w * np.sign(c) * np.abs(c) ** 0.8
         out.append(np.stack([x, y, zz], axis=1))
     return Part('Fringe.%d' % k, grow(out), 'Hair', (260, 200), lambda p: {'Head': 1.0})
@@ -286,7 +291,7 @@ def hat(cols=40):
     return Part('Beanie', grow(out), 'Beanie', (1280, 480), lambda p: {'Head': 1.0})
 
 
-POMPOM = HAT_AT + HAT_UP * 0.1530
+POMPOM = HAT_AT + HAT_UP * 0.1573 + HAT_BACK * 0.0100
 
 
 def pompom():
@@ -356,8 +361,8 @@ def sleeve(side, cols=16):
     at = np.array([-0.26, 0.0, 1.0, 2.0, 2.16])
     path = PchipInterpolator(at, axis)
     # Along the arm; across it; front to back.
-    rows = [(1.55, .0245, .0235), (1.90, .0290, .0275), (2.015, .0296, .0282), (2.046, .0312, .0298), (2.046, .0330, .0315), (2.022, .0344, .0329),
-            (1.96, .0349, .0333), (1.80, .0345, .0330), (1.60, .0340, .0328), (1.38, .0332, .0326), (1.18, .0330, .0328), (1.0, .0332, .0332),
+    rows = [(1.55, .0222, .0213), (1.90, .0258, .0246), (2.015, .0264, .0252), (2.046, .0282, .0270), (2.046, .0300, .0287), (2.022, .0313, .0300),
+            (1.96, .0318, .0305), (1.80, .0318, .0306), (1.60, .0320, .0310), (1.38, .0322, .0316), (1.18, .0326, .0322), (1.0, .0332, .0332),
             (0.82, .0334, .0336), (0.62, .0336, .0342), (0.42, .0345, .0355), (0.22, .0352, .0364), (0.04, .0350, .0364), (-0.12, .0322, .0342),
             (-0.22, .0235, .0255), (-0.27, .0004, .0004)]
     out = []

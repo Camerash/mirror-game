@@ -49,6 +49,11 @@ void fragment() {
 			s += size;
 		}
 	}
+	// The air before her is clear, or her dark hair would turn brown in it.
+	vec3 ahead = normalize((to_pane * vec4(ray, 0.0)).xyz);
+	vec3 to_her = her_now + vec3(0.0, 0.42, 0.0) - at_pane(eye);
+	float miss = length((to_her - ahead * dot(to_her, ahead)) * vec3(1.0, 0.6, 1.0));
+	sum *= mix(0.18, 1.0, smoothstep(0.10, 0.62, miss));
 	ALBEDO = morning_color * sum * 0.17 * strength * open * smoothstep(0.1, 1.6, front);
 	ALPHA = 1.0;
 }

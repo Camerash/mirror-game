@@ -19,7 +19,7 @@ def rgb(*c):
     return np.array(c, float) / 255.0
 
 
-SKIN, EYE, HAIR = rgb(240, 211, 197), rgb(40, 33, 33), rgb(52, 45, 44)
+SKIN, EYE, HAIR = rgb(242, 214, 198), rgb(40, 33, 33), rgb(52, 45, 44)
 WOOL, COAT, TIGHTS = rgb(238, 228, 212), rgb(151, 170, 177), rgb(132, 135, 141)
 BOOTS, MITTEN, HORN = rgb(60, 66, 74), rgb(154, 61, 38), rgb(168, 130, 92)
 CORD, PATCH = rgb(222, 212, 192), rgb(82, 84, 92)
@@ -126,20 +126,20 @@ def paint(part, P, N, U, V):
             c = mix(c, rgb(248, 222, 207), np.exp(-(x / 0.050) ** 2 - ((z - 0.600) / 0.030) ** 2) * front * 0.55)
             c = mix(c, rgb(226, 176, 160), smooth(0.056, 0.096, np.hypot(x, (z - 0.588) * 1.10)) * front * 0.50)
         blush = np.exp(-(np.abs(side - 0.0500) / 0.0185) ** 2.2 - (np.abs(z - 0.5690) / 0.0145) ** 2.2) * front
-        c = mix(c, rgb(227, 150, 138), blush * 0.46)
+        c = mix(c, rgb(227, 150, 138), blush * 0.40)
         # Her nose: rosy, light on its bridge and its tip, soft shade under it.
         near = np.exp(-(x / 0.0100) ** 2 - ((z - 0.5745) / 0.0100) ** 2) * front
         c = mix(c, rgb(231, 164, 147), near * 0.52)
         lit = np.exp(-(x / 0.0030) ** 2 - (np.where(z > 0.578, z - 0.578, (z - 0.578) * 1.7) / 0.0068) ** 2) * front
-        c = mix(c, rgb(255, 232, 218), lit * 0.62)
+        c = mix(c, rgb(255, 232, 218), lit * 0.46)
         under = np.exp(-(np.abs(x) / 0.0070) ** 2.4 - ((z - 0.5672 - 6.0 * x * x) / 0.0019) ** 2) * front
         c = mix(c, rgb(190, 124, 110), under * 0.66)
         wing = np.exp(-((side - 0.0066) / 0.0017) ** 2 - ((z - 0.5716) / 0.0030) ** 2) * front
         c = mix(c, rgb(206, 142, 126), wing * 0.34)
         # Eyebrows: one stroke of a brush, thick inside, thin and lower outside.
         t = (side - shape.BROW[0]) / 0.0106
-        line = shape.BROW[1] + 0.0013 * (1 - t * t) - 0.0010 * t
-        half = 0.00172 * np.clip(1 - np.abs(t) ** 3.0, 0, 1) ** 0.75 * (1.0 - 0.28 * t)
+        line = shape.BROW[1] + 0.0010 * (1 - t * t) - 0.0004 * t
+        half = 0.00134 * np.clip(1 - np.abs(t) ** 3.0, 0, 1) ** 0.75 * (1.0 - 0.16 * t)
         hairs = 1.0 + 0.10 * np.sin(x * 9000 + z * 5200)
         k = stroke(z - line, half * hairs + 1e-6, 0.00036) * (np.abs(t) < 1) * front
         c = mix(c, rgb(58, 43, 40), k * 0.96)
@@ -148,17 +148,17 @@ def paint(part, P, N, U, V):
         c = mix(c, rgb(214, 160, 145), np.exp(-(ex / 0.0135) ** 2 - ((ez - 0.001) / 0.0150) ** 2) * front * 0.30)
         t = ex / 0.0088
         k = stroke(ez - 0.0128 + 0.0030 * t * t, 0.00030 * np.clip(1 - t * t, 0, 1) + 1e-6, 0.00045) * (np.abs(t) < 1) * front
-        c = mix(c, rgb(176, 122, 110), k * 0.55)
-        # A small closed mouth: a line that is darker at its corners, the lip
-        # under it with a little light, and the small shade below that.
-        t = x / 0.0119
-        line = shape.MOUTH[1] - 0.0004 * (1 - t * t) + 0.0005 * np.exp(-(x / 0.0022) ** 2) * -1.0
+        c = mix(c, rgb(176, 122, 110), k * 0.30)
+        # A small closed mouth: one straight line, the lip under it with a
+        # little light, and the small shade below that.
+        t = x / 0.0112
+        line = shape.MOUTH[1] - 0.0002 * (1 - t * t)
         k = stroke(z - line, 0.00086 * np.clip(1 - t ** 4, 0, 1) ** 0.6 + 1e-6, 0.00036) * (np.abs(t) < 1) * front
-        c = mix(c, rgb(222, 146, 134), np.exp(-(x / 0.0085) ** 2 - ((z - line + 0.0024) / 0.0021) ** 2) * front * 0.50)
+        c = mix(c, rgb(222, 146, 134), np.exp(-(x / 0.0085) ** 2 - ((z - line + 0.0024) / 0.0021) ** 2) * front * 0.32)
         c = mix(c, rgb(250, 206, 192), np.exp(-(x / 0.0040) ** 2 - ((z - line + 0.0032) / 0.0009) ** 2) * front * 0.45)
-        c = mix(c, rgb(204, 144, 129), np.exp(-(x / 0.0062) ** 2 - ((z - line + 0.0068) / 0.0016) ** 2) * front * 0.42)
+        c = mix(c, rgb(204, 144, 129), np.exp(-(x / 0.0062) ** 2 - ((z - line + 0.0068) / 0.0016) ** 2) * front * 0.22)
         c = mix(c, rgb(104, 56, 50), k)
-        c = mix(c, rgb(120, 66, 58), np.exp(-((side - 0.0116) / 0.0011) ** 2 - ((z - shape.MOUTH[1]) / 0.0010) ** 2) * front * 0.55)
+        c = mix(c, rgb(120, 66, 58), np.exp(-((side - 0.0109) / 0.0011) ** 2 - ((z - shape.MOUTH[1]) / 0.0010) ** 2) * front * 0.35)
         h -= 0.0008 * np.exp(-(t / 0.9) ** 4 - ((z - line) / 0.0014) ** 2) * front
         if part.name == 'Neck':
             # The dark jersey under the coat.
@@ -183,10 +183,10 @@ def paint(part, P, N, U, V):
         mid, wide = (q.max(0) + q.min(0)) / 2, (q.max(0) - q.min(0)) / 2
         ex, ez = (x - mid[0]) / wide[0], (z - mid[2]) / wide[2]
         c = one * EYE
-        c = mix(c, rgb(104, 70, 54), np.exp(-(ex / 0.62) ** 2 - ((ez + 0.55) / 0.36) ** 2) * 0.62)
+        c = mix(c, rgb(104, 70, 54), np.exp(-(ex / 0.62) ** 2 - ((ez + 0.55) / 0.36) ** 2) * 0.36)
         c = mix(c, rgb(24, 19, 20), smooth(0.80, 1.0, np.hypot(ex, ez)) * 0.7)
-        c = mix(c, rgb(246, 244, 240), smooth(1.12, 0.72, np.hypot((ex + 0.26) / 0.27, (ez - 0.44) / 0.17)) * 0.92)
-        c = mix(c, rgb(190, 172, 160), smooth(1.2, 0.4, np.hypot((ex - 0.30) / 0.17, (ez + 0.46) / 0.11)) * 0.40)
+        c = mix(c, rgb(246, 244, 240), smooth(1.12, 0.72, np.hypot((ex + 0.24) / 0.21, (ez - 0.46) / 0.13)) * 0.88)
+        c = mix(c, rgb(190, 172, 160), smooth(1.2, 0.4, np.hypot((ex - 0.30) / 0.17, (ez + 0.46) / 0.11)) * 0.18)
     elif part.cloth == 'Hair':
         wide = 0.62 if part.name == 'Hair' else 0.10
         along = z
@@ -227,9 +227,9 @@ def paint(part, P, N, U, V):
         fold = smooth(10.6, 11.6, s) * smooth(13.4, 12.4, s)
         flat = smooth(22.0, 19.5, s) * (1 - 0.7 * fold)
         fibre = grain(x.shape, seed + 3, (2.2, 0.8))
-        h += (0.0015 * wool + 0.00010 * fibre) * flat - 0.0008 * np.exp(-((s - 3.0) / 0.8) ** 2)
+        h += (0.0012 * wool + 0.00010 * fibre) * flat - 0.0008 * np.exp(-((s - 3.0) / 0.8) ** 2)
         c = one * WOOL * (1 + 0.020 * fibre + 0.018 * broad)[..., None]
-        c = mix(c, rgb(196, 178, 156), (1 - wool) ** 1.5 * 0.50 * flat)
+        c = mix(c, rgb(196, 178, 156), (1 - wool) ** 1.5 * 0.32 * flat)
         c = mix(c, rgb(166, 148, 130), fold * 0.60)
     elif part.name == 'Pompom':
         fluff = grain(x.shape, seed, 0.9) * 0.8 + grain(x.shape, seed + 5, 2.0) * 0.5

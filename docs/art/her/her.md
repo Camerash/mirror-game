@@ -14,7 +14,7 @@ hand (`docs/VISION.md`). Her sister is her mirror image.
 - `art_sources/her/her.blend` is the model. Work on it. The scripts beside it
   made it from nothing and would write over an edit made by hand. After an edit,
   `python export.py` alone takes it to the game.
-- One mesh of 14,548 triangles, 29 joints, 0.8 high. Her colours and the relief
+- One mesh of 18,916 triangles, 33 joints, 0.8 high (`export.py` allows 20,000). Her colours and the relief
   of the knit, the wool and the hair are two pictures of 2048 by 2048, painted
   by where each dot lies on her (`paint.py`).
 - Vertex colour red says what a place is made of (cloth, wool, hair, skin, eyes,
@@ -22,6 +22,13 @@ hand (`docs/VISION.md`). Her sister is her mirror image.
   differently.
 - The skirt has four bones, a quarter for each leg in front and behind, so the
   legs do not come through the coat.
+- Her face (owner, 2026-12-28: "particularly about the detail in her face"):
+  a nose with a tip and a bridge, a fold over each eye, brown eyes with a
+  light in them, and skin that is warm in the shade. Two bones for the brows
+  and two for the corners of the mouth move the skin itself. The bob follows
+  her cheeks, grows thin toward her face and turns in under them. The fringe
+  is one sheet with three short notches. The drawing has no light in the eyes;
+  it is ours, for a face that lives.
 
 To make her from nothing (about a minute, needs bpy, numpy and scipy):
 
@@ -52,5 +59,8 @@ it at run time, in every state in the same way:
 - **Loose things.** Hair, pompom, hood and hem hang on springs.
 - **Alive.** She breathes in every held pose, blinks, and can look at a thing
   (`look_at`); at the bridge she looks at the mirror.
+- **Her face** (`FACES`, `_move_face`). Her eyes go to a thing before her head
+  does. Her brows lift when she looks into the glass. As the morning comes
+  out she smiles a little (`glad`): the corners of the mouth, and the eyes too.
 
 Her walking pace is still constant, with no ease (owner's decision).

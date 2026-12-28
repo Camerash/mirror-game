@@ -544,7 +544,7 @@ func _move_face(name: String, delta: float) -> void:
 	_gaze = pair[0]
 	_gaze_speed = pair[1]
 	var does: Array = FACES.get(name, [0.0, 0.0])
-	pair = _spring(_face, _face_speed, Vector3(maxf(does[0], glad * 0.3), maxf(does[1], glad) if does[1] >= 0.0 else does[1], 0.0) * (1.0 - asleep), 0.11, delta)
+	pair = _spring(_face, _face_speed, Vector3(maxf(does[0], glad * 0.65), maxf(does[1], glad) if does[1] >= 0.0 else does[1], 0.0) * (1.0 - asleep), 0.11, delta)
 	_face = pair[0]
 	_face_speed = pair[1]
 	var up := _face.x - 0.25 * (1.0 - (_eyes_open if asleep < 0.5 else 1.0))
@@ -557,7 +557,7 @@ func _move_face(name: String, delta: float) -> void:
 		_shift("Brow" + tail, Vector3(0.0, 0.0034 * up + 0.0008 * maxf(_gaze.y, 0.0), 0.0))
 		if _id.has("Brow" + tail):
 			_whole[_id["Brow" + tail]] = _whole[_id["Brow" + tail]] * Quaternion(Vector3.BACK, -out * 0.10 * up)
-		_shift("Mouth" + tail, Vector3(out * 0.0012 * _face.y, 0.0030 * _face.y, -0.0006 * _face.y))
+		_shift("Mouth" + tail, Vector3(out * 0.0012 * _face.y, 0.0024 * _face.y, -0.0006 * _face.y))
 
 
 func _shift(bone_name: String, by: Vector3) -> void:
