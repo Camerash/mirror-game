@@ -388,7 +388,7 @@ func _tell(her: CharacterVisual, meeting: Meeting, whole: bool) -> void:
 	for part: MeshInstance3D in _there:
 		(part.material_override as ShaderMaterial).set_shader_parameter("figure", theirs)
 	# As she steps through, the two lie in the same place, and only she is drawn.
-	var met := 0.0 if her != null and _front > 0.0 and (pane * her.global_position).z > -0.012 else 1.0
+	var met := 0.0 if her != null and _front > 0.0 and (pane * her.global_position).z > -0.03 else 1.0
 	for material: ShaderMaterial in _sisters:
 		material.set_shader_parameter("figure", theirs)
 		material.set_shader_parameter("shown", _shown * met)

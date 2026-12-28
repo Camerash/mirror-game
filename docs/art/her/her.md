@@ -14,7 +14,7 @@ hand (`docs/VISION.md`). Her sister is her mirror image.
 - `art_sources/her/her.blend` is the model. Work on it. The scripts beside it
   made it from nothing and would write over an edit made by hand. After an edit,
   `python export.py` alone takes it to the game.
-- One mesh of 14,308 triangles, 29 joints, 0.8 high. Her colours and the relief
+- One mesh of 14,548 triangles, 29 joints, 0.8 high. Her colours and the relief
   of the knit, the wool and the hair are two pictures of 2048 by 2048, painted
   by where each dot lies on her (`paint.py`).
 - Vertex colour red says what a place is made of (cloth, wool, hair, skin, eyes,

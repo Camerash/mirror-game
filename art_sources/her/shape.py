@@ -288,8 +288,11 @@ def coat_y(x, z):
 def coat(cols=40):
     a = TAU * np.arange(cols) / cols
     a = a + 0.25 * np.sin(a)
-    out = [coat_ring(a, 0.215, -0.0100), coat_ring(a, 0.186, -0.0085), coat_ring(a, 0.1735, -0.0065)]
-    out[2][:, 2] = 0.1720
+    # Inside, the lining goes up to her hips and closes there: she lies down too.
+    top = coat_ring(a, 0.292, -0.0120)
+    top[:, :2] *= 0.02
+    out = [top, coat_ring(a, 0.292, -0.0120), coat_ring(a, 0.250, -0.0110), coat_ring(a, 0.215, -0.0100), coat_ring(a, 0.186, -0.0085), coat_ring(a, 0.1735, -0.0065)]
+    out[5][:, 2] = 0.1720
     lip = coat_ring(a, 0.1735, -0.0030)
     lip[:, 2] = 0.1690
     out.append(lip)
@@ -299,7 +302,7 @@ def coat(cols=40):
         r[:, 2] += (lobes(a, 14, (2, 3, 5)) * 0.0022 - 0.0015 * np.cos(a) ** 2) * smooth(0.23, 0.17, z)
         r[:, 2] -= 0.010 * smooth(0.425, 0.459, z) * np.exp(-((a - math.pi) / 0.9) ** 2)
         out.append(r)
-    out[3][:, 2] += (lobes(a, 14, (2, 3, 5)) * 0.0022 - 0.0015 * np.cos(a) ** 2)
+    out[6][:, 2] += (lobes(a, 14, (2, 3, 5)) * 0.0022 - 0.0015 * np.cos(a) ** 2)
     return Part('Coat', out, 'Coat', (1240, 620), torso_weights)
 
 
