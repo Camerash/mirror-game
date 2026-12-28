@@ -387,8 +387,8 @@ func _tell(her: CharacterVisual, meeting: Meeting, whole: bool) -> void:
 		theirs = Vector4(sister.global_position.x, sister.global_position.y, sister.global_position.z, 0.8)
 	for part: MeshInstance3D in _there:
 		(part.material_override as ShaderMaterial).set_shader_parameter("figure", theirs)
-	# Where she steps through, the two become one.
-	var met := 1.0 if her == null or _front <= 0.0 else 1.0 - smoothstep(-0.15, -0.05, (pane * her.global_position).z)
+	# As she steps through, the two lie in the same place, and only she is drawn.
+	var met := 0.0 if her != null and _front > 0.0 and (pane * her.global_position).z > -0.012 else 1.0
 	for material: ShaderMaterial in _sisters:
 		material.set_shader_parameter("figure", theirs)
 		material.set_shader_parameter("shown", _shown * met)

@@ -1,7 +1,16 @@
 Entries before commit `b1d2b6d` name studies that were removed. Git history
 keeps them; this log is not rewritten to match.
 
-# Latest check: fewer stops for the mirror — 2026-12-25
+# Latest check: her new body and motions, and the mirror in one breath — 2026-12-28
+
+- Why: the owner: no tilt of the mirror, a tighter change from the reflection to the real place (一氣呵成), the girl made again from the drawing, and motions that blend across all states.
+- Change: `docs/art/her/her.md` and "The glass" in `docs/art/two-lights.md`. In `walker.gd`, `restore` no longer resets her motion where she stays in place.
+- Tests: `gameplay_art_tests` 119 (changed: her one mesh, the stop inside a step, the new motions), `meeting_tests` 19, `direct_controls_tests` 117, `run_tests` 861; no failure. `prompt_tests` and `level_solvability_tests` also pass.
+- Seen in the engine: the bridge at 390x844 times 1.4, 60 frames a second: she walks, lifts the glass, gives it to its place, walks through; the mirror put away; the real end of the stage; the waking on the pond (`00_pond`); her in `13_first_steps` and `20_halfway`. She alone through start, stop, turn, raise, give, wave, lift, reach, lower and wake.
+- Measured: her motion takes about 0.1 ms a frame for one figure on the cloud CPU.
+- Not checked: a real phone, and play by hand.
+
+# Earlier check: fewer stops for the mirror — 2026-12-25
 
 - Why: the owner found the place dots "too concentrated"; the plan of fewer stops, owner: "Do it".
 - Change: `stops`, `step_from`, `stop_range` in `core/mirror_state.gd`; `slide_stop`, `stop_dots` in `core/mirror_targets.gd`; the slide, the lift, the keys and the first raise in `game.gd`. The speed of the lift is not changed. The classic editor keeps `snapped_pivot`.

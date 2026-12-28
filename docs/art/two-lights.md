@@ -84,7 +84,6 @@ mist and are not cuts.
 - She lets it go from her hand and lowers the arm ("Give"). When it comes back
   she lifts the hand to take it.
 - She turns from dusk to morning as she passes through the glass.
-
 - The memory is thin and warm: the dusk shows through it, less near the glass.
   The water keeps little of it and stays dark.
 
@@ -94,8 +93,8 @@ the morning as far as the glass's light carries (a bridge that ends in the
 air). The first of the two could be a rule of play: near the glass she sees
 much in it, from farther away little.
 
-Pictures: `two-lights/glass-steps.jpg` (the whole change; the last two steps go
-past the end of this stage, to show her on the other side) and
+Pictures: `two-lights/glass-steps.jpg` (the whole change; the last step goes past
+the end of this stage, to show her on the other side) and
 `two-lights/glass-trials.jpg` (the three ways to give the morning an end).
 
 ## Checks and open points
@@ -119,7 +118,13 @@ agent that did not make them: "no tilt: met", "one breath: met", the girl and
 her motions "nearly". It found no shadow under her in the morning, a dotted
 edge on the arriving morning, teeth on the rim of the small glass, a memory
 like plain clay, holes beside her neck, a seam down her hat, and a stiffer jaw,
-bob, fringe, cuff and boot than in the drawing. All were worked on.
+bob, fringe, cuff and boot than in the drawing. Its second look: motions "met",
+the girl "nearly, and closer", most of the list gone, and two new faults: a
+silver without shine, and a reflection that broke into dots as she stepped
+through. Both are put right, the place near the glass has more stone and gold,
+and her jaw is rounder; it has not seen that. Left from its list: her sleeves
+are a little wider at the cuff, and the hat's shadow a little deeper, than in
+the drawing.
 
 Known and left: a mirror that is turned here cuts the stone in odd places; the
 stage was only composed for the mirror across the bridge.

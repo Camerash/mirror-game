@@ -149,10 +149,10 @@ def main(out, shaded=True):
         tint = 0.55 + 0.45 * colour / np.maximum(colour.max(axis=-1, keepdims=True), 1e-3)
         much = np.full(colour.shape[:2] + (1,), 0.62)
         x, y, w, h = boxes['Head']
-        much[y - 4:y + h + 4, x - 4:x + w + 4] = 0.42
+        much[y - 4:y + h + 4, x - 4:x + w + 4] = 0.32
         for name, (x, y, w, h) in boxes.items():
             if name.startswith('Fringe'):
-                much[y - 4:y + h + 4, x - 4:x + w + 4] = 0.36
+                much[y - 4:y + h + 4, x - 4:x + w + 4] = 0.22
         colour = colour * (1 - (1 - k) * much * (1.55 - 0.75 * tint))
         colour = np.clip(colour, 0, 1)
     Image.fromarray((colour * 255 + 0.5).astype(np.uint8)).save(out / 'colour.png')
