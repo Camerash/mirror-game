@@ -84,7 +84,10 @@ def ungrow(points):
 
 
 HEAD_Y = 0.004
-EYE = (0.0447, 0.5965)
+EYE = (0.0432, 0.5962)
+# Her eyebrows and the corners of her mouth, which move her skin (`face_weights`).
+BROW = (0.0445, 0.6163)
+MOUTH = (0.0116, 0.5525)
 
 _head_rx = curve((0.514, 0.0), (0.5155, 0.022), (0.522, 0.0430), (0.535, 0.0655), (0.552, 0.0820), (0.575, 0.0920),
                  (0.60, 0.092), (0.63, 0.089), (0.66, 0.080), (0.69, 0.055), (0.702, 0.025), (0.705, 0.0))
@@ -93,8 +96,11 @@ _head_front = curve((0.514, 0.0), (0.5155, 0.022), (0.522, 0.044), (0.535, 0.065
 
 
 def nose(x, z):
-    up = np.where(z > 0.5740, 0.0125, 0.0054)
-    return 0.0142 * np.exp(-(x / 0.0062) ** 2 - ((z - 0.5740) / up) ** 2)
+    """A small round button, with a bridge that fades up between her eyes."""
+    up = np.where(z > 0.5735, 0.0070, 0.0050)
+    tip = 0.0112 * np.exp(-(np.abs(x) / 0.0074) ** 2.4 - (np.abs(z - 0.5735) / up) ** 2.2)
+    bridge = 0.0042 * np.exp(-(x / (0.0052 + 0.0)) ** 2 - ((z - 0.5820) / 0.0095) ** 2)
+    return tip + bridge
 
 
 def face_y(x, z):
@@ -104,18 +110,33 @@ def face_y(x, z):
     return HEAD_Y - ry * (1 - k ** 2.25) ** (1 / 2.25)
 
 
-def head(cols=44):
+def face_weights(p):
+    """Her skin goes with her eyebrows and with the corners of her mouth."""
+    x, y, z = ungrow(p)
+    w = {'Head': 1.0}
+    if y > -0.02:
+        return w
+    for s, side in (('L', 1), ('R', -1)):
+        d = math.hypot((x - side * BROW[0]) / 0.0190, (z - BROW[1]) / 0.0100)
+        w['Brow.' + s] = float(smooth(1.0, 0.55, d))
+        d = math.hypot((x - side * MOUTH[0]) / 0.0085, (z - MOUTH[1]) / 0.0110)
+        w['Mouth.' + s] = float(math.exp(-d * d)) * 0.92
+    w['Head'] = max(1.0 - sum(q for b, q in w.items() if b != 'Head'), 0.0)
+    return w
+
+
+def head(cols=54):
     u = np.arange(cols + 1) / cols
-    a = (TAU * u + 0.62 * np.sin(TAU * u))[:-1]
-    zs = np.array([0.514, 0.5152, 0.5185, 0.524, 0.531, 0.539, 0.547, 0.554, 0.5605, 0.566, 0.5705, 0.575, 0.580, 0.586,
-                   0.593, 0.602, 0.613, 0.626, 0.642, 0.660, 0.679, 0.695, 0.7045])
+    a = (TAU * u + 0.70 * np.sin(TAU * u))[:-1]
+    zs = np.array([0.514, 0.5152, 0.5185, 0.524, 0.531, 0.538, 0.5435, 0.5475, 0.5505, 0.5525, 0.5545, 0.558, 0.562, 0.5655, 0.5685,
+                   0.5712, 0.5738, 0.5765, 0.5795, 0.584, 0.590, 0.597, 0.604, 0.610, 0.6145, 0.6185, 0.623, 0.630, 0.642, 0.660, 0.679, 0.695, 0.7045])
     rows = []
     for z in zs:
         r = ring(a, _head_rx(z) + 1e-5, _head_front(z) + 1e-5, _head_rx(z) * 0.95 + 1e-5, 2.0, cy=HEAD_Y, z=z)
         front = r[:, 1] < 0
         r[:, 1] -= np.where(front, nose(r[:, 0], z), 0.0)
         rows.append(r)
-    return Part('Head', grow(rows), 'Skin', (780, 620), lambda p: {'Head': 1.0}, u=u, v=(zs - zs[0]) / (zs[-1] - zs[0]))
+    return Part('Head', grow(rows), 'Skin', (820, 700), face_weights, u=u, v=(zs - zs[0]) / (zs[-1] - zs[0]))
 
 
 def ellipsoid(centre, radii, frame, cols=14, rows=9):
@@ -139,30 +160,31 @@ def eye(side):
     up /= np.linalg.norm(up)
     right = np.cross(-n, up)
     centre = np.array([x, face_y(x, z), z]) + n * 0.0002
-    rings = ellipsoid(centre, (0.0064, 0.0024, 0.0097), (right, -n, up), 12, 7)
+    rings = ellipsoid(centre, (0.0064, 0.0025, 0.0098), (right, -n, up), 16, 9)
     bone = 'Eye.L' if side > 0 else 'Eye.R'
-    return Part(bone, grow(rings), 'Eye', (48, 48), lambda p: {bone: 1.0})
+    return Part(bone, grow(rings), 'Eye', (96, 96), lambda p: {bone: 1.0})
 
 
 # ---- hair ----------------------------------------------------------------
 HAIR_Y = 0.008
-_hair_rx = curve((0.514, 0.0800), (0.521, 0.0975), (0.532, 0.1105), (0.550, 0.1190), (0.575, 0.1180), (0.61, 0.1090), (0.64, 0.100), (0.69, 0.080))
-_hair_back = curve((0.514, 0.0760), (0.521, 0.0920), (0.532, 0.1040), (0.550, 0.1120), (0.575, 0.1110), (0.61, 0.1040), (0.64, 0.095), (0.69, 0.075))
-_hair_front = curve((0.514, 0.078), (0.53, 0.0860), (0.555, 0.0960), (0.60, 0.1010), (0.64, 0.0980), (0.69, 0.080))
-_hair_edge = curve((0.514, 0.074), (0.527, 0.0825), (0.542, 0.0885), (0.560, 0.0905), (0.60, 0.0888), (0.64, 0.0850), (0.69, 0.070))
+_hair_rx = curve((0.514, 0.0830), (0.520, 0.0960), (0.530, 0.1080), (0.544, 0.1160), (0.560, 0.1188), (0.580, 0.1170), (0.61, 0.1090), (0.64, 0.100), (0.69, 0.080))
+_hair_back = curve((0.514, 0.0790), (0.520, 0.0910), (0.530, 0.1020), (0.544, 0.1095), (0.560, 0.1122), (0.580, 0.1105), (0.61, 0.1040), (0.64, 0.095), (0.69, 0.075))
+_hair_front = curve((0.514, 0.0780), (0.53, 0.0850), (0.548, 0.0920), (0.570, 0.0965), (0.60, 0.0985), (0.64, 0.0970), (0.69, 0.080))
+# Where it ends beside her face: it follows her cheek and tucks in under it.
+_hair_edge = curve((0.514, 0.0530), (0.522, 0.0555), (0.532, 0.0625), (0.543, 0.0728), (0.554, 0.0805), (0.568, 0.0852), (0.590, 0.0868), (0.610, 0.0855), (0.64, 0.0800), (0.69, 0.066))
 
 
-def hair(arc=34, tip=3, rows=14):
+def hair(arc=40, tip=3, rows=20):
     thick = 0.0115
-    zs = np.concatenate([[0.0] * 5, np.linspace(0.537, 0.688, rows - 5)])
+    zs = np.concatenate([[0.0] * 7, np.linspace(0.5375, 0.610, rows - 11), [0.625, 0.645, 0.667, 0.688]])
     out = []
     n = 2 * arc + 2 * tip
     for j in range(rows):
-        if j < 5:
-            q = math.radians((90, 64, 40, 18, 0)[j])
-            z, w = 0.5340 - 0.0190 * math.sin(q), thick * max(math.cos(q), 0.004)
+        if j < 7:
+            q = math.radians((90, 74, 58, 43, 29, 15, 0)[j])
+            z, w = 0.5330 - 0.0185 * math.sin(q), thick * max(math.cos(q), 0.004)
         else:
-            z, w = zs[j], thick * (1.0 - 0.25 * (j - 5) / (rows - 6))
+            z, w = zs[j], thick * (1.0 - 0.25 * (j - 7) / (rows - 8))
         rx, rb, rf, xe = _hair_rx(z) - thick, _hair_back(z) - thick, _hair_front(z) - thick, _hair_edge(z)
         end = math.pi - math.asin(min((xe + 0.001) / rx, 0.999))
         t = np.linspace(-end, end, arc)
@@ -170,6 +192,8 @@ def hair(arc=34, tip=3, rows=14):
         wave = lobes(t * 1.0, 5, (7, 11, 17)) * 0.0014 * smooth(0.66, 0.54, np.asarray(z))
         low = lobes(t * 1.0, 8, (9, 14, 23)) * 0.0016 * smooth(0.56, 0.52, np.asarray(z))
         k = np.where(np.cos(t) > 0, rb, rf)
+        # The front locks are a little lower, as they are longer.
+        low = low - 0.0020 * smooth(1.9, 2.5, np.abs(t)) * smooth(0.56, 0.52, np.asarray(z))
         mid = np.stack([-(rx + wave) * np.sin(t), HAIR_Y + (k + wave) * np.cos(t), z + low], axis=1)
         tan = np.gradient(mid, axis=0)
         tan /= np.linalg.norm(tan, axis=1, keepdims=True)
@@ -195,29 +219,40 @@ def hair(arc=34, tip=3, rows=14):
     return Part('Hair', grow(out), 'Hair', (1280, 390), weights)
 
 
-FRINGE = ((-0.0900, -0.0440, 0.6260), (-0.0455, 0.0030, 0.6325), (0.0020, 0.0415, 0.6327), (0.0400, 0.0900, 0.6265))
+# The fringe is cut straight, with three notches: where, how high, half as wide.
+NOTCH = ((-0.0425, 0.0115, 0.0030), (0.0052, 0.0205, 0.0049), (0.0415, 0.0130, 0.0036))
+FRINGE_ENDS, FRINGE_LOW = (-0.0890, 0.0890), 0.6318
 
 
-def fringe(k, cols=16):
-    x0, x1, low = FRINGE[k]
-    zs = np.array([0.0, 0.0008, 0.0030, 0.0080, 0.0145, 0.024, 0.040, 0.060]) + low
-    narrow = np.array([0.0, 0.78, 0.905, 0.935, 0.960, 0.985, 1.0, 1.0])
-    thick = np.array([0.02, 0.45, 0.80, 0.95, 1.0, 1.0, 1.0, 1.0]) * 0.0046
+def fringe(k, cols=22):
+    zs = np.array([0.0, 0.0006, 0.0020, 0.0046, 0.0085, 0.0125, 0.0170, 0.0215, 0.028, 0.040, 0.060]) + FRINGE_LOW
+    thick = np.array([0.03, 0.55, 0.86, 0.98, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0]) * 0.0048
     out = []
-    for z, wide, w in zip(zs, narrow, thick):
-        # The locks fan out from the crown.
-        fan = 1.0 - 0.9 * (z - low)
-        mid, half = (x0 + x1) / 2 * fan, (x1 - x0) / 2 * fan * wide + 1e-4
+
+    def bound(i, side, dz):
+        if i < 0 or i > 2:
+            return FRINGE_ENDS[0 if i < 0 else 1]
+        x, high, half = NOTCH[i]
+        # A notch has soft corners below and closes to a point above.
+        return x + side * half * max(1.0 - dz / high, 0.0) ** 0.85 + side * 0.0012 * math.exp(-dz / 0.0012)
+
+    for z, w in zip(zs, thick):
+        dz = z - FRINGE_LOW
+        fan = 1.0 - 0.75 * dz
+        x0, x1 = bound(k - 1, 1, dz) * fan, bound(k, -1, dz) * fan
+        mid, half = (x0 + x1) / 2, (x1 - x0) / 2 + 1e-4
         t = TAU * np.arange(cols) / cols
         s, c = np.sin(t), np.cos(t)
-        x = mid - half * np.sign(s) * np.abs(s) ** 0.42
-        # A lock is a little higher in its middle, and hangs a little lower there.
+        x = mid - half * np.sign(s) * np.abs(s) ** 0.55
         round_ = 1.0 - ((x - mid) / half) ** 2
-        base = face_y(np.clip(x, -0.0905, 0.0905), min(z, 0.655)) - 0.0052 - 0.10 * max(z - 0.655, 0) - 0.0010 * round_
-        y = base + w * np.sign(c) * np.abs(c) ** 0.7
-        dz = -0.0012 * round_ * smooth(0.02, 0.0, z - low) + (0.0030 * (np.abs(x) / 0.0835) ** 2 * -1.0) * smooth(0.02, 0.0, z - low)
-        out.append(np.stack([x, y, z + dz], axis=1))
-    return Part('Fringe.%d' % k, grow(out), 'Hair', (240, 190), lambda p: {'Head': 1.0})
+        # It hangs round her brow: lower at her temples than in the middle.
+        arc = -0.0088 * (np.abs(x) / 0.0835) ** 2.2
+        zz = z + arc * smooth(0.050, 0.0, dz)
+        base = np.array([float(face_y(np.clip(q, -0.0885, 0.0885), min(v, 0.655))) for q, v in zip(x, zz)])
+        base = base - 0.0050 - 0.10 * max(z - 0.655, 0) - 0.0014 * round_
+        y = base + w * np.sign(c) * np.abs(c) ** 0.8
+        out.append(np.stack([x, y, zz], axis=1))
+    return Part('Fringe.%d' % k, grow(out), 'Hair', (260, 200), lambda p: {'Head': 1.0})
 
 
 # ---- hat -----------------------------------------------------------------
@@ -255,10 +290,10 @@ POMPOM = HAT_AT + HAT_UP * 0.1530
 
 
 def pompom():
-    rings = ellipsoid(POMPOM, (0.0325, 0.0325, 0.0310), ([1, 0, 0], HAT_BACK, HAT_UP), 20, 13)
+    rings = ellipsoid(POMPOM, (0.0325, 0.0325, 0.0310), ([1, 0, 0], HAT_BACK, HAT_UP), 28, 17)
     r = np.random.default_rng(2)
     d = rings - POMPOM
-    d *= 1.0 + r.uniform(-0.035, 0.035, d.shape[:2])[..., None] * np.linspace(0, 1, 13)[:, None, None].clip(0.0, 1.0) ** 0
+    d *= 1.0 + r.uniform(-0.028, 0.028, d.shape[:2])[..., None] * np.ones((17, 1, 1))
     d[0], d[-1] = d[0].mean(axis=0), d[-1].mean(axis=0)
     return Part('Pompom', grow(POMPOM + d), 'Pompom', (300, 190), lambda p: {'Pompom': 1.0})
 
@@ -531,6 +566,8 @@ def boot(side, cols=20):
 
 # ---- bones and weights ---------------------------------------------------
 EYE_AT = grow([EYE[0], float(face_y(EYE[0], EYE[1])), EYE[1]])
+BROW_AT = grow([BROW[0], float(face_y(*BROW)), BROW[1]])
+MOUTH_AT = grow([MOUTH[0], float(face_y(*MOUTH)), MOUTH[1]])
 BONES = {
     'Root': ((0, 0, 0), (0, 0, 0.06), None),
     'Hips': ((0, 0.004, 0.285), (0, 0.004, 0.335), 'Root'),
@@ -540,6 +577,10 @@ BONES = {
     'Head': ((0, 0.006, 0.505), (0, 0.006, 0.690), 'Neck'),
     'Eye.L': (tuple(EYE_AT), tuple(EYE_AT + [0, 0, 0.012]), 'Head'),
     'Eye.R': (tuple(EYE_AT * [-1, 1, 1]), tuple(EYE_AT * [-1, 1, 1] + [0, 0, 0.012]), 'Head'),
+    'Brow.L': (tuple(BROW_AT), tuple(BROW_AT + [0, 0, 0.012]), 'Head'),
+    'Brow.R': (tuple(BROW_AT * [-1, 1, 1]), tuple(BROW_AT * [-1, 1, 1] + [0, 0, 0.012]), 'Head'),
+    'Mouth.L': (tuple(MOUTH_AT), tuple(MOUTH_AT + [0, 0, 0.012]), 'Head'),
+    'Mouth.R': (tuple(MOUTH_AT * [-1, 1, 1]), tuple(MOUTH_AT * [-1, 1, 1] + [0, 0, 0.012]), 'Head'),
     'Hair.B': ((0, 0.080, 0.606), (0, 0.106, 0.500), 'Head'),
     'Hair.L': ((0.102, -0.010, 0.606), (0.112, -0.020, 0.500), 'Head'),
     'Hair.R': ((-0.102, -0.010, 0.606), (-0.112, -0.020, 0.500), 'Head'),

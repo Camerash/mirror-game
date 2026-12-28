@@ -10,7 +10,11 @@ extends RefCounted
 ##   turned or moved away from it. Then it takes a step.
 ## - Her back leans with a start, a stop and a turn, and her head turns first.
 ## - Her hair, the pompom, the hood and the hem of her coat hang on springs.
-## - She blinks.
+## - She blinks. Her eyes go to a thing before her head does, and her eyebrows
+##   and the corners of her mouth say how it is.
+
+## A foot has come down: 0 left, 1 right, its place and the way it points.
+signal stepped(side: int, at: Vector3, way: Vector3)
 
 const LN2 := 0.69314718
 ## Bones that hang: length, swings in a second, damping, air, furthest angle.
@@ -33,6 +37,15 @@ const FIRST_SECONDS := 0.16
 ## Degrees that her back leans for each unit of speed that she gains or loses.
 const LEAN := 5.0
 const BLINK_SECONDS := 0.17
+## What a motion does to her face: her eyebrows go up, her mouth smiles.
+const FACES := {
+	"Raise": [0.55, 0.15], "RaiseHold": [0.55, 0.20], "Lift": [0.50, 0.10], "LiftHold": [0.45, 0.20],
+	"Give": [0.90, 0.35], "Reach": [0.35, 1.0], "ReachHold": [0.25, 1.0], "Wave": [0.40, 1.0], "Fall": [1.0, -0.4],
+}
+## How far her eyes go to a side and up, and how much further back her face is
+## for each unit to the side there.
+const GAZE := Vector2(0.0036, 0.0026)
+const EYE_SLOPE := 0.46
 
 var skeleton: Skeleton3D
 ## Where she looks, as a point in the world, and how much she does.
@@ -42,6 +55,8 @@ var look_much := 0.0
 var first_foot := -1
 ## 1 while she sleeps.
 var asleep := 0.0
+## How glad she is of what is before her, whatever she does.
+var glad := 0.0
 
 var _clips := {}
 var _count := 0
@@ -76,6 +91,7 @@ var _from: Array[Vector3] = [Vector3.ZERO, Vector3.ZERO]
 var _from_speed: Array[Vector3] = [Vector3.ZERO, Vector3.ZERO]
 var _from_turn: Array[Quaternion] = [Quaternion(), Quaternion()]
 var _step: Array[float] = [1.0, 1.0]
+var _down: Array[bool] = [true, true]
 var _step_seconds := STEP_SECONDS
 ## Her first step: the foot that stays on the ground, and how firmly.
 var _stays := -1
@@ -88,7 +104,16 @@ var _look_speed := Vector3.ZERO
 var _tips := {}
 var _time := 0.0
 var _blink := 0.0
+var _eyes_open := 1.0
 var _next_blink := 2.0
+## Her gaze (across, up) and what her face does (eyebrows, mouth), with speeds.
+var _gaze := Vector3.ZERO
+var _gaze_speed := Vector3.ZERO
+var _glance := Vector2.ZERO
+var _next_glance := 1.5
+var _aim := Vector3.ZERO
+var _face := Vector3.ZERO
+var _face_speed := Vector3.ZERO
 
 
 func _init(of: Skeleton3D, player: AnimationPlayer) -> void:
@@ -195,6 +220,7 @@ func finish(name: String, time: float, delta: float, stands: bool, movement: Vec
 	_standing = stands
 	_hang(delta, place)
 	_blink_eyes(delta)
+	_move_face(name, delta)
 	for bone: int in _count:
 		var parent := _parent[bone]
 		skeleton.set_bone_pose_rotation(bone, _whole[bone] if parent < 0 else (_whole[parent].inverse() * _whole[bone]).normalized())
@@ -342,6 +368,7 @@ func _stack(delta: float, turning: float, place: Transform3D) -> void:
 		var yaw := angle_difference(atan2(ahead.x, ahead.z), clampf(atan2(to.x, to.z), -1.0, 1.0)) + _look.x
 		var pitch := asin(clampf(ahead.y, -1.0, 1.0)) - clampf(atan2(to.y, Vector2(to.x, to.z).length()), -0.45, 0.45) + _look.y
 		goal = goal.lerp(Vector3(clampf(yaw, -1.0, 1.0), clampf(pitch, -0.4, 0.4), 0.0), look_much)
+	_aim = goal - _look
 	var pair := _spring(_look, _look_speed, goal, 0.085, delta)
 	_look = pair[0]
 	_look_speed = pair[1]
@@ -424,6 +451,12 @@ func _remember_feet(delta: float, place: Transform3D) -> void:
 		_ankle_speed[side] = (at - _ankle[side]) / delta
 		_ankle[side] = at
 		_ankle_turn[side] = (turn * _whole[foot]).normalized()
+		var high := _at[foot].y - _rest_ankle(side).y
+		if high > 0.012:
+			_down[side] = false
+		elif high < 0.005 and not _down[side]:
+			_down[side] = true
+			stepped.emit(side, at, turn * (_whole[foot] * _rest_whole[foot].inverse() * Vector3.BACK))
 
 
 func _rest_ankle(side: int) -> Vector3:
@@ -491,9 +524,46 @@ func _blink_eyes(delta: float) -> void:
 	_blink = maxf(_blink - delta / BLINK_SECONDS, 0.0)
 	var t := 1.0 - _blink
 	var shut := smoothstep(0.0, 0.32, t) * (1.0 - smoothstep(0.50, 1.0, t)) if _blink > 0.0 else 0.0
-	shut = maxf(shut, asleep)
+	_eyes_open = 1.0 - shut
+	# A smile lifts her cheeks to her eyes.
+	shut = maxf(maxf(shut, asleep), 0.12 * maxf(_face.y, 0.0))
 	for bone_name: String in ["Eye.L", "Eye.R"]:
 		skeleton.set_bone_pose_scale(_id[bone_name], Vector3(1.0 + 0.10 * shut, 1.0 - 0.90 * shut, 1.0))
+
+
+## Her eyes, her eyebrows and her mouth. They lie in the head's own space:
+## x to her left, y up, z out of her face.
+func _move_face(name: String, delta: float) -> void:
+	_next_glance -= delta
+	if _next_glance <= 0.0:
+		_next_glance = randf_range(0.9, 3.2)
+		_glance = Vector2(randf_range(-1.0, 1.0), randf_range(-0.5, 0.6)) * 0.55 if _glance == Vector2.ZERO else Vector2.ZERO
+	var idle := _glance * (1.0 - look_much) * (1.0 - asleep)
+	var goal := Vector3(clampf(_aim.x * 2.6 + idle.x, -1.0, 1.0), clampf(-_aim.y * 2.6 + idle.y, -1.0, 1.0), 0.0)
+	var pair := _spring(_gaze, _gaze_speed, goal, 0.035, delta)
+	_gaze = pair[0]
+	_gaze_speed = pair[1]
+	var does: Array = FACES.get(name, [0.0, 0.0])
+	pair = _spring(_face, _face_speed, Vector3(maxf(does[0], glad * 0.3), maxf(does[1], glad) if does[1] >= 0.0 else does[1], 0.0) * (1.0 - asleep), 0.11, delta)
+	_face = pair[0]
+	_face_speed = pair[1]
+	var up := _face.x - 0.25 * (1.0 - (_eyes_open if asleep < 0.5 else 1.0))
+	for side: int in 2:
+		var out := 1.0 if side == 0 else -1.0
+		var tail := ".L" if side == 0 else ".R"
+		var across := _gaze.x * GAZE.x
+		_shift("Eye" + tail, Vector3(across, _gaze.y * GAZE.y, -across * out * EYE_SLOPE))
+		# Eyebrows that go up go up most at their inner ends.
+		_shift("Brow" + tail, Vector3(0.0, 0.0034 * up + 0.0008 * maxf(_gaze.y, 0.0), 0.0))
+		if _id.has("Brow" + tail):
+			_whole[_id["Brow" + tail]] = _whole[_id["Brow" + tail]] * Quaternion(Vector3.BACK, -out * 0.10 * up)
+		_shift("Mouth" + tail, Vector3(out * 0.0012 * _face.y, 0.0030 * _face.y, -0.0006 * _face.y))
+
+
+func _shift(bone_name: String, by: Vector3) -> void:
+	var bone: int = _id.get(bone_name, -1)
+	if bone >= 0:
+		skeleton.set_bone_pose_position(bone, _rest_at[bone] + by)
 
 
 ## The turn as an axis with its angle for a length.

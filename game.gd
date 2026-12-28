@@ -522,7 +522,7 @@ func _show_set() -> void:
 		return
 	var own := not two_lights.active
 	sheet.put_away = not own
-	for part: Node3D in [world, sheet, contact, placement_guide]:
+	for part: Node3D in [world, sheet, contact, placement_guide, snowfall]:
 		part.visible = own
 	trial_lighting.show_set(not own)
 	# Thin iron and silver need the smoother edges; the baked light pays for them.

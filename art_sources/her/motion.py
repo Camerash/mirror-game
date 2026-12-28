@@ -513,7 +513,7 @@ def write(name, frames, pose_at, loop=False, ground=None):
             pose['loc'] = pose['loc'] + Vector((0, 0, (0.001 - lowest()) * much))
             put()
         for pb in rig.pose.bones:
-            if pb.name.startswith('Eye') or pb.name in SPRINGS or pb.name == 'Root':
+            if pb.name.startswith(('Eye', 'Brow', 'Mouth')) or pb.name in SPRINGS or pb.name == 'Root':
                 continue
             pb.keyframe_insert('rotation_quaternion', frame=f, group=pb.name)
         rig.pose.bones['Hips'].keyframe_insert('location', frame=f, group='Hips')

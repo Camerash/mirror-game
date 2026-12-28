@@ -20,7 +20,7 @@ from PIL import Image
 ROOT = Path(__file__).resolve().parents[2]
 TARGET = ROOT / 'assets/character/her.glb'
 ACTIONS = ('Idle', 'Walk', 'Raise', 'RaiseHold', 'Give', 'Reach', 'ReachHold', 'Lower', 'Lift', 'LiftHold', 'Wave', 'Wake', 'Fall', 'Land')
-TRIANGLES, HEIGHT = 15000, 0.8
+TRIANGLES, HEIGHT = 20000, 0.8
 
 
 def export(folder):

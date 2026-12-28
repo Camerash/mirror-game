@@ -120,25 +120,46 @@ def paint(part, P, N, U, V):
         c = one * SKIN * (1 + 0.006 * fine + 0.008 * broad)[..., None]
         front = smooth(0.0, -0.03, y)
         side = np.abs(x)
-        blush = np.exp(-((side - 0.0480) / 0.0165) ** 2 - ((z - 0.5650) / 0.0125) ** 2) * front
-        c = mix(c, rgb(231, 150, 134), blush * 0.50)
-        tip = np.exp(-(x / 0.0075) ** 2 - ((z - 0.5715) / 0.0070) ** 2) * front
-        c = mix(c, rgb(232, 158, 140), tip * 0.50)
-        under = np.exp(-(x / 0.0085) ** 2 - ((z - 0.5650) / 0.0022) ** 2) * front
-        c = mix(c, rgb(196, 136, 120), under * 0.75)
-        # Eyebrows: short, thick in the middle, a little lower outside.
-        t = (side - 0.0465) / 0.0108
-        line = 0.6178 + 0.0008 * (1 - t * t) - 0.0010 * t
-        k = stroke(z - line, 0.00125 * np.sqrt(np.clip(1 - t * t, 0, 1)) + 1e-6, 0.00045) * (np.abs(t) < 1) * front
-        c = mix(c, rgb(66, 50, 47), k * 0.95)
-        # A small closed mouth.
-        t = x / 0.0118
-        line = 0.5508 - 0.0006 * (1 - t * t)
-        k = stroke(z - line, 0.00085 * np.clip(1 - t ** 4, 0, 1) + 1e-6, 0.0004) * (np.abs(t) < 1) * front
-        c = mix(c, rgb(122, 66, 60), k)
-        h -= 0.0010 * np.exp(-(t / 0.9) ** 4 - ((z - line) / 0.0016) ** 2) * front
-        lip = np.exp(-(x / 0.0080) ** 2 - ((z - 0.5470) / 0.0020) ** 2) * front
-        c = mix(c, rgb(226, 158, 144), lip * 0.35)
+        if part.name == 'Head':
+            # The light on her comes from above: her forehead and her cheeks have
+            # more of it, and her skin is warmer where it turns away.
+            c = mix(c, rgb(248, 222, 207), np.exp(-(x / 0.050) ** 2 - ((z - 0.600) / 0.030) ** 2) * front * 0.55)
+            c = mix(c, rgb(226, 176, 160), smooth(0.056, 0.096, np.hypot(x, (z - 0.588) * 1.10)) * front * 0.50)
+        blush = np.exp(-(np.abs(side - 0.0500) / 0.0185) ** 2.2 - (np.abs(z - 0.5690) / 0.0145) ** 2.2) * front
+        c = mix(c, rgb(227, 150, 138), blush * 0.46)
+        # Her nose: rosy, light on its bridge and its tip, soft shade under it.
+        near = np.exp(-(x / 0.0100) ** 2 - ((z - 0.5745) / 0.0100) ** 2) * front
+        c = mix(c, rgb(231, 164, 147), near * 0.52)
+        lit = np.exp(-(x / 0.0030) ** 2 - (np.where(z > 0.578, z - 0.578, (z - 0.578) * 1.7) / 0.0068) ** 2) * front
+        c = mix(c, rgb(255, 232, 218), lit * 0.62)
+        under = np.exp(-(np.abs(x) / 0.0070) ** 2.4 - ((z - 0.5672 - 6.0 * x * x) / 0.0019) ** 2) * front
+        c = mix(c, rgb(190, 124, 110), under * 0.66)
+        wing = np.exp(-((side - 0.0066) / 0.0017) ** 2 - ((z - 0.5716) / 0.0030) ** 2) * front
+        c = mix(c, rgb(206, 142, 126), wing * 0.34)
+        # Eyebrows: one stroke of a brush, thick inside, thin and lower outside.
+        t = (side - shape.BROW[0]) / 0.0106
+        line = shape.BROW[1] + 0.0013 * (1 - t * t) - 0.0010 * t
+        half = 0.00172 * np.clip(1 - np.abs(t) ** 3.0, 0, 1) ** 0.75 * (1.0 - 0.28 * t)
+        hairs = 1.0 + 0.10 * np.sin(x * 9000 + z * 5200)
+        k = stroke(z - line, half * hairs + 1e-6, 0.00036) * (np.abs(t) < 1) * front
+        c = mix(c, rgb(58, 43, 40), k * 0.96)
+        # Her eyes lie in soft hollows, and a fold over each is a thin line.
+        ex, ez = (side - shape.EYE[0]), z - shape.EYE[1]
+        c = mix(c, rgb(214, 160, 145), np.exp(-(ex / 0.0135) ** 2 - ((ez - 0.001) / 0.0150) ** 2) * front * 0.30)
+        t = ex / 0.0088
+        k = stroke(ez - 0.0128 + 0.0030 * t * t, 0.00030 * np.clip(1 - t * t, 0, 1) + 1e-6, 0.00045) * (np.abs(t) < 1) * front
+        c = mix(c, rgb(176, 122, 110), k * 0.55)
+        # A small closed mouth: a line that is darker at its corners, the lip
+        # under it with a little light, and the small shade below that.
+        t = x / 0.0119
+        line = shape.MOUTH[1] - 0.0004 * (1 - t * t) + 0.0005 * np.exp(-(x / 0.0022) ** 2) * -1.0
+        k = stroke(z - line, 0.00086 * np.clip(1 - t ** 4, 0, 1) ** 0.6 + 1e-6, 0.00036) * (np.abs(t) < 1) * front
+        c = mix(c, rgb(222, 146, 134), np.exp(-(x / 0.0085) ** 2 - ((z - line + 0.0024) / 0.0021) ** 2) * front * 0.50)
+        c = mix(c, rgb(250, 206, 192), np.exp(-(x / 0.0040) ** 2 - ((z - line + 0.0032) / 0.0009) ** 2) * front * 0.45)
+        c = mix(c, rgb(204, 144, 129), np.exp(-(x / 0.0062) ** 2 - ((z - line + 0.0068) / 0.0016) ** 2) * front * 0.42)
+        c = mix(c, rgb(104, 56, 50), k)
+        c = mix(c, rgb(120, 66, 58), np.exp(-((side - 0.0116) / 0.0011) ** 2 - ((z - shape.MOUTH[1]) / 0.0010) ** 2) * front * 0.55)
+        h -= 0.0008 * np.exp(-(t / 0.9) ** 4 - ((z - line) / 0.0014) ** 2) * front
         if part.name == 'Neck':
             # The dark jersey under the coat.
             c = mix(c, rgb(84, 82, 86), np.maximum(smooth(0.4728, 0.4716, z), smooth(0.0275, 0.0290, np.hypot(x, y - 0.004)) * (z < 0.480)))
@@ -155,7 +176,17 @@ def paint(part, P, N, U, V):
                 h -= 0.0011 * line
                 c = mix(c, rgb(206, 128, 118), line * 0.45)
     elif part.cloth == 'Eye':
+        # Dark, but not a hole: brown light gathers low in it, and the sky is a
+        # small spot high in it.
+        q = part.rings.reshape(-1, 3)
+        q = shape.ungrow(q)
+        mid, wide = (q.max(0) + q.min(0)) / 2, (q.max(0) - q.min(0)) / 2
+        ex, ez = (x - mid[0]) / wide[0], (z - mid[2]) / wide[2]
         c = one * EYE
+        c = mix(c, rgb(104, 70, 54), np.exp(-(ex / 0.62) ** 2 - ((ez + 0.55) / 0.36) ** 2) * 0.62)
+        c = mix(c, rgb(24, 19, 20), smooth(0.80, 1.0, np.hypot(ex, ez)) * 0.7)
+        c = mix(c, rgb(246, 244, 240), smooth(1.12, 0.72, np.hypot((ex + 0.26) / 0.27, (ez - 0.44) / 0.17)) * 0.92)
+        c = mix(c, rgb(190, 172, 160), smooth(1.2, 0.4, np.hypot((ex - 0.30) / 0.17, (ez + 0.46) / 0.11)) * 0.40)
     elif part.cloth == 'Hair':
         wide = 0.62 if part.name == 'Hair' else 0.10
         along = z
@@ -169,10 +200,20 @@ def paint(part, P, N, U, V):
             q = np.mod(U * count + (0.6 if part.name == 'Hair' else 0.0) * np.sin(along * 55 + np.mod(np.round(U * 9), 9)), count)
             return map_coordinates(table, [np.mod((along - 0.5) / length, 63), q], order=1, mode='wrap')
         a, b, d = strands(0.00055, seed, 0.02), strands(0.0017, 7, 0.05), strands(0.0052, 8, 0.12)
-        h += 0.00014 * a + 0.00030 * b + 0.0009 * d
-        tone = 0.055 * a + 0.075 * b + 0.10 * d
+        # The fringe lies flat and faces the light, so its strands are finer.
+        fine = 1.0 if part.name == 'Hair' else 0.30
+        h += (0.00014 * a + 0.00030 * b + 0.0009 * d) * fine
+        tone = (0.055 * a + 0.075 * b + 0.10 * d) * (0.5 + 0.5 * fine)
         c = one * HAIR * (1 + tone)[..., None]
-        c = mix(c, rgb(92, 79, 77), smooth(0.6, 2.4, b + 0.5 * a) * 0.35)
+        c = mix(c, rgb(98, 83, 79), smooth(0.6, 2.4, b + 0.5 * a) * 0.40 * fine)
+        # A band of light lies across the fringe and round the fullest part of
+        # the bob, broken up by the locks.
+        at, high = (0.5640, 0.0190) if part.name == 'Hair' else (0.6440, 0.0070)
+        band = np.exp(-((z - at - 0.0030 * d) / high) ** 2) * np.clip(0.55 + (0.32 * d + 0.20 * b) * fine, 0, 1.4)
+        c = mix(c, rgb(124, 108, 102), band * (0.34 if part.name == 'Hair' else 0.30))
+        # The ends are brown where light comes through them.
+        thin = smooth(0.5300, 0.5160, z) if part.name == 'Hair' else smooth(0.6335, 0.6300, z + 0.0088 * (np.abs(x) / 0.0835) ** 2.2)
+        c = mix(c, rgb(88, 58, 48), thin * 0.40)
         # Darker where it goes under the hat, and at the tips.
         c = c * (1 - 0.22 * smooth(0.625, 0.655, z) - 0.18 * smooth(0.532, 0.516, z))[..., None]
     elif part.name == 'Beanie':

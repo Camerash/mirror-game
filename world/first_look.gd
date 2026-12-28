@@ -41,6 +41,10 @@ static func meet(parent: Node3D, sources: Array, camera: Camera3D) -> FirstLook:
 					twin.set_surface_override_material(index, part.get_surface_override_material(index))
 				twin.scale = Vector3(side, 1.0, 1.0) * SIZE
 				look.add_child(twin)
+				# What moves with bones is drawn in its own way.
+				if part.skin != null and part.has_node(part.skeleton):
+					twin.skin = part.skin
+					twin.skeleton = twin.get_path_to(part.get_node(part.skeleton))
 	return look
 
 func _process(_delta: float) -> void:

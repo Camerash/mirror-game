@@ -54,11 +54,13 @@ void fragment() {
 		sunlit = body * (air * open_sky * 0.60 + vec3(1.0, 0.72, 0.42) * sun * sun * 0.98) * under;
 		// The lit snow and the bright glass shine back at her, most on her face.
 		float back = clamp(dot(n, normalize(eye + vec3(0.0, 0.15, 0.0))), 0.0, 1.0);
-		sunlit += body * vec3(1.0, 0.64, 0.38) * back * (kind == 3 ? 0.62 : 0.20);
+		sunlit += body * vec3(1.0, 0.64, 0.38) * back * (kind == 3 ? 0.62 : (kind == 2 ? 0.08 : 0.20));
 		if (kind == 2) {
-			sunlit += vec3(1.0, 0.62, 0.34) * pow(clamp(dot(n, normalize(sun_way + eye)), 0.0, 1.0), 14.0) * 0.30;
+			// Dark hair stays dark and turns brown, not green, in yellow light.
+			sunlit *= vec3(0.86, 0.72, 0.70);
+			sunlit += vec3(1.0, 0.62, 0.34) * pow(clamp(dot(n, normalize(sun_way + eye)), 0.0, 1.0), 18.0) * 0.13;
 		}
-		sunlit += vec3(1.0, 0.74, 0.46) * edge * 0.20 * clamp(dot(n, sun_way) + 0.7, 0.0, 1.0);
+		sunlit += vec3(1.0, 0.74, 0.46) * edge * (kind == 2 ? 0.07 : 0.20) * clamp(dot(n, sun_way) + 0.7, 0.0, 1.0);
 	}
 	if (risen < 1.0) {
 		float key = clamp(dot(n, dusk_way) * 0.6 + 0.4, 0.0, 1.0);

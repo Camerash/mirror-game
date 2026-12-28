@@ -14,6 +14,7 @@ const CharacterVisual := preload("res://world/character_visual.gd")
 const Meeting := preload("res://world/meeting.gd")
 const Ice := preload("res://world/ice.gd")
 const Motion := preload("res://ui/motion/motion.gd")
+const SnowPrints := preload("res://world/snow_prints.gd")
 const SetShader := preload("res://world/two_lights_set.gdshader")
 const WaterShader := preload("res://world/two_lights_water.gdshader")
 const AirShader := preload("res://world/two_lights_air.gdshader")
@@ -22,6 +23,8 @@ const SilverShader := preload("res://world/two_lights_silver.gdshader")
 const PaneShader := preload("res://world/two_lights_pane.gdshader")
 const BeyondShader := preload("res://world/two_lights_beyond.gdshader")
 const GoldShader := preload("res://world/two_lights_gold.gdshader")
+const FlakeShader := preload("res://world/two_lights_flake.gdshader")
+const Snowfall := preload("res://world/snowfall.gd")
 const NOISES := "res://assets/sets/noise.png"
 const MirrorScene := "res://assets/sets/hand_mirror.glb"
 ## Where a set's files are; `rise` is how far the ground falls from the break
@@ -29,7 +32,7 @@ const MirrorScene := "res://assets/sets/hand_mirror.glb"
 ## real half, as `art_sources/bridge/scene.py` bakes it.
 const SETS := {
 	"bridge": {"path": "res://assets/sets/bridge/", "drop": 0.9, "length": 4.6, "water": -1.7,
-		"dusk": 0.75, "morning": 3.0, "sun": Vector3(0.80, 0.47, 0.62)},
+		"walk": Rect2(-0.8, -0.2, 1.6, 4.8), "dusk": 0.75, "morning": 3.0, "sun": Vector3(0.80, 0.47, 0.62)},
 }
 ## The glass above the mirror's foot: half its width, and its height.
 const GLASS := Vector2(0.6, 1.86)
@@ -88,6 +91,15 @@ var _clear := 0.0
 var _dawn := 0.0
 var _landed := false
 var _puff := _snow_puff()
+## The powder that her boots throw up, one for each foot, and her steps.
+var _kicks: Array[CPUParticles3D] = [_snow_puff(), _snow_puff()]
+var _prints := SnowPrints.new()
+## The snow that falls: far and small, near and larger, and a few flakes right
+## before the eye. And the cloud that the mirror's foot throws up.
+var _falls: Array[GPUParticles3D] = [GPUParticles3D.new(), GPUParticles3D.new(), GPUParticles3D.new()]
+const FALLS := [[70, 0.022, 0.62, 0.55, 4.6], [46, 0.040, 0.80, 0.80, 4.0], [7, 0.150, 0.13, 1.15, 2.6]]
+var _cloud := _snow_puff()
+var _image := Transform3D.IDENTITY
 ## In her hand the glass first shows her as she is, in the dusk. While she looks,
 ## the first light comes into it.
 const GLEAM := 0.85
@@ -101,6 +113,32 @@ func _ready() -> void:
 	add_child(_place)
 	add_child(_air)
 	add_child(_puff)
+	add_child(_prints)
+	add_child(_cloud)
+	_cloud.amount = 16
+	_cloud.lifetime = 2.0
+	_cloud.initial_velocity_min = 0.05
+	_cloud.initial_velocity_max = 0.30
+	_cloud.gravity = Vector3(0.05, 0.02, 0.02)
+	_cloud.scale_amount_min = 7.0
+	_cloud.scale_amount_max = 15.0
+	_cloud.color = Color(0.78, 0.84, 0.96, 0.13)
+	for index: int in 3:
+		var fall: Array = FALLS[index]
+		Snowfall.fall(_falls[index], fall[0], fall[1], fall[2], fall[3])
+		(_falls[index].process_material as ParticleProcessMaterial).emission_box_extents = Vector3(fall[4], 0.5, fall[4])
+		_falls[index].lifetime = 7.0 / fall[3]
+		_falls[index].preprocess = 7.0 / fall[3]
+		add_child(_falls[index])
+	for kick: CPUParticles3D in _kicks:
+		kick.amount = 14
+		kick.lifetime = 0.7
+		kick.emission_box_extents = Vector3(0.022, 0.004, 0.030)
+		kick.initial_velocity_min = 0.08
+		kick.initial_velocity_max = 0.34
+		kick.scale_amount_min = 0.25
+		kick.scale_amount_max = 0.9
+		add_child(kick)
 	_air.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	visible = false
 
@@ -179,7 +217,15 @@ func show_place(level: Dictionary, ice: Ice) -> void:
 	_air.material_override = _material(AirShader)
 	_water = ice.material
 	_all.append(_water)
+	_prints.show_place(_set["walk"])
+	for index: int in 3:
+		var flake := _material(FlakeShader)
+		flake.set_shader_parameter("much", FALLS[index][2])
+		flake.render_priority = 2
+		(_falls[index].draw_pass_1 as QuadMesh).material = flake
 	for material: ShaderMaterial in _all:
+		material.set_shader_parameter("prints", _prints.get_texture())
+		material.set_shader_parameter("prints_at", Vector4(_prints.place.position.x, _prints.place.position.y, _prints.place.size.x, _prints.place.size.y))
 		material.set_shader_parameter("glass", GLASS)
 		material.set_shader_parameter("noises", load(NOISES))
 		material.set_shader_parameter("open", 0.0)
@@ -248,14 +294,15 @@ func follow(shown: Dictionary, her: CharacterVisual, meeting: Meeting, whole: bo
 	_whole = move_toward(_whole, 1.0 if whole and _front > 0.6 else 0.0, delta * 1.6)
 	if her != null:
 		her.position.y = lift(her.global_position * Vector3(1, 0, 1))
-		if not _dressed.has(her):
-			_dress(her, _hers, false)
+		_welcome(her)
 		if there or enabled and her.action in ["Raise", "Give", "Reach"]:
 			var look := face + (get_viewport().get_camera_3d().global_basis.x * lerpf(2.2, 0.8, _grown))
 			her.turn_to(atan2(look.x, look.z), delta, 0.10)
 		if her.motion != null:
 			# She looks into the glass, and it grows around what she looks at.
 			her.motion.look_at = _glass_at
+			# The morning on her face makes her smile.
+			her.motion.glad = smoothstep(0.05, 0.7, _out) * (0.75 if not whole else 1.0)
 			her.motion.look_much = _held * (1.0 - smoothstep(0.30, 1.0, _open)) if there or _open > 0.0 else 0.0
 		if there and not _lifted and her.action == "":
 			her.play_action("Raise")
@@ -264,13 +311,23 @@ func follow(shown: Dictionary, her: CharacterVisual, meeting: Meeting, whole: bo
 	_lifted = there
 	_held = move_toward(_held, 1.0 if there or _open > 0.0 else 0.0, delta * Motion.speed / LIFT_SECONDS)
 	_tap.w = maxf(_tap.w - delta / TAP_SECONDS, 0.0)
+	_let_it_snow()
 	_place_mirror(her, enabled)
 	_tell(her, meeting, whole)
 	_land(enabled)
 
+## She takes the light of this place, and her steps are kept.
+func _welcome(her: CharacterVisual) -> void:
+	if _dressed.has(her):
+		return
+	_dress(her, _hers, false)
+	if her.motion != null and not her.motion.stepped.is_connected(_step):
+		her.motion.stepped.connect(_step)
+
 ## What is not in sight when the place opens, for `FirstLook`.
 func comes_later(her: CharacterVisual) -> Array:
-	return [_mirror, _puff, her] + _there
+	_welcome(her)
+	return [_mirror, _puff, _cloud, _kicks[0], _air, her] + _there
 
 func _place_mirror(her: CharacterVisual, enabled: bool) -> void:
 	_mirror.visible = _held > 0.0 and (her != null or _open > 0.0)
@@ -334,6 +391,7 @@ func _tell(her: CharacterVisual, meeting: Meeting, whole: bool) -> void:
 		if in_glass:
 			image = Meeting.reflection_by(_facing, plane.origin)
 			turned = image.basis
+	_image = image
 	_dawn = lerpf(GLEAM * smoothstep(0.0, 1.0, _gleam), 1.0, _grown)
 	# The small glass shows her. The one that stands shows her only where she
 	# meets her sister (see `Meeting`).
@@ -410,9 +468,35 @@ func _land(enabled: bool) -> void:
 		var foot: Vector3 = _state["pivot"]
 		_puff.global_transform = Transform3D(Rules.frame(_state).orthonormalized(), foot + Vector3.UP * (lift(foot) + 0.02))
 		_puff.restart()
+		_cloud.global_transform = _puff.global_transform
+		_cloud.restart()
 		landed.emit(foot)
 	elif not enabled:
 		_landed = false
+
+## The snow falls through what the camera sees; the largest flakes near the eye.
+func _let_it_snow() -> void:
+	var pose := get_viewport().get_camera_3d().global_transform
+	var sight := -pose.basis.z
+	var middle := pose.origin + sight * (-pose.origin.y / minf(sight.y, -0.05))
+	for index: int in 3:
+		_falls[index].global_position = middle + Vector3(-0.6, 3.6, -0.2) - (sight * 4.0 if index == 2 else Vector3.ZERO)
+
+## Her steps stay in the snow. The other side shows them as it shows everything;
+## the steps that she makes over there are only there.
+func _step(side: int, at: Vector3, way: Vector3) -> void:
+	if not active:
+		return
+	var kick := _kicks[side]
+	kick.global_position = Vector3(at.x, lift(at), at.z)
+	kick.restart()
+	var beyond := false
+	if _front > 0.0 and _state.has("pivot") and Rules.normal(_state).dot(at - (_state["pivot"] as Vector3)) > 0.0:
+		beyond = true
+		at = _image * at
+		way = _image.basis * way
+		side = 1 - side
+	_prints.press(Vector2(at.x, at.z), Vector2(way.x, way.z), side == 0, beyond)
 
 ## The snow that flies up along the foot of the frame.
 static func _snow_puff() -> CPUParticles3D:

@@ -1,0 +1,69 @@
+"""python snow.py SET.glb DUSK.webp
+Tells the game's shader where the snow of the bridge is. It writes a colour for
+each point into `set.glb`: red is snow (0 stone, 1 snow), green is how thin the
+snow is there, so that light comes through it, and blue is where it lies deep
+enough on the ground to take a step. Run it after `export.py`."""
+import json
+import struct
+import sys
+
+import numpy as np
+from PIL import Image
+
+import sculpt
+
+path, dusk = sys.argv[1:3]
+data = open(path, 'rb').read()
+size = struct.unpack('<I', data[12:16])[0]
+doc = json.loads(data[20:20 + size])
+body = bytearray(data[20 + size + 8:])
+
+
+def read(index, width):
+    a = doc['accessors'][index]
+    view = doc['bufferViews'][a['bufferView']]
+    at = view.get('byteOffset', 0) + a.get('byteOffset', 0)
+    return np.frombuffer(bytes(body[at:at + a['count'] * width * 4]), '<f4').reshape(-1, width).astype(np.float64)
+
+
+prim = next(m for m in doc['meshes'] if m['name'].startswith('Set'))['primitives'][0]
+p, n, uv = (read(prim['attributes'][k], w) for k, w in (('POSITION', 3), ('NORMAL', 3), ('TEXCOORD_0', 2)))
+# The file has y up; the sculpture has z up.
+turn = lambda v: np.stack([v[:, 0], -v[:, 2], v[:, 1]], axis=1)
+p, n = turn(p), turn(n)
+stone, snow, _, _ = sculpt.points_of(p)
+white = sculpt.smooth(-0.010, 0.010, stone - snow)
+thin = np.zeros(len(p))
+for deep, much in ((0.035, 0.45), (0.065, 0.35), (0.100, 0.20)):
+    a, b, _, _ = sculpt.points_of(p - n * deep)
+    thin += much * sculpt.smooth(-0.012, 0.012, np.minimum(a, b))
+# The lantern is not part of the sculpture: its snow is what is bright on it.
+picture = np.asarray(Image.open(dusk).convert('L'), float) / 255
+h, w = picture.shape
+bright = picture[np.clip((uv[:, 1] * h).astype(int), 0, h - 1), np.clip((uv[:, 0] * w).astype(int), 0, w - 1)]
+apart = np.minimum(np.abs(stone), np.abs(snow)) > 0.030
+white = np.where(apart, (bright > 0.42) & (n[:, 2] > -0.3), white)
+thin = np.where(apart, 0.35, thin) * white
+print('snow on %.0f%% of the points, thin on %.0f%%, on the lantern %d' % (100 * (white > 0.5).mean(), 100 * (thin > 0.4).mean(), apart.sum()))
+ground = sculpt.smooth(0.002, 0.020, stone) * white * (np.abs(p[:, 0]) < 0.72) * (n[:, 2] > 0.5) * ~apart
+colour = np.zeros((len(p), 4), np.uint8)
+colour[:, 2] = np.round(ground * 255)
+colour[:, 0], colour[:, 1], colour[:, 3] = np.round(white * 255), np.round(np.clip(thin, 0, 1) * 255), 255
+if 'COLOR_0' in prim['attributes']:
+    a = doc['accessors'][prim['attributes']['COLOR_0']]
+    at = doc['bufferViews'][a['bufferView']]['byteOffset']
+    body[at:at + colour.nbytes] = colour.tobytes()
+else:
+    while len(body) % 4:
+        body.append(0)
+    doc['bufferViews'].append({'buffer': 0, 'byteOffset': len(body), 'byteLength': colour.nbytes, 'target': 34962})
+    doc['accessors'].append({'bufferView': len(doc['bufferViews']) - 1, 'componentType': 5121, 'normalized': True, 'count': len(p), 'type': 'VEC4'})
+    prim['attributes']['COLOR_0'] = len(doc['accessors']) - 1
+    body += colour.tobytes()
+doc['buffers'][0]['byteLength'] = len(body)
+text = json.dumps(doc, separators=(',', ':')).encode()
+text += b' ' * (-len(text) % 4)
+body += b'\0' * (-len(body) % 4)
+with open(path, 'wb') as f:
+    f.write(struct.pack('<III', 0x46546C67, 2, 28 + len(text) + len(body)) + struct.pack('<II', len(text), 0x4E4F534A) + text
+            + struct.pack('<II', len(body), 0x004E4942) + bytes(body))

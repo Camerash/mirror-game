@@ -14,38 +14,38 @@ var camera: Camera3D
 var lift := 9.0
 
 func _ready() -> void:
-	_fall(self, FLAKES, 0.05, 0.6, 1.0)
+	fall(self, FLAKES, 0.05, 0.6, 1.0)
 	var far := GPUParticles3D.new()
-	_fall(far, FAR_FLAKES, 0.034, 0.3, 0.7)
+	fall(far, FAR_FLAKES, 0.034, 0.3, 0.7)
 	add_child(far)
 
 ## Sets `layer` up as falling snow: `count` flakes of `size`, at `alpha`.
-static func _fall(layer: GPUParticles3D, count: int, size: float, alpha: float, speed: float) -> void:
+static func fall(layer: GPUParticles3D, count: int, size: float, alpha: float, speed: float) -> void:
 	layer.amount = count
 	layer.lifetime = LIFE / speed
 	layer.preprocess = LIFE / speed
 	layer.local_coords = false
 	layer.visibility_aabb = AABB(Vector3(-SPAN, -40.0, -SPAN), Vector3(SPAN * 2.0, 60.0, SPAN * 2.0))
 	layer.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	var fall := ParticleProcessMaterial.new()
-	fall.emission_shape = ParticleProcessMaterial.EMISSION_SHAPE_BOX
-	fall.emission_box_extents = Vector3(SPAN * 0.5, 0.5, SPAN * 0.5)
-	fall.direction = Vector3(0.18, -1.0, 0.08)
-	fall.spread = 7.0
-	fall.initial_velocity_min = 0.75 * speed
-	fall.initial_velocity_max = 1.25 * speed
+	var way := ParticleProcessMaterial.new()
+	way.emission_shape = ParticleProcessMaterial.EMISSION_SHAPE_BOX
+	way.emission_box_extents = Vector3(SPAN * 0.5, 0.5, SPAN * 0.5)
+	way.direction = Vector3(0.18, -1.0, 0.08)
+	way.spread = 7.0
+	way.initial_velocity_min = 0.75 * speed
+	way.initial_velocity_max = 1.25 * speed
 	# The air is never quite still: each flake wanders as it falls.
-	fall.turbulence_enabled = true
-	fall.turbulence_noise_strength = 0.35
-	fall.turbulence_noise_scale = 3.0
-	fall.turbulence_noise_speed = Vector3(0.12, 0.0, 0.08)
-	fall.turbulence_influence_min = 0.04
-	fall.turbulence_influence_max = 0.14
-	fall.gravity = Vector3.ZERO
+	way.turbulence_enabled = true
+	way.turbulence_noise_strength = 0.35
+	way.turbulence_noise_scale = 3.0
+	way.turbulence_noise_speed = Vector3(0.12, 0.0, 0.08)
+	way.turbulence_influence_min = 0.04
+	way.turbulence_influence_max = 0.14
+	way.gravity = Vector3.ZERO
 	# No two flakes are one size.
-	fall.scale_min = 0.35
-	fall.scale_max = 1.5
-	layer.process_material = fall
+	way.scale_min = 0.35
+	way.scale_max = 1.5
+	layer.process_material = way
 	var flake := QuadMesh.new()
 	# Each flake is drawn out a little along its fall, so that in a still
 	# frame the snow reads as falling, not as stars.
