@@ -1,8 +1,9 @@
 # Direction: meet her at the glass
 
-PROPOSED (agent, 2026-12-28), after the owner asked the agent to review the
-whole game from the ground up and to point the direction. The owner has not
-agreed yet. Until then `GAME_DESIGN.md` holds the rules.
+ON TRIAL (owner, 2026-12-28: "try it"), after the owner asked the agent to
+review the whole game from the ground up and to point the direction. Three
+places are built and wait for the owner's play. The other stages and
+`GAME_DESIGN.md` keep the old rules until the owner decides.
 
 ## What is wrong today
 
@@ -41,9 +42,24 @@ at a time.
 | Beneath | The mirror lies flat: her sister is below, upside down |
 | Thaw | Two mirrors: an endless line of the two of them |
 
-## What the prototype showed (scratch copy, not in the game)
+## Built on trial
 
-- "Halfway" (one slide, walk to the glass) and "Look back" (bridge, cross,
-  mirror turned to face back) both play to the end with no absolutes.
-- In "Look back" a script placed the last mirror. The player's own controls
-  have not been tried for it. The flat mirror has not been tried at all.
+Start with `godot --path . -- --meet`, or pick a place in the debug panel. The
+three follow each other and are not in the play order or the saved progress.
+
+| Place | What it asks |
+| --- | --- |
+| `20_halfway` | Slide the mirror to the cut, walk to her |
+| `21_look_back` | Bridge the gap, cross, lower, raise at the ring: it looks back |
+| `22_the_corner` | The same way over; the ring is cut across, so turn the mirror 45 degrees |
+
+- `world/meeting.gd` draws the half ring and her sister and holds the rule
+  (`aligned`, `met`). `meet` in a level file is the way the ring looks.
+- The half ring has a live reflection, as each stone has.
+- In these places each raise stands the mirror in front of her, the way she
+  looks; at the half ring it stands in the cut. Elsewhere a raise still puts
+  the mirror back where it stood.
+- `tests/meeting_tests.gd` solves the three with the player's controls.
+
+Not built: the flat mirror, two mirrors. Not known: how it feels in the hand,
+and whether a player finds "lower, then raise again" alone.

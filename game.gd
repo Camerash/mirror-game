@@ -37,7 +37,10 @@ const StageCameraView := preload("res://world/stage_camera.gd")
 const Sweep := preload("res://world/stage_sweep.gd")
 const Sounds := preload("res://world/sounds.gd")
 const PrologueScene := preload("res://world/prologue.gd")
+const MeetingScene := preload("res://world/meeting.gd")
 const PropsScene := preload("res://world/place_props.gd")
+## The two stand together a little longer.
+const MEET_PAUSE := 2.8
 ## A moment of stillness at the goal before she moves on.
 const ADVANCE_PAUSE := 1.2
 ## A fall off the world with the direct controls (owner, 2026-11-18): the
@@ -111,7 +114,10 @@ const LEVEL_PATHS: Array[String] = PUZZLE_PATHS + ["res://levels/02_partial_cut.
 	"res://levels/12_block_gallery.json",
 	# On trial (owner, 2026-12-28): one stage made as a place, not yet in the
 	# play order.
-	"res://levels/16_bridge.json"]
+	"res://levels/16_bridge.json"] + MEET_PATHS
+## On trial (owner, 2026-12-28, `docs/direction.md`): the places where she meets
+## her sister. They follow each other; `--meet` starts the app at the first.
+const MEET_PATHS: Array[String] = ["res://levels/20_halfway.json", "res://levels/21_look_back.json", "res://levels/22_the_corner.json"]
 
 var level: Dictionary = {}
 var level_index := 0
@@ -176,6 +182,7 @@ var world := View.new()
 var walker := Walker.new()
 var camera := StageCameraView.new()
 var goal_root := Node3D.new()
+var meeting := MeetingScene.new()
 var hud := HUD.new()
 ## The shared 2D layer for the HUD, the resize handles, and the failure
 ## veil. `set_overlay_visible` hides this whole layer, plus the rings' and
@@ -346,6 +353,7 @@ func _setup_scene() -> void:
 	sounds.walker = walker
 	tutorial_event.connect(sounds.play_event)
 	add_child(goal_root)
+	add_child(meeting)
 	add_child(walker)
 	add_child(sweep)
 	sweep.finished.connect(_finish_sweep)
@@ -430,7 +438,8 @@ func load_level(index: int) -> bool:
 	ice.set_palette(trial_lighting.palette())
 	for child: Node in goal_root.get_children():
 		child.free()
-	if not level.get("goal_hidden", false):
+	meeting.show_place(level)
+	if not level.get("goal_hidden", false) and not meeting.active:
 		world.add_ring(goal_root, Geometry.vector(level["goal"]), Color("805534"))
 	if props.get_parent() == self:
 		props.free()
@@ -491,11 +500,14 @@ func _physics_process(delta: float) -> void:
 		_lean_camera(-0.15)
 	elif walker.position.y < float(level["kill_y"]):
 		_fail()
-	elif not level.get("is_test", false) and not prologue.active and walker.position.distance_to(Geometry.vector(level["goal"])) < 0.22:
+	elif not level.get("is_test", false) and not prologue.active and (meeting.met(mirror, walker.position) if meeting.active else walker.position.distance_to(Geometry.vector(level["goal"])) < 0.22):
 		phase = "complete"
 		walker.stop()
 		tutorial_event.emit("goal")
-		var is_final := level_index + 1 >= PUZZLE_PATHS.size()
+		if meeting.active and walker.character_visual != null:
+			# She holds her hand up to the glass, and so does her sister.
+			walker.character_visual.play_action("Raise")
+		var is_final := _next_index() < 0
 		status = "The end of the tutorial so far." if is_final else "A new way through. You reached the goal."
 		if is_final:
 			tutorial_finished.emit()
@@ -577,7 +589,7 @@ func _start_advance_pause() -> void:
 	if _advance_timer and _advance_timer.is_valid():
 		_advance_timer.kill()
 	_advance_timer = create_tween()
-	_advance_timer.tween_interval(ADVANCE_PAUSE)
+	_advance_timer.tween_interval(MEET_PAUSE if meeting.active else ADVANCE_PAUSE)
 	_advance_timer.tween_callback(_begin_sweep)
 
 func _begin_sweep() -> void:
@@ -590,7 +602,7 @@ func _begin_sweep() -> void:
 	var old_props := props
 	remove_child(old_props)
 	_loading_via_sweep = true
-	load_level(level_index + 1)
+	load_level(_next_index())
 	_loading_via_sweep = false
 	phase = "transition"
 	walker.paused = true
@@ -638,10 +650,16 @@ func request_walk(target: Vector3) -> bool:
 func advance_level() -> bool:
 	if not _can_advance():
 		return false
-	return load_level(level_index + 1)
+	return load_level(_next_index())
 
 func _can_advance() -> bool:
-	return phase == "complete" and pending.is_empty() and level_index + 1 < PUZZLE_PATHS.size()
+	return phase == "complete" and pending.is_empty() and _next_index() >= 0
+
+## The place after this one in its own play order, or -1 after the last.
+func _next_index() -> int:
+	var order := MEET_PATHS if LEVEL_PATHS[level_index] in MEET_PATHS else PUZZLE_PATHS
+	var at := order.find(LEVEL_PATHS[level_index])
+	return LEVEL_PATHS.find(order[at + 1]) if at >= 0 and at + 1 < order.size() else -1
 
 ## A press on the world during a settle: where it went down and where it is
 ## now, its pointer, whether it took the glass, and whether it was let go.
@@ -720,7 +738,8 @@ func _mirror_available() -> bool:
 
 ## The mirror button. Lowering keeps the mirror's place, so raising it again
 ## puts it back. The first raise of a stage stands it just in front of the
-## traveller, across the way she looks (owner, 2026-11-17).
+## traveller, across the way she looks (owner, 2026-11-17). Where she meets her
+## sister, each raise does that: it is her hand mirror, and she can look back.
 func toggle_mirror() -> void:
 	if not can_toggle_mirror():
 		return
@@ -730,7 +749,7 @@ func toggle_mirror() -> void:
 		proposal = mirror.duplicate(true)
 		proposal["enabled"] = false
 	else:
-		proposal = mirror.duplicate(true) if mirror.has("pivot") else _direct_fresh_mirror()
+		proposal = mirror.duplicate(true) if mirror.has("pivot") and not meeting.active else _direct_fresh_mirror()
 		proposal["enabled"] = true
 		event = "create"
 	# The change follows the pane (owner, 2026-11-12). A new pane rises from
@@ -770,7 +789,7 @@ func _hold_up_hand_mirror() -> void:
 	var lower := create_tween()
 	lower.tween_interval(Motion.duration("reveal"))
 	lower.tween_callback(func() -> void:
-		if visual.action == "Raise":
+		if visual.action == "Raise" and not (meeting.active and phase in ["complete", "transition"]):
 			visual.play_action("Lower"))
 
 func _direct_fresh_mirror() -> Dictionary:
@@ -785,6 +804,9 @@ func _direct_fresh_mirror() -> Dictionary:
 	var feet := walker.position
 	var pivot := feet
 	pivot[axis] = snappedf(feet[axis], 0.5) + 0.5 * signf(normal[axis])
+	if meeting.active and feet.distance_to(meeting.spot()) < 0.35:
+		# She stands at the half ring: the mirror stands in its cut.
+		pivot = meeting.goal
 	var stops := MirrorRules.stops(fresh)
 	for index: int in 3:
 		var limit := MirrorRules.stop_range(index, stops[index], level["limits"])
@@ -1605,6 +1627,8 @@ func _clear_answer() -> void:
 	RenderingServer.global_shader_parameter_set(&"answer_wave", Vector4.ZERO)
 
 func _goal_in_reach() -> bool:
+	if meeting.active and not meeting.aligned(mirror):
+		return false
 	return not navigation.route(walker.position, _walk_target(Geometry.vector(level["goal"]))).is_empty()
 
 func _commit_world() -> void:
@@ -1652,6 +1676,12 @@ func _prediction_ready(result: Dictionary) -> void:
 	_refresh()
 
 func _route_finished() -> void:
+	if meeting.active and walker.position.distance_to(meeting.spot()) < 0.35:
+		# At the half ring she looks to where her sister would be.
+		var visual := walker.character_visual
+		if visual != null:
+			create_tween().tween_property(visual, "rotation:y",
+				visual.rotation.y + angle_difference(visual.rotation.y, atan2(meeting.face.x, meeting.face.z)), 0.3)
 	if phase == "play":
 		world.draw_route(PackedVector3Array())
 		status = "Arrived. Choose the next path."
@@ -1970,6 +2000,7 @@ func _unhandled_input(event: InputEvent) -> void:
 		get_viewport().set_input_as_handled()
 
 func _process(delta: float) -> void:
+	meeting.follow(_display_state(), mirror, phase != "preview" and pending.is_empty(), walker.character_visual, delta)
 	_turn_display(delta)
 	gesture.advance(delta)
 	_run_waiting_press(delta)
@@ -2187,7 +2218,7 @@ func _floor_point(point: Vector2) -> Variant:
 func _walk_target(target: Vector3) -> Vector3:
 	var goal := Geometry.vector(level["goal"])
 	if absf(target.x - goal.x) < 0.5 and absf(target.z - goal.z) < 0.5 and absf(target.y - goal.y) < 0.3:
-		return goal
+		return meeting.spot() if meeting.active else goal
 	return navigation.nearest_walkable(target)
 
 ## On desktop, the way to the pointer shows faintly before a click. A place

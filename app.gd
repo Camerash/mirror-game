@@ -84,6 +84,8 @@ func _ready() -> void:
 	game.release_mode = release_mode_override if release_mode_override != null \
 		else (not OS.is_debug_build() or "--release-ui" in OS.get_cmdline_user_args())
 	game.start_stage = clampi(progress.stage, 0, Game.PUZZLE_PATHS.size() - 1)
+	if "--meet" in OS.get_cmdline_user_args():
+		game.start_stage = Game.LEVEL_PATHS.find(Game.MEET_PATHS[0])
 	# The game plays with the direct mirror controls; the gear's debug panel
 	# can switch back to the classic editor to compare.
 	game.direct_controls = true
@@ -129,7 +131,9 @@ func _apply_fullscreen() -> void:
 
 
 func _on_stage_reached(index: int) -> void:
-	progress.set_stage(index)
+	# The trial places are not in the play order, so they are not saved.
+	if index < Game.PUZZLE_PATHS.size():
+		progress.set_stage(index)
 
 
 func _on_tutorial_finished() -> void:

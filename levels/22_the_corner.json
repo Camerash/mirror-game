@@ -1,0 +1,92 @@
+{
+  "originals": [
+    {
+      "id": "near",
+      "center": [
+        1.0,
+        -0.5,
+        0.0
+      ],
+      "size": [
+        3.0,
+        1,
+        1.6
+      ]
+    },
+    {
+      "id": "far",
+      "center": [
+        7.0,
+        -0.5,
+        0.0
+      ],
+      "size": [
+        3.0,
+        1,
+        1.6
+      ]
+    },
+    {
+      "id": "post",
+      "center": [
+        5.8,
+        0.5,
+        -0.55
+      ],
+      "size": [
+        0.5,
+        1.0,
+        0.4
+      ]
+    }
+  ],
+  "absolutes": [],
+  "start": [
+    1,
+    0,
+    0
+  ],
+  "goal": [
+    8,
+    0,
+    0
+  ],
+  "meet": [
+    1,
+    0,
+    -1
+  ],
+  "answer": true,
+  "mirror": {
+    "enabled": false,
+    "axis": 0,
+    "source": 1,
+    "offset": 2.5,
+    "pivot": [
+      2.5,
+      0,
+      0
+    ]
+  },
+  "limits": {
+    "axes": [
+      0,
+      1,
+      2
+    ],
+    "min": [
+      -2,
+      -3,
+      -5
+    ],
+    "max": [
+      11,
+      3,
+      5
+    ]
+  },
+  "kill_y": -5,
+  "title": "The corner",
+  "objective": "The ring is cut across.",
+  "prompts": []
+}

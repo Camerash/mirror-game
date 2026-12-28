@@ -1,0 +1,105 @@
+{
+  "originals": [
+    {
+      "id": "near",
+      "center": [
+        1.0,
+        -0.5,
+        0.0
+      ],
+      "size": [
+        3.0,
+        1,
+        1.6
+      ]
+    },
+    {
+      "id": "far",
+      "center": [
+        7.0,
+        -0.5,
+        0.0
+      ],
+      "size": [
+        3.0,
+        1,
+        1.6
+      ]
+    },
+    {
+      "id": "tower",
+      "center": [
+        8.1,
+        0.8,
+        -0.45
+      ],
+      "size": [
+        0.8,
+        1.6,
+        0.7
+      ]
+    },
+    {
+      "id": "rail",
+      "center": [
+        6.6,
+        0.11,
+        -0.73
+      ],
+      "size": [
+        2.2,
+        0.22,
+        0.14
+      ]
+    }
+  ],
+  "absolutes": [],
+  "start": [
+    1,
+    0,
+    0
+  ],
+  "goal": [
+    5.5,
+    0,
+    0
+  ],
+  "meet": [
+    -1,
+    0,
+    0
+  ],
+  "answer": true,
+  "mirror": {
+    "enabled": false,
+    "axis": 0,
+    "source": 1,
+    "offset": 2.5,
+    "pivot": [
+      2.5,
+      0,
+      0
+    ]
+  },
+  "limits": {
+    "axes": [
+      0,
+      1,
+      2
+    ],
+    "min": [
+      -2,
+      -3,
+      -3
+    ],
+    "max": [
+      11,
+      3,
+      3
+    ]
+  },
+  "kill_y": -5,
+  "title": "Look back",
+  "objective": "The ring looks the way she came.",
+  "prompts": []
+}

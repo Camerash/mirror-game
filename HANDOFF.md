@@ -17,7 +17,8 @@ is in `VALIDATION.md`. The still-water rules for the surface still stand.
 
 - Next (2026-12-28): the owner refused the pier and span look for absolutes
   and asked the agent to review the game from the ground up and to point the
-  direction. The proposal is `docs/direction.md`; wait for the owner's word.
+  direction. The direction is on trial (`docs/direction.md`,
+  start with `-- --meet`); next is the owner's play of its three places.
 - Since 2026-12-28: the owner finds the stages dull, the play not intuitive
   enough and the art in need of work, and wants one stage refined first, then
   the rest. Direction on trial: the mirror completes what is broken. The
