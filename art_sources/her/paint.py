@@ -138,7 +138,9 @@ def paint(part, P, N, U, V):
         c = mix(c, rgb(206, 142, 126), wing * 0.34)
         # Eyebrows: one stroke of a brush, thick inside, thin and lower outside.
         t = (side - shape.BROW[0]) / 0.0106
-        line = shape.BROW[1] + 0.0010 * (1 - t * t) - 0.0004 * t
+        # The game looks at her from above, where a level brow looks cross: its
+        # inner end is higher.
+        line = shape.BROW[1] + 0.0010 * (1 - t * t) - 0.0016 * t
         half = 0.00134 * np.clip(1 - np.abs(t) ** 3.0, 0, 1) ** 0.75 * (1.0 - 0.16 * t)
         hairs = 1.0 + 0.10 * np.sin(x * 9000 + z * 5200)
         k = stroke(z - line, half * hairs + 1e-6, 0.00036) * (np.abs(t) < 1) * front

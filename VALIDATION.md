@@ -8,6 +8,8 @@ keeps them; this log is not rewritten to match.
 - The stop, cause 2: shaders made at the first press. Before: 19 on the older stages and 11 on the new bridge. After: 3 on the older stages, none on the new bridge (one is still made there when she takes out the hand mirror). A second raise makes none.
 - Change: `core/walk_graph.gd`, `world/first_look.gd`; her face in `docs/art/her/her.md`; "The snow" in `docs/art/two-lights.md`.
 - Tests: `gameplay_art_tests` 119, `meeting_tests` 19, `direct_controls_tests` 117, after all changes; `run_tests` 861, `level_solvability_tests` 71, `reflected_join_tests` 10, after the change for the stop; no failure.
+- Cost of the new snow: none that could be measured. The same moment (mirror up, 390x844, software renderer) took 700 to 790 ms a frame before and 740 to 800 after. Only the comparison counts: the 86 ms in `docs/art/two-lights.md` was measured in another way.
+- Seen in the engine: the bridge at 60 frames a second, from the walk to the other side; her face close up, waiting, walking, with the glass, in the morning, waving.
 - Not checked: the Mac and a real phone. The numbers above are from the cloud container, which has no graphics chip.
 
 # Earlier check: her new body and motions, and the mirror in one breath — 2026-12-28

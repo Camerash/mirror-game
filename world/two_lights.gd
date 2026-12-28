@@ -99,7 +99,7 @@ var _prints := SnowPrints.new()
 ## The snow that falls: far and small, near and larger, and a few flakes right
 ## before the eye. And the cloud that the mirror's foot throws up.
 var _falls: Array[GPUParticles3D] = [GPUParticles3D.new(), GPUParticles3D.new(), GPUParticles3D.new()]
-const FALLS := [[70, 0.022, 0.62, 0.55, 4.6], [46, 0.040, 0.80, 0.80, 4.0], [7, 0.150, 0.13, 1.15, 2.6]]
+const FALLS := [[90, 0.018, 0.62, 0.55, 4.6], [54, 0.030, 0.80, 0.80, 4.0], [9, 0.050, 0.30, 1.15, 2.6]]
 var _cloud := _snow_puff()
 var _image := Transform3D.IDENTITY
 ## In her hand the glass first shows her as she is, in the dusk. While she looks,
@@ -224,7 +224,9 @@ func show_place(level: Dictionary, ice: Ice) -> void:
 		var flake := _material(FlakeShader)
 		flake.set_shader_parameter("much", FALLS[index][2])
 		flake.render_priority = 2
-		(_falls[index].draw_pass_1 as QuadMesh).material = flake
+		var card := _falls[index].draw_pass_1 as QuadMesh
+		card.material = flake
+		card.size = Vector2.ONE * float(FALLS[index][1])
 	for material: ShaderMaterial in _all:
 		material.set_shader_parameter("prints", _prints.get_texture())
 		material.set_shader_parameter("prints_at", Vector4(_prints.place.position.x, _prints.place.position.y, _prints.place.size.x, _prints.place.size.y))

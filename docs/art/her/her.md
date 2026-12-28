@@ -27,7 +27,8 @@ hand (`docs/VISION.md`). Her sister is her mirror image.
   light in them, and skin that is warm in the shade. Two bones for the brows
   and two for the corners of the mouth move the skin itself. The bob follows
   her cheeks, grows thin toward her face and turns in under them. The fringe
-  is one sheet with three short notches. The drawing has no light in the eyes;
+  is one sheet with three short notches. Her brows are higher at their inner
+  ends: from the game's high camera a level brow looks cross. The drawing has no light in the eyes;
   it is ours, for a face that lives.
 
 To make her from nothing (about a minute, needs bpy, numpy and scipy):
