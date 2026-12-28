@@ -19,7 +19,13 @@ is in `VALIDATION.md`. The still-water rules for the surface still stand.
   enough and the art in need of work, and wants one stage refined first, then
   the rest. Direction on trial: the mirror completes what is broken. The
   stage is "The broken bridge" (`levels/16_bridge.json`), rough shapes, last
-  in the level list and not in the play order. The iPhone install waits; its
+  in the level list and not in the play order. When a change opens the way
+  to the goal, a stage with `"answer": true` answers with light and sound
+  (`_answer` in `game.gd`, `answer_wave` in `stone.gdshader`). The end of the
+  mirror's reach leaves no line on an absolute (`world/mirror_contact.gd`).
+  Open: how an absolute shows that it is fixed; the owner has five mock-ups
+  (rooted in the water, another stone, alive, a lit line, rooted with another
+  stone). None is in the game. The iPhone install waits; its
   build stopped on a signing conflict (Apple Distribution against automatic
   signing in the Release configuration).
 - Since 2026-12-25: the faults of a control review are fixed (`VALIDATION.md`):

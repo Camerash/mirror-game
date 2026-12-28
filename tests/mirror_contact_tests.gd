@@ -20,11 +20,11 @@ func _run() -> void:
 	var reuses_mesh := contact.seam.mesh == first_mesh
 	contact.set_contacts(solids, state, Basis(Vector3.UP, 0.37))
 	var has_angled_seam := contact.seam.mesh != null and contact.seam.mesh.get_aabb().size.length() > 0.1
-	var coplanar: Array[Dictionary] = [{"faces": [PackedVector3Array([Vector3(-2, -2, 0), Vector3(2, -2, 0), Vector3(2, 2, 0), Vector3(-2, 2, 0)])], "kind": "absolute"}]
+	var coplanar: Array[Dictionary] = [{"faces": [PackedVector3Array([Vector3(-2, -2, 0), Vector3(2, -2, 0), Vector3(2, 2, 0), Vector3(-2, 2, 0)])], "kind": "original"}]
 	contact.set_contacts(coplanar, state, Basis.IDENTITY)
 	var has_coplanar_seam := contact.seam.mesh != null and contact.seam.mesh.get_aabb().size.length() > 0.1
 	var coplanar_mesh := contact.seam.mesh
-	var reverse_coplanar: Array[Dictionary] = [{"faces": [PackedVector3Array([Vector3(-2, 2, 0), Vector3(2, 2, 0), Vector3(2, -2, 0), Vector3(-2, -2, 0)])], "kind": "absolute"}]
+	var reverse_coplanar: Array[Dictionary] = [{"faces": [PackedVector3Array([Vector3(-2, 2, 0), Vector3(2, 2, 0), Vector3(2, -2, 0), Vector3(-2, -2, 0)])], "kind": "original"}]
 	contact.set_contacts(reverse_coplanar, state, Basis.IDENTITY)
 	var refreshes_normal := contact.seam.mesh != coplanar_mesh
 	contact.set_contacts([], state, Basis.IDENTITY)

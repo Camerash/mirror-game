@@ -18,7 +18,7 @@ func check(value: bool, label: String) -> void:
 		push_error(label)
 
 func contours(bounds: AABB, selected: Dictionary = state, frame: Basis = Basis.IDENTITY) -> Array:
-	var solids: Array[Dictionary] = [{"bounds": bounds, "kind": "absolute"}]
+	var solids: Array[Dictionary] = [{"bounds": bounds, "kind": "original"}]
 	return contact._contours(solids, selected, frame)
 
 func _run() -> void:
@@ -31,6 +31,10 @@ func _run() -> void:
 	for seam: Dictionary in seams:
 		check(is_equal_approx(seam["a"].x, 1.5) and is_equal_approx(seam["b"].x, 1.5), "Contact follows the side boundary")
 		check(seam["a"].z >= 1.5 and seam["b"].z >= 1.5, "Remote contact does not move to the panel")
+	var fixed: Array[Dictionary] = [{"bounds": remote, "kind": "absolute"}]
+	check(contact._contours(fixed, state, Basis.IDENTITY).is_empty(), "The end of the mirror's reach leaves no line on an absolute")
+	fixed = [{"bounds": AABB(Vector3(-0.5, -0.5, -0.5), Vector3.ONE), "kind": "absolute"}]
+	check(contact._contours(fixed, state, Basis.IDENTITY).size() == 4, "The mirror itself marks an absolute it stands in")
 	check(contours(AABB(Vector3(2.0, -0.5, 1.5), Vector3.ONE)).is_empty(), "Outside volume has no contact")
 	check(contours(AABB(Vector3(1.0, -0.5, 8.0), Vector3.ONE)).is_empty(), "A block past the mirror's reach has no contact")
 	check(contours(AABB(Vector3(1.0, -0.5, -2.5), Vector3.ONE)).is_empty(), "Source side has no side contact")
@@ -64,7 +68,7 @@ func _check_frames(bounds: AABB) -> void:
 			for point: Vector3 in face:
 				transformed.append(frame * point)
 			faces.append(transformed)
-		var solids: Array[Dictionary] = [{"faces": faces, "kind": "absolute"}]
+		var solids: Array[Dictionary] = [{"faces": faces, "kind": "original"}]
 		var seams: Array = contact._contours(solids, state, frame)
 		check(seams.size() == 4, "Angled/horizontal prism preserves contact count")
 		for seam: Dictionary in seams:
@@ -90,7 +94,7 @@ func _check_fragments() -> void:
 func _check_internal_edges() -> void:
 	# Two coplanar triangles must form one outer contour, with no diagonal seam.
 	var faces: Array = [PackedVector3Array([Vector3(-1,-1,0),Vector3(1,-1,0),Vector3(1,1,0)]), PackedVector3Array([Vector3(-1,-1,0),Vector3(1,1,0),Vector3(-1,1,0)])]
-	var solids: Array[Dictionary] = [{"faces":faces,"kind":"absolute"}]
+	var solids: Array[Dictionary] = [{"faces":faces,"kind":"original"}]
 	var seams: Array = contact._contours(solids, state, Basis.IDENTITY)
 	check(seams.size() == 4, "Internal coplanar diagonal is removed")
 	for seam: Dictionary in seams:
@@ -136,8 +140,8 @@ func _check_reflected_filter() -> void:
 	var solids := _boundary_solids(frame, 0.25)
 	solids.append(reflected)
 	var seams: Array = contact._contours(solids, state, frame)
-	check(seams.size() == 20, "Rotated original and absolute surfaces retain panel and four side seams")
-	check(contact._contours(_boundary_solids(frame, -1.25), reversed, frame).size() == 20, "Side reversal retains original and absolute prism seams")
+	check(seams.size() == 20, "Rotated surfaces retain panel and four side seams")
+	check(contact._contours(_boundary_solids(frame, -1.25), reversed, frame).size() == 20, "Side reversal retains the prism seams")
 
 func _boundary_solids(frame: Basis, side_z: float) -> Array[Dictionary]:
 	var solids: Array[Dictionary] = []
@@ -149,7 +153,7 @@ func _boundary_solids(frame: Basis, side_z: float) -> Array[Dictionary]:
 		AABB(Vector3(-0.5, -2.0, side_z), Vector3.ONE),
 	]
 	for index: int in boundaries.size():
-		solids.append({"faces": _transformed_faces(boundaries[index], frame), "kind": "original" if index % 2 == 0 else "absolute"})
+		solids.append({"faces": _transformed_faces(boundaries[index], frame), "kind": "original"})
 	return solids
 
 func _transformed_faces(bounds: AABB, frame: Basis) -> Array:

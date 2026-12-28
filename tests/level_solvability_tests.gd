@@ -330,9 +330,9 @@ func check_direct_bridge() -> void:
 	await load_level("16_bridge")
 	check(not reaches_goal(), "Direct bridge: the broken bridge does not reach the goal")
 	await press_mirror_button()
-	check(pivot_is(Vector3(2, 0, 0)) and not reaches_goal(), "Direct bridge: raising the mirror alone does not reach the goal")
+	check(pivot_is(Vector3(1.5, 0, 0)) and not reaches_goal(), "Direct bridge: raising the mirror alone does not reach the goal")
 	await slide(0, 1.0)
-	check(pivot_is(Vector3(3, 0, 0)), "Direct bridge: a drag slides the mirror to the broken end")
+	check(pivot_is(Vector3(2.5, 0, 0)), "Direct bridge: a drag slides the mirror to the broken end")
 	check(await walk_to(goal_point()), "Direct bridge: the whole bridge leads to the goal")
 
 

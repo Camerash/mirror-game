@@ -38,14 +38,19 @@ func _contours(solids: Array[Dictionary], state: Dictionary, frame: Basis) -> Ar
 	# when clipping its contact band, so the glow can spread across that line.
 	var boundaries := Display.column(state["pivot"], frame, state, true)
 	var surface_faces: Array = []
+	# The mirror changes no absolute, so the end of its reach leaves no line
+	# there: only the mirror itself (the first boundary) marks one.
+	var changed_faces: Array = []
 	for solid: Dictionary in solids:
 		if solid.get("kind") == "reflected":
 			continue
 		surface_faces.append_array(_faces(solid))
+		if solid.get("kind") != "absolute":
+			changed_faces.append_array(_faces(solid))
 	for index: int in boundaries.size():
 		var limits := boundaries.duplicate()
 		limits.remove_at(index)
-		for polygon: PackedVector3Array in surface_faces:
+		for polygon: PackedVector3Array in (surface_faces if index == 0 else changed_faces):
 			_append_face_contacts(result, polygon, boundaries[index], limits)
 	return _merge_collinear_segments(_unique_segments(_remove_internal_edges(result, surface_faces)))
 

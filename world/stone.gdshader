@@ -31,6 +31,9 @@ uniform float ice_height = -100.0;
 // out the way the sun's shadows fall: her own shadow is too fine for the
 // sun's shadow map, and she must not be lost on the snow.
 global uniform vec3 walker_at;
+// The place's answer when a way to the goal comes to be: a ring of light that
+// spreads over the stones from the mirror (centre, radius). Zero is none.
+global uniform vec4 answer_wave;
 
 uniform vec3 stone : source_color = vec3(0.74, 0.69, 0.60);
 uniform vec3 snow : source_color = vec3(0.93, 0.93, 0.95);
@@ -319,6 +322,11 @@ void fragment() {
 	ROUGHNESS = roughness;
 	// The moving edge of a change carries a line of the pane's light.
 	EMISSION = glow + pane_light * reveal_edge * 0.9;
+	if (answer_wave.w > 0.0) {
+		float behind = answer_wave.w - distance(at, answer_wave.xyz);
+		float wave = smoothstep(0.0, 0.12, behind) * (1.0 - smoothstep(0.12, 1.3, behind));
+		EMISSION += pane_light * wave * 0.55 * (1.0 - smoothstep(3.0, 6.0, answer_wave.w));
+	}
 	if ((CAMERA_VISIBLE_LAYERS & 1u) == 0u) {
 		// Drawn for the image in the water, which is gone with height
 		// (`water_image.gdshaderinc`). It carries its own plain light.

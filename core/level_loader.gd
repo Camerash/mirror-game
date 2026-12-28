@@ -92,6 +92,8 @@ static func validate(data: Dictionary) -> String:
 		return "Initial offset is outside the permitted area."
 	if data.has("mirror_available") and not data["mirror_available"] is bool:
 		return "mirror_available must be true or false."
+	if data.has("answer") and not data["answer"] is bool:
+		return "answer must be true or false."
 	if data.has("prompts"):
 		var prompts_error := _validate_prompts(data["prompts"])
 		if not prompts_error.is_empty():

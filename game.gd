@@ -45,6 +45,8 @@ const ADVANCE_PAUSE := 1.2
 ## stage comes back. Seconds to go dark, and to come back.
 const FALL_DARK := 0.22
 const FALL_LIGHT := 0.4
+## How long the light of `_answer` takes to cross the place.
+const ANSWER_SECONDS := 1.4
 const DARK := Color(0.04, 0.05, 0.07)
 ## The physics steps from the apply of a change to the traveller's first move
 ## after it: one to run the change and two for the world to settle.
@@ -384,6 +386,8 @@ func set_overlay_visible(value: bool) -> void:
 	bar.set_overlay_visible(value)
 	placement_guide.set_overlay_visible(value)
 
+var _answer_motion: Tween
+
 func load_level(index: int) -> bool:
 	if index < 0 or index >= LEVEL_PATHS.size():
 		return false
@@ -396,6 +400,7 @@ func load_level(index: int) -> bool:
 		return false
 	_cancel_manipulation()
 	level = loaded
+	_clear_answer()
 	level["mirror"] = MirrorRules.normalized(level["mirror"])
 	placement_guide.clear()
 	level_index = index
@@ -1557,14 +1562,50 @@ func _execute_pending() -> void:
 	predictor.cancel()
 	prediction = {"status": "idle"}
 	preview_view.clear()
+	var could_reach: bool = level.get("answer", false) and _goal_in_reach()
 	_commit_world()
 	# Every direct change applies. One that puts a block on her ends as a fall
 	# off the world does: the stage goes dark and the change is taken back.
 	if command["action"] == "apply" and direct_controls and Geometry.embedded(walker.position, solids):
 		_fail()
+	elif command["action"] == "apply":
+		_answer(could_reach)
 	dragging = false
 	_refresh()
 	_fit_camera(hud.get_play_rect())
+
+## The place answers when the player's change opens a way to the goal: a ring
+## of light goes out from the mirror over the stones and the goal warms. Only
+## a stage that asks for it (`answer`) does this.
+func _answer(could_reach: bool) -> void:
+	if could_reach or not level.get("answer", false) or not _goal_in_reach():
+		return
+	sounds.play("goal", -8.0, 0.75)
+	var centre: Vector3 = mirror["pivot"]
+	if _answer_motion and _answer_motion.is_valid():
+		_answer_motion.kill()
+	_answer_motion = create_tween()
+	_answer_motion.tween_method(func(radius: float) -> void:
+		RenderingServer.global_shader_parameter_set(&"answer_wave", Vector4(centre.x, centre.y, centre.z, radius)), 0.01, 6.0, ANSWER_SECONDS)
+	_answer_motion.tween_callback(_clear_answer)
+	var warmth := OmniLight3D.new()
+	warmth.light_color = Color("ffc58a")
+	warmth.omni_range = 2.2
+	warmth.light_energy = 0.0
+	warmth.position = Geometry.vector(level["goal"]) + Vector3.UP * 0.6
+	goal_root.add_child(warmth)
+	var glow := warmth.create_tween().set_trans(Tween.TRANS_SINE)
+	glow.tween_property(warmth, "light_energy", 1.4, 0.5).set_delay(ANSWER_SECONDS * 0.4)
+	glow.tween_property(warmth, "light_energy", 0.0, 1.2)
+	glow.tween_callback(warmth.queue_free)
+
+func _clear_answer() -> void:
+	if _answer_motion and _answer_motion.is_valid():
+		_answer_motion.kill()
+	RenderingServer.global_shader_parameter_set(&"answer_wave", Vector4.ZERO)
+
+func _goal_in_reach() -> bool:
+	return not navigation.route(walker.position, _walk_target(Geometry.vector(level["goal"]))).is_empty()
 
 func _commit_world() -> void:
 	walker.stop()
