@@ -7,38 +7,75 @@ const STEP := 0.25
 const EDGE_OFFSETS: Array[Vector3i] = [
 	Vector3i(1, 0, 0), Vector3i(0, 0, 1), Vector3i(1, 0, 1), Vector3i(1, 0, -1),
 ]
-var graph := AStar3D.new()
+## Where she can walk. A mirror change needs a new one, and it is much the
+## longest work of the change (up to 40 ms), so it is made on another thread.
+## Whoever asks for it gets the finished one: nothing sees half a graph.
+var graph: AStar3D:
+	get:
+		_finish()
+		return _made.graph
 var solids: Array[Dictionary] = []
-var ids: Dictionary = {}
+var _made := Work.new()
+var _task := -1
 
 func rebuild(world: Array[Dictionary]) -> void:
-	graph.clear()
-	ids.clear()
+	_made.dropped = true
+	_finish()
 	solids = world
-	var columns: Dictionary = {}
-	var polygon_world := Geometry.has_polygons(solids)
-	for solid: Dictionary in solids:
-		var bounds: AABB = solid["bounds"]
-		for x: int in range(ceili(bounds.position.x / STEP), floori(bounds.end.x / STEP) + 1):
-			for z: int in range(ceili(bounds.position.z / STEP), floori(bounds.end.z / STEP) + 1):
-				var candidates: Array = Queries.floor_points(x * STEP, z * STEP, [solid], solids) if polygon_world else [Vector3(x * STEP, bounds.end.y, z * STEP)]
-				for point: Vector3 in candidates:
-					var key := _key(point)
-					if ids.has(key) or not Geometry.walkable(point, solids):
-						continue
-					var id := graph.get_available_point_id()
-					ids[key] = id
-					graph.add_point(id, point)
-					var column := Vector2i(x, z)
-					if not columns.has(column):
-						columns[column] = []
-					columns[column].append(id)
-	for key: Vector3i in ids:
-		var id: int = ids[key]
-		for offset: Vector3i in EDGE_OFFSETS:
-			for other: int in columns.get(Vector2i(key.x + offset.x, key.z + offset.z), []):
-				if Geometry.clear_segment(graph.get_point_position(id), graph.get_point_position(other), solids):
-					graph.connect_points(id, other)
+	_made = Work.new()
+	_made.solids = world
+	_task = WorkerThreadPool.add_task(_made.make, true, "Where she can walk")
+
+## Whether the graph can be asked now, without waiting for it.
+func ready() -> bool:
+	return _task < 0 or WorkerThreadPool.is_task_completed(_task)
+
+func _finish() -> void:
+	if _task >= 0:
+		WorkerThreadPool.wait_for_task_completion(_task)
+		_task = -1
+
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_PREDELETE and _task >= 0:
+		_made.dropped = true
+		WorkerThreadPool.wait_for_task_completion(_task)
+
+class Work extends RefCounted:
+	var graph := AStar3D.new()
+	var solids: Array[Dictionary] = []
+	var ids: Dictionary = {}
+	## Set when the world changed again before this was ready.
+	var dropped := false
+
+	func make() -> void:
+		var columns: Dictionary = {}
+		var polygon_world := Geometry.has_polygons(solids)
+		for solid: Dictionary in solids:
+			var bounds: AABB = solid["bounds"]
+			for x: int in range(ceili(bounds.position.x / STEP), floori(bounds.end.x / STEP) + 1):
+				if dropped:
+					return
+				for z: int in range(ceili(bounds.position.z / STEP), floori(bounds.end.z / STEP) + 1):
+					var candidates: Array = Queries.floor_points(x * STEP, z * STEP, [solid], solids) if polygon_world else [Vector3(x * STEP, bounds.end.y, z * STEP)]
+					for point: Vector3 in candidates:
+						var key := Vector3i(roundi(point.x / STEP), roundi(point.y * 1000), roundi(point.z / STEP))
+						if ids.has(key) or not Geometry.walkable(point, solids):
+							continue
+						var id := graph.get_available_point_id()
+						ids[key] = id
+						graph.add_point(id, point)
+						var column := Vector2i(x, z)
+						if not columns.has(column):
+							columns[column] = []
+						columns[column].append(id)
+		for key: Vector3i in ids:
+			if dropped:
+				return
+			var id: int = ids[key]
+			for offset: Vector3i in EDGE_OFFSETS:
+				for other: int in columns.get(Vector2i(key.x + offset.x, key.z + offset.z), []):
+					if Geometry.clear_segment(graph.get_point_position(id), graph.get_point_position(other), solids):
+						graph.connect_points(id, other)
 
 func route(start: Vector3, target: Vector3) -> PackedVector3Array:
 	if Geometry.clear_segment(start, target, solids):
@@ -99,9 +136,6 @@ func _simplify(path: PackedVector3Array) -> PackedVector3Array:
 		result.append(path[next])
 		index = next
 	return result
-
-func _key(point: Vector3) -> Vector3i:
-	return Vector3i(roundi(point.x / STEP), roundi(point.y * 1000), roundi(point.z / STEP))
 
 func _surface_route(path: PackedVector3Array) -> PackedVector3Array:
 	if not Geometry.has_polygons(solids):

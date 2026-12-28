@@ -24,6 +24,7 @@ var collision_root := Node3D.new()
 var overlay_root := Node3D.new()
 var path_root := Node3D.new()
 var hidden_root := Node3D.new()
+var _plains: Dictionary[Color, StandardMaterial3D] = {}
 var shadow_root := MeshInstance3D.new()
 var water_shadow := WaterShadow.new()
 ## The plan on the water before the last change that followed the pane. It
@@ -561,7 +562,8 @@ func flash_unreachable(feet: Vector3) -> void:
 	var mark := Node3D.new()
 	mark.position = feet + Vector3.UP * 0.08
 	mark_root.add_child(mark)
-	var material := _plain(UNREACHABLE)
+	# It fades out, so it is its own.
+	var material := _plain(UNREACHABLE).duplicate() as StandardMaterial3D
 	material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	material.no_depth_test = true
 	var ring := TorusMesh.new()
@@ -634,8 +636,13 @@ func _lines(parent: Node3D, points: PackedVector3Array, color: Color) -> void:
 	instance.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	parent.add_child(instance)
 
+## Its plain materials stay, one for each colour. When the last one goes its
+## shader goes too, and the next press would make it again (`FirstLook`).
 func _plain(color: Color) -> StandardMaterial3D:
+	if _plains.has(color):
+		return _plains[color]
 	var material := StandardMaterial3D.new()
+	_plains[color] = material
 	material.albedo_color = color
 	material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	material.cull_mode = BaseMaterial3D.CULL_DISABLED

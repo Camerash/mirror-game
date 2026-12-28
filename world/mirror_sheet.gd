@@ -61,6 +61,7 @@ var elapsed := 0.0
 var settle_time := 0.0
 var drawn_bounds := AABB()
 var has_geometry := false
+var _built := false
 
 func _ready() -> void:
 	sheet_material.shader = TrialGlass
@@ -106,11 +107,11 @@ func _ready() -> void:
 		body.add_child(part)
 
 func set_state(next_state: Dictionary, bounds: AABB, is_editing: bool) -> void:
-	if next_state == state and bounds == drawn_bounds and editing == is_editing:
+	if next_state == state and bounds == drawn_bounds and editing == is_editing and _built != put_away:
 		return
 	var dimensions := Vector2(clampf(float(next_state.get("width", 3.0)), 1.0, 6.0), clampf(float(next_state.get("height", 3.0)), 1.0, 6.0))
 	var next_lowered := not bool(next_state.get("enabled", false)) and not is_editing
-	var rebuild := editing != is_editing or lowered != next_lowered or not has_geometry or dimensions != panel_size
+	var rebuild := editing != is_editing or lowered != next_lowered or not _built or dimensions != panel_size
 	panel_size = dimensions
 	state = next_state.duplicate(true)
 	editing = is_editing
@@ -123,6 +124,10 @@ func set_state(next_state: Dictionary, bounds: AABB, is_editing: bool) -> void:
 		return
 	global_position = state["pivot"]
 	global_basis = Rules.frame(state)
+	# What is put away is not built: its shaders would be made for nothing.
+	_built = not put_away
+	if put_away:
+		return
 	if rebuild:
 		var quad := QuadMesh.new()
 		quad.size = panel_size

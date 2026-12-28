@@ -22,6 +22,7 @@ const PlacementGuide := preload("res://world/placement_guide.gd")
 const Geometry := preload("res://core/world_geometry.gd")
 const Levels := preload("res://core/level_loader.gd")
 const Navigation := preload("res://core/walk_graph.gd")
+const FirstLook := preload("res://world/first_look.gd")
 const View := preload("res://world/world_view.gd")
 const Walker := preload("res://world/walker.gd")
 const HUD := preload("res://ui/mirror_hud.gd")
@@ -179,6 +180,7 @@ var status := "Tap a platform to walk. Enable the mirror to explore."
 var pending: Dictionary = {}
 var settle_frames := 0
 var navigation := Navigation.new()
+var _first_look: FirstLook
 var world := View.new()
 var walker := Walker.new()
 var camera := StageCameraView.new()
@@ -471,9 +473,39 @@ func load_level(index: int) -> bool:
 		_stage_events["glimpse"] = true
 	_refresh()
 	_fit_camera(hud.get_play_rect(), true)
+	_meet_what_comes()
 	if not _loading_via_sweep:
 		stage_reached.emit(level_index)
 	return true
+
+## The mirror and what comes with it are made ready while the place opens, so
+## that the first press does not stop the picture (`FirstLook`).
+func _meet_what_comes() -> void:
+	if DisplayServer.get_name() == "headless":
+		return
+	if is_instance_valid(_first_look):
+		_first_look.free()
+	# The way that a tap draws.
+	world.draw_route(PackedVector3Array([walker.position, walker.position + Vector3.RIGHT]))
+	if two_lights.active:
+		_first_look = FirstLook.meet(self, two_lights.comes_later(walker.character_visual) + [world.path_root], camera)
+		world.draw_route(PackedVector3Array())
+		return
+	var state := _direct_fresh_mirror()
+	state["enabled"] = true
+	var glass := Sheet.new()
+	var marks := Contact.new()
+	add_child(glass)
+	add_child(marks)
+	glass.set_state(state, AABB(), false)
+	marks.set_contacts(Geometry.generate(level, state), state, MirrorRules.frame(state))
+	world.draw_hidden(Geometry.hidden(level, state))
+	_first_look = FirstLook.meet(self, [glass, marks, world.hidden_root, world.path_root], camera)
+	world.draw_route(PackedVector3Array())
+	_draw_hidden(mirror)
+	for part: Node3D in [glass, marks]:
+		part.reparent(_first_look)
+		part.visible = false
 
 ## She stands where the mirror belongs and has not raised it yet.
 func _at_ring_with_mirror_down() -> bool:
@@ -1550,7 +1582,7 @@ func cancel_preview() -> void:
 	walker.route = preview_origin["route"].duplicate()
 	walker.paused = phase != "play"
 	world.draw_world(solids)
-	world.draw_hidden(Geometry.hidden(level, mirror))
+	_draw_hidden(mirror)
 	world.draw_route(walker.route)
 	status = "Walking." if not walker.route.is_empty() else "Preview cancelled."
 	dragging = false
@@ -1635,7 +1667,14 @@ func _execute_pending() -> void:
 ## of light goes out from the mirror over the stones and the goal warms. Only
 ## a stage that asks for it (`answer`) does this.
 func _answer(could_reach: bool) -> void:
-	if could_reach or not level.get("answer", false) or not _goal_in_reach():
+	if could_reach or not level.get("answer", false):
+		return
+	var asked := solids
+	while not navigation.ready():
+		await get_tree().process_frame
+		if not is_same(asked, solids):
+			return
+	if not _goal_in_reach():
 		return
 	sounds.play("goal", -8.0, 0.75)
 	var centre: Vector3 = mirror["pivot"]
@@ -1674,11 +1713,15 @@ func _commit_world() -> void:
 	_was_grounded = true
 	solids = Geometry.generate(level, mirror)
 	world.commit(solids)
-	world.draw_hidden(Geometry.hidden(level, mirror))
+	_draw_hidden(mirror)
 	world.draw_hover(PackedVector3Array())
 	navigation.rebuild(solids)
 	world.draw_route(PackedVector3Array())
 	settle_frames = 2
+
+## A place with a set does not show the blocks, and so not what they hide.
+func _draw_hidden(state: Dictionary) -> void:
+	world.draw_hidden([] if two_lights.active else Geometry.hidden(level, state))
 
 func _display_state() -> Dictionary:
 	return display_preview if not display_preview.is_empty() else (preview if phase == "preview" else mirror)
@@ -1686,7 +1729,7 @@ func _display_state() -> Dictionary:
 func _update_preview() -> void:
 	var proposed := Geometry.generate(level, _display_state())
 	world.draw_world(proposed)
-	world.draw_hidden(Geometry.hidden(level, _display_state()))
+	_draw_hidden(_display_state())
 	world.draw_hover(PackedVector3Array())
 	_invalidate_prediction()
 	# The direct controls apply every change, so they predict nothing and show
@@ -1884,7 +1927,7 @@ func _refresh() -> void:
 	var contact_state := selected
 	if direct_controls and not selected["enabled"] and phase != "preview":
 		contact_state = {"enabled": false}
-	contact.set_contacts(world.drawn_solids, contact_state, MirrorRules.frame(contact_state) if contact_state.has("pivot") else Basis.IDENTITY, phase == "preview" and not selected["enabled"])
+	contact.set_contacts(world.drawn_solids, {} if two_lights.active else contact_state, MirrorRules.frame(contact_state) if contact_state.has("pivot") else Basis.IDENTITY, phase == "preview" and not selected["enabled"])
 	_update_constellation()
 	_position_controls()
 	_update_bar()

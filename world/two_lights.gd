@@ -268,6 +268,10 @@ func follow(shown: Dictionary, her: CharacterVisual, meeting: Meeting, whole: bo
 	_tell(her, meeting, whole)
 	_land(enabled)
 
+## What is not in sight when the place opens, for `FirstLook`.
+func comes_later(her: CharacterVisual) -> Array:
+	return [_mirror, _puff, her] + _there
+
 func _place_mirror(her: CharacterVisual, enabled: bool) -> void:
 	_mirror.visible = _held > 0.0 and (her != null or _open > 0.0)
 	if not _mirror.visible:
@@ -290,7 +294,7 @@ func _place_mirror(her: CharacterVisual, enabled: bool) -> void:
 	# larger, and what is in it stays where it is.
 	var ahead := full.basis.z * full.basis.z.dot(full.origin - from)
 	var foot_at := from + ahead * smoothstep(0.0, 0.40, _open) + (full.origin - from - ahead) * _grown if _open > 0.0 else from
-	var size := lerpf(HAND_SIZE * smoothstep(0.0, 1.0, _held), 1.0, _grown)
+	var size := lerpf(maxf(HAND_SIZE * smoothstep(0.0, 1.0, _held), 0.001), 1.0, _grown)
 	_mirror.global_transform = Transform3D(full.basis.scaled(Vector3.ONE * size), foot_at)
 	_glass_at = foot_at + full.basis.y * GLASS.y * 0.5 * size
 
