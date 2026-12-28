@@ -15,6 +15,13 @@ owner chose it over the blue still-water look, and chose mirror glass for
 the copy ("Yes, build it"). The rules are in `docs/art/STYLE.md`; the proof
 is in `VALIDATION.md`. The still-water rules for the surface still stand.
 
+- Since 2026-12-28: the owner finds the stages dull, the play not intuitive
+  enough and the art in need of work, and wants one stage refined first, then
+  the rest. Direction on trial: the mirror completes what is broken. The
+  stage is "The broken bridge" (`levels/16_bridge.json`), rough shapes, last
+  in the level list and not in the play order. The iPhone install waits; its
+  build stopped on a signing conflict (Apple Distribution against automatic
+  signing in the Release configuration).
 - Since 2026-12-25: the faults of a control review are fixed (`VALIDATION.md`):
   `_near_thin_glass`, `_wait_press`, `_abandon_change`, `_turn_by_key` in
   `game.gd`. Fewer stops are built as a trial (`MirrorRules.stops`, "Stops" in

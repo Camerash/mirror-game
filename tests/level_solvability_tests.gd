@@ -297,6 +297,7 @@ func run_direct() -> void:
 	await check_direct_aperture()
 	await check_direct_turn()
 	await check_direct_together()
+	await check_direct_bridge()
 	game.queue_free()
 	await frames(1)
 
@@ -322,6 +323,17 @@ func check_direct_route() -> void:
 	await slide(0, 1.5)
 	check(await fall_and_return() and pivot_is(Vector3(2.5, 0, 0)) and game.history.size() == steps
 		and game.walker.position.distance_to(Vector3(3.5, 0, 0)) < 0.22, "Direct route: a slide that takes the copy from under her drops her, and the stage comes back at the move before")
+
+
+func check_direct_bridge() -> void:
+	## "The broken bridge": the mirror at the broken end makes the bridge whole.
+	await load_level("16_bridge")
+	check(not reaches_goal(), "Direct bridge: the broken bridge does not reach the goal")
+	await press_mirror_button()
+	check(pivot_is(Vector3(2, 0, 0)) and not reaches_goal(), "Direct bridge: raising the mirror alone does not reach the goal")
+	await slide(0, 1.0)
+	check(pivot_is(Vector3(3, 0, 0)), "Direct bridge: a drag slides the mirror to the broken end")
+	check(await walk_to(goal_point()), "Direct bridge: the whole bridge leads to the goal")
 
 
 func check_direct_reveal() -> void:

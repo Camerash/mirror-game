@@ -106,7 +106,10 @@ const PUZZLE_PATHS: Array[String] = ["res://levels/00_pond.json", "res://levels/
 const LEVEL_PATHS: Array[String] = PUZZLE_PATHS + ["res://levels/02_partial_cut.json",
 	"res://levels/03_source.json", "res://levels/04_absolute.json", "res://levels/05_restore.json",
 	"res://levels/06_wall.json", "res://levels/07_horizontal.json", "res://levels/09_movement.json", "res://levels/10_extent.json",
-	"res://levels/12_block_gallery.json"]
+	"res://levels/12_block_gallery.json",
+	# On trial (owner, 2026-12-28): one stage made as a place, not yet in the
+	# play order.
+	"res://levels/16_bridge.json"]
 
 var level: Dictionary = {}
 var level_index := 0
@@ -1650,6 +1653,8 @@ func _start_prompts() -> void:
 			return
 		_active_prompt = _prompt_queue.pop_front()
 	if not _prompt_ready(_active_prompt):
+		if not _prompt_shown_id.is_empty():
+			_hide_prompt_card()
 		return
 	var id := str(_active_prompt.get("id", ""))
 	if id != _prompt_shown_id:
@@ -1662,6 +1667,9 @@ func _start_prompts() -> void:
 ## giving the answer away. Its `until` event still closes it while hidden.
 ## The "?" replay shows every prompt at once.
 func _prompt_ready(prompt: Dictionary) -> bool:
+	# A line that names a control of the raised mirror waits until it is up.
+	if direct_controls and str(prompt.get("control", "")) in ["move", "turn", "lift", "remove"] and not mirror.get("enabled", false):
+		return false
 	var after := str(prompt.get("after", ""))
 	return after.is_empty() or _prompt_replay or _stage_events.has(after)
 
