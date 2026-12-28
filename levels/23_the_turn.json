@@ -1,84 +1,71 @@
 {
   "originals": [
     {
-      "id": "near",
+      "id": "start",
       "center": [
+        0.0,
+        -0.5,
+        -0.5
+      ],
+      "size": [
         1.0,
+        1,
+        2.0
+      ]
+    },
+    {
+      "id": "bank",
+      "center": [
+        -1.0,
         -0.5,
-        0.0
+        -3.0
       ],
       "size": [
         3.0,
         1,
-        1.6
+        1.0
       ]
     },
     {
-      "id": "far",
+      "id": "ring_isle",
       "center": [
-        7.0,
+        2.5,
         -0.5,
-        0.0
+        -3.0
       ],
       "size": [
-        3.0,
+        2.0,
         1,
-        1.6
-      ]
-    },
-    {
-      "id": "tower",
-      "center": [
-        8.1,
-        0.8,
-        -0.45
-      ],
-      "size": [
-        0.8,
-        1.6,
-        0.7
-      ]
-    },
-    {
-      "id": "rail",
-      "center": [
-        6.6,
-        0.11,
-        -0.73
-      ],
-      "size": [
-        2.2,
-        0.22,
-        0.14
+        1.0
       ]
     }
   ],
   "absolutes": [],
   "start": [
-    1,
+    0,
     0,
     0
   ],
   "goal": [
-    5.5,
+    3.5,
     0,
-    0
+    -3
   ],
   "meet": [
-    -1,
+    1,
     0,
     0
   ],
   "answer": true,
   "mirror": {
     "enabled": false,
-    "axis": 0,
-    "source": 1,
-    "offset": 2.5,
+    "axis": 2,
+    "source": -1,
+    "offset": -1.5,
     "pivot": [
-      2.5,
       0,
-      0
+      0,
+      -1.5
     ]
   },
   "limits": {
@@ -88,18 +75,18 @@
       2
     ],
     "min": [
-      -2,
+      -4,
       -3,
-      -3
+      -6
     ],
     "max": [
-      11,
+      6,
       3,
       3
     ]
   },
   "kill_y": -5,
-  "title": "Look back",
-  "objective": "The ring looks the way she came.",
+  "title": "The turn",
+  "objective": "Make the ring whole and meet her.",
   "prompts": []
 }

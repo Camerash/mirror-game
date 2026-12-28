@@ -47,8 +47,8 @@ func run() -> void:
 	root.add_child(game)
 	await frames(2)
 	await _halfway()
-	await _look_back()
 	await _corner()
+	await _turn()
 	_order()
 	game.queue_free()
 	await frames(1)
@@ -68,19 +68,6 @@ func _halfway() -> void:
 	await walk(game.meeting.goal)
 	check(game.phase == "complete", "Halfway: they meet at the glass")
 
-func _look_back() -> void:
-	await load_level("21_look_back")
-	check(not game.request_walk(game.meeting.goal), "Look back: the far side is cut off")
-	await press_mirror_button()
-	await slide(0, 2.5 - (game.mirror["pivot"] as Vector3).x)
-	check(await walk(game.meeting.goal), "Look back: the copy bridges the gap")
-	check(game.phase == "play" and not game.meeting.aligned(game.mirror), "Look back: the bridge does not make the ring whole")
-	await press_mirror_button()
-	check(game.phase == "play" and game.walker.position.distance_to(game.meeting.spot()) < 0.1, "Look back: she stands on real ground when the bridge goes")
-	await press_mirror_button()
-	await frames(30)
-	check(pivot_is(Vector3(5.5, 0, 0)) and game.phase == "complete", "Look back: raised at the ring, the mirror looks back and they meet")
-
 func _corner() -> void:
 	await load_level("22_the_corner")
 	await press_mirror_button()
@@ -93,6 +80,19 @@ func _corner() -> void:
 	check(game.meeting.aligned(game.mirror), "The corner: one turn makes the ring whole")
 	await frames(30)
 	check(game.phase == "complete", "The corner: they meet")
+
+func _turn() -> void:
+	await load_level("23_the_turn")
+	await press_mirror_button()
+	await slide(2, -1.5 - (game.mirror["pivot"] as Vector3).z)
+	check(await walk(Vector3(0, 0, -3)), "The turn: the first bridge reaches the bank")
+	check(not game.request_walk(game.meeting.goal), "The turn: the ring is still cut off")
+	await point(Vector3.RIGHT)
+	check(await walk(game.meeting.goal), "The turn: a turn swings the bridge to the ring")
+	await slide(2, -3.0 - (game.mirror["pivot"] as Vector3).z)
+	await slide(0, 3.5 - (game.mirror["pivot"] as Vector3).x)
+	await frames(30)
+	check(game.phase == "complete", "The turn: a slide makes the ring whole and they meet")
 
 func _order() -> void:
 	for index: int in Game.MEET_PATHS.size():

@@ -50,8 +50,8 @@ three follow each other and are not in the play order or the saved progress.
 | Place | What it asks |
 | --- | --- |
 | `20_halfway` | Slide the mirror to the cut, walk to her |
-| `21_look_back` | Bridge the gap, cross, lower, raise at the ring: it looks back |
-| `22_the_corner` | The same way over; the ring is cut across, so turn the mirror 45 degrees |
+| `22_the_corner` | Bridge the gap and cross; the ring is cut across, so turn the mirror 45 degrees |
+| `23_the_turn` | Cross one gap, turn the mirror there so that the bridge swings to the ring, cross, slide it into the cut |
 
 - `world/meeting.gd` draws the half ring and her sister and holds the rule
   (`aligned`, `met`). `meet` in a level file is the way the ring looks.
@@ -63,3 +63,18 @@ three follow each other and are not in the play order or the saved progress.
 
 Not built: the flat mirror, two mirrors. Not known: how it feels in the hand,
 and whether a player finds "lower, then raise again" alone.
+
+## What makes a puzzle here
+
+The owner saw (2026-12-28) that "Look back" had none: the mirror could go to
+the ring from the start, and that one placement was also the bridge. It is
+removed. Each stage after the first now has to pass these:
+
+1. The mirror in the cut does not open the way from the start.
+2. No single bridge does it either. `tools/shortcut_check.gd` tries every
+   upright place, eight ways round. (Not tried: tilted or lifted mirrors.)
+3. Each move has its own reason. A wide straight gap is not a puzzle: she can
+   creep over any width by half steps. A change of direction half way is one.
+
+"The turn" passes 1 and 2 (1,278 places). "The corner" is a lesson in turning,
+not a puzzle: one bridge is enough.

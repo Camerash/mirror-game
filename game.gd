@@ -117,7 +117,7 @@ const LEVEL_PATHS: Array[String] = PUZZLE_PATHS + ["res://levels/02_partial_cut.
 	"res://levels/16_bridge.json"] + MEET_PATHS
 ## On trial (owner, 2026-12-28, `docs/direction.md`): the places where she meets
 ## her sister. They follow each other; `--meet` starts the app at the first.
-const MEET_PATHS: Array[String] = ["res://levels/20_halfway.json", "res://levels/21_look_back.json", "res://levels/22_the_corner.json"]
+const MEET_PATHS: Array[String] = ["res://levels/20_halfway.json", "res://levels/22_the_corner.json", "res://levels/23_the_turn.json"]
 
 var level: Dictionary = {}
 var level_index := 0
