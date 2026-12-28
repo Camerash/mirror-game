@@ -19,6 +19,9 @@ is in `VALIDATION.md`. The still-water rules for the surface still stand.
   and asked the agent to review the game from the ground up and to point the
   direction. The direction is on trial (`docs/direction.md`,
   start with `-- --meet`); next is the owner's play of its three places.
+- Since 2026-12-28, later: the owner wants the look first, then the play. The
+  proposal is `docs/art/two-lights.md` (dusk here, morning through the mirror);
+  wait for the owner's word. Do not build more puzzle stages until then.
 - Since 2026-12-28: the owner finds the stages dull, the play not intuitive
   enough and the art in need of work, and wants one stage refined first, then
   the rest. Direction on trial: the mirror completes what is broken. The
