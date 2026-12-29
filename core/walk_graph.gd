@@ -96,10 +96,9 @@ func route(start: Vector3, target: Vector3) -> PackedVector3Array:
 ## The walkable point nearest to `target`, no further than her own width from
 ## it. A tap near an edge or a wall is not a place she can stand on, because
 ## her feet need room; it means the nearest place that is.
-func nearest_walkable(target: Vector3) -> Vector3:
+func nearest_walkable(target: Vector3, reach := Geometry.RADIUS * 1.6) -> Vector3:
 	if Geometry.walkable(target, solids):
 		return target
-	var reach := Geometry.RADIUS * 1.6
 	for ring: int in range(1, 7):
 		var best := target
 		var best_distance := INF

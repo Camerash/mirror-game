@@ -66,6 +66,9 @@ const APPLY_STEPS := 3
 const MIN_HALF_STEP := 40.0
 ## A slide on the glass takes this long to go to a new step.
 const KNOB_FOLLOW_SECONDS := 0.18
+## Where the ground is only small landings in water (`MirrorRules.has_stands`), a
+## finger may land this far beside it and still mean it.
+const BESIDE := 0.8
 ## Where the mirror stands only on chosen points (`MirrorRules.stands`), it goes
 ## with the finger, and from where it is let go it glides to the nearest one:
 ## this long, and this much longer for each unit.
@@ -2369,7 +2372,10 @@ func _floor_point(point: Vector2) -> Variant:
 	if two_lights.active:
 		# The drawn ground curves; the ground of the rules under it is flat.
 		var under := two_lights.ground_under(camera.project_ray_origin(point), camera.project_ray_normal(point))
-		return under if Geometry.walkable(navigation.nearest_walkable(under), solids) else null
+		if not MirrorRules.has_stands(level["mirror"]):
+			return under if Geometry.walkable(navigation.nearest_walkable(under), solids) else null
+		var near := navigation.nearest_walkable(under, BESIDE)
+		return near if Geometry.walkable(near, solids) else null
 	var query := PhysicsRayQueryParameters3D.create(camera.project_ray_origin(point),
 		camera.project_ray_origin(point) + camera.project_ray_normal(point) * 100, 1)
 	var hit := get_world_3d().direct_space_state.intersect_ray(query)

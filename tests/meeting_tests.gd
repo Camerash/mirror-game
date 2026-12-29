@@ -110,6 +110,10 @@ func on(place: Vector3) -> bool:
 
 func _landings() -> void:
 	await load_level("25_landings")
+	# A finger that lands in the water close beside the ground means the ground.
+	var beside: Variant = game._floor_point(game.camera.unproject_position(Vector3(0.95, 0, 0)))
+	check(beside != null and Game.Geometry.walkable(beside, game.solids), "The landings: a tap close beside a landing means it")
+	check(game._floor_point(game.camera.unproject_position(Vector3(2.4, 0, 0))) == null, "The landings: a tap out on the water means nothing")
 	check(not game.request_walk(MIDDLE) and not game.request_walk(RING), "The landings: the bridges on are down")
 	await press_mirror_button()
 	check(pivot_is(FIRST), "The landings: the mirror stands on the landing nearest to her")
