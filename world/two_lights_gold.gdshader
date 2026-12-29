@@ -29,7 +29,7 @@ void fragment() {
 	if (reflection) {
 		seen = mix(seen, gold * vec3(1.65, 1.25, 0.90), dawn);
 	} else {
-		seen += gold * morning_color * spill(at, vec3(0.0, 1.0, 0.0)) * 1.5 + gold * morning_color * glow(world, vec3(0.0, 1.0, 0.0)) * 12.0;
+		seen += gold * morning_color * spill(at, vec3(0.0, 1.0, 0.0)) * 2.6 + gold * morning_color * glow(world, vec3(0.0, 1.0, 0.0)) * 12.0;
 		seen *= 1.0 - contact(world) * 0.5;
 	}
 	seen = mix(seen, vec3(0.98, 0.60, 0.19) * (0.70 + 0.34 * worn), whole * 0.85);

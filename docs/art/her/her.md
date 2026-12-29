@@ -4,7 +4,8 @@ Made again from the drawing `beanie_b.jpg` (decided by the owner, 2026-10-31)
 after the owner's word of 2026-12-28: "the character clearly need much more
 work", and "smooth and natural motions that blends naturally across all her
 animations and states". `built.jpg` shows her beside the drawing. Waiting for
-the owner's approval.
+the owner's approval. The owner on her in the game (2026-12-29): "The new look
+of her in game is superb."
 
 One thing differs from the drawing on purpose: the red mitten is on her left
 hand (`docs/VISION.md`). Her sister is her mirror image.
@@ -60,13 +61,18 @@ it at run time, in every state in the same way:
   left is measured one frame back, where both motions are known: measured in
   the new frame, her whole body went back for one frame at every join (the
   owner saw it, 2026-12-29). The arms take longer than the legs. A motion can
-  be broken off at any moment.
+  be broken off at any moment. `put()` writes her pose again in the frame in
+  which a motion starts: the engine shows the bare new motion there.
 - **Her last step** begins 0.16 seconds before she stops and ends where she
   will stand, just after. Her pace over the ground still changes at once; her
-  body follows her feet within two centimetres (`FOLLOWS`).
+  body follows her feet within two centimetres (`FOLLOWS`) and slows down
+  evenly (`SLOWS`).
 - **Feet.** While she stands, a foot stays where it is until she has turned or
-  moved away from it; then it takes a step. A walk begins with the foot that is
-  free.
+  moved away from it; then it takes a step. For a small one her weight hardly
+  moves. A walk begins with the foot that is free.
+- **Giving the mirror** is one slow bow, there and back, and she turns in it.
+  When the mirror stands she is still (owner, 2026-12-29: "a bit of body
+  wobble").
 - **Weight.** She leans into a start, a stop and a turn. Her head turns first.
 - **Loose things.** Hair, pompom, hood and hem hang on springs.
 - **Alive.** She breathes in every held pose, blinks, and can look at a thing

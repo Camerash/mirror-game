@@ -31,8 +31,13 @@ is in `VALIDATION.md`. The still-water rules for the surface still stand.
   made again from the drawing with motions that join. Then asked for: more
   detail in her, most of all her face, and snow after a reference
   (`docs/art/her/her.md`, "The snow" in `docs/art/two-lights.md`). Both are
-  built. Waiting for the owner's word on them, on the next place, and on
-  whether it uses the memory idea.
+  built, and the owner calls her new look "superb" (2026-12-29). Then a final
+  review by agents: the direction holds, its repairs are in ("The final
+  review" in `docs/art/two-lights.md`, with rules proposed for the next
+  places). OPEN by the owner's word: whether to complete the ring is the goal.
+  It comes with the puzzle work, which follows the look; do not build on it.
+  Waiting for the owner's word on the next place, and on whether it uses the
+  memory idea.
 - Since 2026-12-28: the stop at a reflection is out. Two causes: the graph of
   walking routes was made in the frame of the press (now on a worker,
   `core/walk_graph.gd`; ask through `navigation.ready()` or `graph`), and

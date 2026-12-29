@@ -324,14 +324,14 @@ GIVE = 96
 
 def give(t):
     """She gives the mirror its place: draws it back a finger's breadth, sends
-    it out and opens her hand, and her body follows. The hand stays in the air a
-    moment, then falls."""
+    it out and opens her hand, and her body follows in one slow bow, there and
+    back. The hand stays in the air a moment, then falls."""
     loc, rel = stand(0, 0.0)
-    k = keys((0, 0), (5, -0.35), (17, 1.25), (28, 0.95), (44, 1.0), (72, -0.08), (GIVE, 0))(t)
-    lean = scaled(HOLD_LEAN, 1 - smooth(4, 20, t))
+    k = smooth(0, 26, t) * (1 - smooth(38, 90, t))
+    lean = scaled(HOLD_LEAN, 1 - smooth(0, 26, t))
     add(rel, lean)
     add(rel, scaled(REACH_LEAN, k))
-    loc = loc + Vector((0, -0.012 * k, keys((0, 0), (5, 0.003), (15, -0.007), (28, 0.001), (44, 0), (68, -0.004), (GIVE, 0))(t)))
+    loc = loc + Vector((0, -0.012 * k, -0.003 * k))
     drop = Vector(hanging())
     wrist = curve3((0, HELD), (5, Vector(HELD) + Vector((0.002, 0.012, 0.010))), (16, Vector(GIVEN) + Vector((0, -0.014, 0.012))), (27, Vector(GIVEN) + Vector((0.001, -0.004, -0.003))), (44, GIVEN),
                    (58, (0.100, -0.120, 0.320)), (70, drop + Vector((0.004, 0.018, 0.005))), (82, drop + Vector((0.0, -0.005, 0.001))), (GIVE, drop))(t)

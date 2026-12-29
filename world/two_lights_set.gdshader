@@ -25,6 +25,8 @@ varying vec3 way;
 // (art_sources/bridge/snow.py), and the place as modelled.
 varying vec3 white;
 varying vec3 here;
+// 1 on the lantern's iron.
+varying float iron;
 // How strongly the wind blows now.
 varying flat float gust;
 
@@ -70,6 +72,7 @@ float glints(vec3 p, vec3 n, vec3 half_way, float much) {
 
 void vertex() {
 	white = COLOR.rgb;
+	iron = 1.0 - COLOR.a;
 	here = VERTEX;
 	gust = smoothstep(0.35, 0.75, textureLod(noises, vec2(TIME * 0.013, 0.37), 0.0).b);
 	world = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
@@ -101,12 +104,14 @@ void fragment() {
 		seen *= 1.0 - contact(world) * 0.90;
 		// First sun: gold, and never so bright that the snow loses its shape.
 		seen *= mix(vec3(0.74, 0.65, 0.56), vec3(0.98, 0.95, 0.92), clamp(white.x * 1.4 - 0.2, 0.0, 1.0));
+		// Iron is dark, with one warm side.
+		seen = mix(seen, seen * 0.34 + morning_color * vec3(1.0, 0.86, 0.70) * smoothstep(0.35, 0.95, dot(up, normalize(sun_way * vec3(1.0, 0.3, 1.0)))) * 0.42, iron);
 		if (dawn < 1.0) {
 			vec3 before = texture(dusk_light, UV).rgb * dusk_scale * vec3(1.14, 1.12, 1.10) * (1.0 - contact(world) * 0.92);
 			seen = mix(before, seen, dawn);
 		}
 	} else {
-		seen *= vec3(1.14, 1.12, 1.10) * (1.0 - contact(world) * 0.92);
+		seen *= vec3(1.04, 1.05, 1.07) * (1.0 - contact(world) * 0.92);
 		seen *= 1.0 - 0.42 * figure_shade(world + up * 0.01, normalize(dusk_way), 1.2, 0.20) * clamp(up.y, 0.0, 1.0);
 		// The baked dusk stands for how bright the thing itself is; warm light
 		// has its own colour on it.
@@ -120,7 +125,8 @@ void fragment() {
 			vec3 source = (inverse(to_pane) * vec4(0.0, glass.y * 0.55, 0.0, 1.0)).xyz - world;
 			float away = length(source);
 			warm *= 1.0 - 0.88 * figure_shade(world + up * 0.01, source / away, away, 0.22);
-			seen += body * morning_color * warm * 3.4;
+			// Dark stone takes the light that would burn out the snow.
+			seen += body * morning_color * vec3(1.0, 0.86, 0.68) * warm * mix(11.5, 5.0, clamp(white.x * 1.4 - 0.2, 0.0, 1.0));
 		}
 	}
 	float snow = clamp(white.x * 1.4 - 0.2, 0.0, 1.0);
@@ -184,14 +190,15 @@ void fragment() {
 		float out_of = length(vec3(max(abs(at.x) - glass.x, 0.0), at.y * 0.3, at.z));
 		float near = exp(-out_of * 0.30);
 		vec3 warm_haze = vec3(0.150, 0.150, 0.190) * mix(1.0, 0.36, near) + morning_color * 0.040 * near;
-		vec3 thin = warm_haze + seen * vec3(0.96, 0.94, 0.97) * mix(0.24, 0.88, near);
-		// The water keeps less of it, and stays dark.
+		vec3 thin = warm_haze * (1.0 - 0.6 * iron) + seen * vec3(0.96, 0.94, 0.97) * mix(0.24, 0.88, near);
 		if (CAMERA_POSITION_WORLD.y < water) {
-			thin = seen * vec3(0.62, 0.56, 0.56) + vec3(0.020, 0.028, 0.045);
+			// The water keeps less of it, and stays dark.
+			seen = seen * vec3(0.62, 0.56, 0.56) * (1.0 - smoothstep(0.2, 1.3, at.z)) + vec3(0.020, 0.028, 0.045);
+		} else {
+			seen = mix(thin, seen, made_real(at));
+			// Where the morning is still coming, it is all light.
+			seen += morning_color * 1.3 * exp(-behind_edge(at, world) * 6.0);
 		}
-		seen = mix(thin, seen, made_real(at));
-		// Where the morning is still coming, it is all light.
-		seen += morning_color * 1.3 * exp(-behind_edge(at, world) * 6.0);
 	}
 	ALBEDO = film(seen);
 }

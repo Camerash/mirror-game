@@ -19,6 +19,8 @@ const SetShader := preload("res://world/two_lights_set.gdshader")
 const WaterShader := preload("res://world/two_lights_water.gdshader")
 const AirShader := preload("res://world/two_lights_air.gdshader")
 const FigureShader := preload("res://world/two_lights_figure.gdshader")
+const VeilShader := preload("res://world/two_lights_veil.gdshader")
+const ThinShader := preload("res://world/two_lights_thin.gdshader")
 const SilverShader := preload("res://world/two_lights_silver.gdshader")
 const PaneShader := preload("res://world/two_lights_pane.gdshader")
 const BeyondShader := preload("res://world/two_lights_beyond.gdshader")
@@ -29,10 +31,12 @@ const NOISES := "res://assets/sets/noise.png"
 const MirrorScene := "res://assets/sets/hand_mirror.glb"
 ## Where a set's files are; `rise` is how far the ground falls from the break
 ## to `length` units away, along its curve; `sun` is the way to the sun on the
-## real half, as `art_sources/bridge/scene.py` bakes it.
+## real half, as `art_sources/bridge/scene.py` bakes it; `stands` is the ground
+## that it covers from above (x, z), where the water under it is dark.
 const SETS := {
 	"bridge": {"path": "res://assets/sets/bridge/", "drop": 0.9, "length": 4.6, "water": -1.7,
-		"walk": Rect2(-0.8, -0.2, 1.6, 4.8), "dusk": 0.75, "morning": 3.0, "sun": Vector3(0.80, 0.47, 0.62)},
+		"walk": Rect2(-0.8, -0.2, 1.6, 4.8), "dusk": 0.75, "morning": 3.0, "sun": Vector3(0.80, 0.47, 0.62),
+		"stands": Rect2(-0.95, 0.0, 1.9, 10.0)},
 }
 ## The glass above the mirror's foot: half its width, and its height.
 const GLASS := Vector2(0.6, 1.86)
@@ -50,12 +54,22 @@ const CLOSE_SECONDS := 0.50
 ## The part of the growing in which it is still in her hand.
 const LEAVES := 0.10
 const TAP_SECONDS := 0.9
+## How much of its own morning air the glass keeps once it stands.
+const WARM := 0.42
+## As she steps through, her reflection thins out: from `MEETS` before the glass,
+## and at `ONE` before it there is only she.
+const MEETS := 0.23
+const ONE := 0.03
+## Her boots throw up powder where the snow is this deep, and when a foot has
+## come this far from where it stood.
+const POWDER_FROM := 0.35
+const STRIDE := 0.10
 ## The mirror in her hand before it grows: its size, and how fast she lifts it.
 const HAND_SIZE := 0.165
 const LIFT_SECONDS := 0.5
 ## The foot of the small glass from her wrist: to the right of the picture, up,
 ## and ahead.
-const GRIP := Vector3(0.108, 0.045, 0.022)
+const GRIP := Vector3(0.124, 0.045, 0.022)
 signal landed(at: Vector3)
 
 var active := false
@@ -70,6 +84,9 @@ var _there: Array[MeshInstance3D] = []
 var _all: Array[ShaderMaterial] = []
 var _hers: Array[ShaderMaterial] = []
 var _sisters: Array[ShaderMaterial] = []
+## Her reflection's clothes: the mesh, its surface, and what it wears whole and thin.
+var _thins: Array[Array] = []
+var _powder: Array[ShaderMaterial] = []
 var _dressed := {}
 var _state := {}
 var _open := 0.0
@@ -96,6 +113,9 @@ var _puff := _snow_puff()
 ## The powder that her boots throw up, one for each foot, and her steps.
 var _kicks: Array[CPUParticles3D] = [_snow_puff(), _snow_puff()]
 var _prints := SnowPrints.new()
+var _stood: Array[Vector3] = [Vector3.INF, Vector3.INF]
+## Where the snow is deep, seen from above (`art_sources/bridge/snow.py`).
+var _deep: Image
 ## The snow that falls: far and small, near and larger, and a few flakes right
 ## before the eye. And the cloud that the mirror's foot throws up.
 var _falls: Array[GPUParticles3D] = [GPUParticles3D.new(), GPUParticles3D.new(), GPUParticles3D.new()]
@@ -128,19 +148,35 @@ func _ready() -> void:
 	for index: int in 3:
 		var fall: Array = FALLS[index]
 		Snowfall.fall(_falls[index], fall[0], fall[1], fall[2], fall[3])
-		(_falls[index].process_material as ParticleProcessMaterial).emission_box_extents = Vector3(fall[4], 0.5, fall[4])
+		var way := _falls[index].process_material as ParticleProcessMaterial
+		way.emission_box_extents = Vector3(fall[4], 0.5, fall[4])
+		# They wander, but none of them turns and climbs.
+		way.turbulence_influence_min = 0.0
+		way.turbulence_influence_max = 0.025
 		_falls[index].lifetime = 7.0 / fall[3]
 		_falls[index].preprocess = 7.0 / fall[3]
 		add_child(_falls[index])
 	for kick: CPUParticles3D in _kicks:
-		kick.amount = 14
-		kick.lifetime = 0.7
-		kick.emission_box_extents = Vector3(0.022, 0.004, 0.030)
-		kick.initial_velocity_min = 0.08
-		kick.initial_velocity_max = 0.34
-		kick.scale_amount_min = 0.25
-		kick.scale_amount_max = 0.9
+		# Fine powder, gone in a moment.
+		kick.amount = 22
+		kick.lifetime = 0.42
+		kick.emission_box_extents = Vector3(0.034, 0.002, 0.042)
+		kick.initial_velocity_min = 0.12
+		kick.initial_velocity_max = 0.46
+		kick.damping_min = 1.0
+		kick.damping_max = 2.6
+		kick.scale_amount_min = 0.12
+		kick.scale_amount_max = 0.55
 		add_child(kick)
+	# The powder takes the light that it flies in, as the flakes do.
+	for powder: CPUParticles3D in [_puff, _cloud, _kicks[0], _kicks[1]]:
+		powder.mesh = powder.mesh.duplicate()
+		var light := ShaderMaterial.new()
+		light.shader = FlakeShader
+		light.render_priority = 2
+		light.set_shader_parameter("much", 1.0)
+		(powder.mesh as QuadMesh).material = light
+		_powder.append(light)
 	_air.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	visible = false
 
@@ -156,6 +192,7 @@ func show_place(level: Dictionary, ice: Ice) -> void:
 	_there.clear()
 	_hers.clear()
 	_sisters.clear()
+	_thins.clear()
 	_dressed.clear()
 	_state = {}
 	_open = 0.0
@@ -218,8 +255,12 @@ func show_place(level: Dictionary, ice: Ice) -> void:
 	_air.position = Vector3(0.0, 2.0, 0.0)
 	_air.material_override = _material(AirShader)
 	_water = ice.material
+	var stands: Rect2 = _set["stands"]
+	_water.set_shader_parameter("stands", Vector4(stands.get_center().x, stands.get_center().y, stands.size.x * 0.5, stands.size.y * 0.5))
 	_all.append(_water)
 	_prints.show_place(_set["walk"])
+	_deep = (load(path + "deep.png") as Texture2D).get_image()
+	_stood = [Vector3.INF, Vector3.INF]
 	for index: int in 3:
 		var flake := _material(FlakeShader)
 		flake.set_shader_parameter("much", FALLS[index][2])
@@ -300,7 +341,8 @@ func follow(shown: Dictionary, her: CharacterVisual, meeting: Meeting, whole: bo
 		her.position.y = lift(her.global_position * Vector3(1, 0, 1)) - SINKS
 		_welcome(her)
 		if there or enabled and her.action in ["Raise", "Give", "Reach"]:
-			var look := face + (get_viewport().get_camera_3d().global_basis.x * lerpf(2.2, 0.8, _grown))
+			# She turns as she gives it, so that she stands still once it stands.
+			var look := face + (get_viewport().get_camera_3d().global_basis.x * (0.8 if enabled else 2.2))
 			her.turn_to(atan2(look.x, look.z), delta, 0.10)
 		if her.motion != null:
 			# She looks into the glass, and it grows around what she looks at.
@@ -403,7 +445,10 @@ func _tell(her: CharacterVisual, meeting: Meeting, whole: bool) -> void:
 	_shown = move_toward(_shown, 1.0 if _lifted or whole or _open > 0.0 and _open < 0.5 and _shown > 0.0 else 0.0, delta / 0.4)
 	_gleam = move_toward(_gleam, 1.0, delta / GLEAM_SECONDS) if _lifted and _held >= 1.0 else (_gleam if _open > 0.0 else 0.0)
 	var shows_her := her != null and _mirror.visible and _shown > 0.0
-	meeting.reflect(her if shows_her else null, image)
+	# The two never part in a cut, and there are never two beyond the glass.
+	var before := -(pane * her.global_position).z if her != null else INF
+	var seen := _shown * (smoothstep(ONE, MEETS, before) if _front > 0.0 else 1.0)
+	meeting.reflect(her if shows_her and seen > 0.0 else null, image)
 	var sister := meeting.sister if shows_her else null
 	if sister != null and not _dressed.has(sister):
 		_dress(sister, _sisters, true)
@@ -416,14 +461,14 @@ func _tell(her: CharacterVisual, meeting: Meeting, whole: bool) -> void:
 	var glint := Vector4(0.0, -100.0, 0.0, 0.0)
 	if _mirror.visible:
 		var small := _mirror.global_transform * Vector3(0.0, GLASS.y * 0.5, 0.0)
-		glint = Vector4(small.x, small.y, small.z, _held * _dawn * (1.0 - smoothstep(0.0, 0.35, _open)))
+		glint = Vector4(small.x, small.y, small.z, _held * _dawn * (1.0 - smoothstep(0.30, 0.90, _open)))
 	# The drawn glass in the measure of the mirror's place.
 	var mouth := Vector4(0.0, 0.0, GLASS.x, GLASS.y)
 	if _mirror.visible and _state.has("pivot"):
 		var foot := pane * (_mirror.global_position - Vector3.UP * lift(_state["pivot"]))
 		var size := _mirror.global_basis.get_scale().x
 		mouth = Vector4(foot.x, foot.y, GLASS.x * size, GLASS.y * size)
-	for material: ShaderMaterial in _all + _hers + _sisters:
+	for material: ShaderMaterial in _all + _hers + _sisters + _powder:
 		material.set_shader_parameter("mouth", mouth)
 		material.set_shader_parameter("glint", glint)
 		material.set_shader_parameter("to_pane", Projection(pane))
@@ -453,16 +498,15 @@ func _tell(her: CharacterVisual, meeting: Meeting, whole: bool) -> void:
 		theirs = Vector4(sister.global_position.x, sister.global_position.y, sister.global_position.z, 0.8)
 	for part: MeshInstance3D in _there:
 		(part.material_override as ShaderMaterial).set_shader_parameter("figure", theirs)
-	# As she steps through, the two lie in the same place, and only she is drawn.
-	var met := 0.0 if her != null and _front > 0.0 and (pane * her.global_position).z > -0.03 else 1.0
+	for cloth: Array in _thins:
+		(cloth[0] as MeshInstance3D).set_surface_override_material(cloth[1], cloth[2] if seen >= 1.0 else cloth[3])
 	for material: ShaderMaterial in _sisters:
 		material.set_shader_parameter("figure", theirs)
-		material.set_shader_parameter("shown", _shown * met)
+		material.set_shader_parameter("shown", seen)
 		material.set_shader_parameter("dusk_way", turned * Vector3(-0.55, 0.78, -0.30))
 	if _beyond != null:
-		_beyond.visible = _out < 0.55
 		_beyond.material_override.set_shader_parameter("facing", _facing)
-		_beyond.material_override.set_shader_parameter("cover", 1.0 - smoothstep(0.10, 0.55, _out))
+		_beyond.material_override.set_shader_parameter("cover", lerpf(1.0, WARM, smoothstep(0.10, 0.75, _out)))
 
 ## Where it stands down, the snow flies up a little, and a ring runs out over the
 ## water.
@@ -491,16 +535,30 @@ func _let_it_snow() -> void:
 func _step(side: int, at: Vector3, way: Vector3) -> void:
 	if not active:
 		return
-	var kick := _kicks[side]
-	kick.global_position = Vector3(at.x, lift(at), at.z)
-	kick.restart()
+	var stood := at
+	var side_of := side
 	var beyond := false
 	if _front > 0.0 and _state.has("pivot") and Rules.normal(_state).dot(at - (_state["pivot"] as Vector3)) > 0.0:
 		beyond = true
 		at = _image * at
 		way = _image.basis * way
 		side = 1 - side
+	var deep := _deep_at(at)
+	if deep >= POWDER_FROM and stood.distance_to(_stood[side_of]) > STRIDE:
+		var kick := _kicks[side_of]
+		kick.global_position = Vector3(stood.x, lift(stood) + 0.006, stood.z)
+		kick.color.a = 0.75 * deep
+		kick.restart()
+	_stood[side_of] = stood
 	_prints.press(Vector2(at.x, at.z), Vector2(way.x, way.z), side == 0, beyond)
+
+## How deep the snow is at a point of this side: 0 on swept stone, 1 on snow.
+func _deep_at(at: Vector3) -> float:
+	var walk: Rect2 = _set["walk"]
+	var on := (Vector2(at.x, at.z) - walk.position) / walk.size
+	if _deep == null or on.x < 0.0 or on.y < 0.0 or on.x >= 1.0 or on.y >= 1.0:
+		return 0.0
+	return _deep.get_pixel(int(on.x * _deep.get_width()), int(on.y * _deep.get_height())).r
 
 ## The snow that flies up along the foot of the frame.
 static func _snow_puff() -> CPUParticles3D:
@@ -557,14 +615,27 @@ func _dress(who: CharacterVisual, list: Array[ShaderMaterial], reflection: bool)
 		return
 	for mesh: MeshInstance3D in who.find_children("*", "MeshInstance3D", true, false):
 		for surface: int in mesh.mesh.get_surface_count():
-			var made := ShaderMaterial.new()
-			made.shader = FigureShader
-			made.set_shader_parameter("colour", CharacterVisual.Colour)
-			made.set_shader_parameter("relief", CharacterVisual.Relief)
-			made.set_shader_parameter("reflection", reflection)
-			made.set_shader_parameter("glass", GLASS)
+			var made := _cloth(FigureShader, list, reflection)
 			mesh.set_surface_override_material(surface, made)
-			list.append(made)
+			var veil := _cloth(VeilShader, _sisters, true)
+			veil.next_pass = _cloth(ThinShader, _sisters, true)
+			veil.next_pass.render_priority = 1
+			if reflection:
+				_thins.append([mesh, surface, made, veil])
+			else:
+				# Her reflection wears it later (`FirstLook`).
+				made.set_meta("later", veil)
+
+func _cloth(shader: Shader, list: Array[ShaderMaterial], reflection: bool) -> ShaderMaterial:
+	var made := ShaderMaterial.new()
+	made.shader = shader
+	made.set_shader_parameter("colour", CharacterVisual.Colour)
+	made.set_shader_parameter("relief", CharacterVisual.Relief)
+	made.set_shader_parameter("noises", load(NOISES))
+	made.set_shader_parameter("reflection", reflection)
+	made.set_shader_parameter("glass", GLASS)
+	list.append(made)
+	return made
 
 ## Puts her own clothes back on when she leaves for a place without a set.
 func undress(who: CharacterVisual) -> void:

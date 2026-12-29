@@ -43,7 +43,8 @@ void fragment() {
 			vec3 at = a + b * s;
 			float high = eye.y + ray.y * s;
 			float u = at.x / wide, v = at.z / max(deep, 0.01);
-			float body = (1.0 - u * u) * (1.0 - u * u) * smoothstep(0.06, 0.42, v) * (1.0 - smoothstep(0.45, 1.0, v));
+			// One side of the shaft has an edge that can be seen; it is soft everywhere else.
+			float body = smoothstep(-1.0, -0.84, u) * (1.0 - smoothstep(-0.10, 1.0, u)) * smoothstep(0.08, 0.24, v) * (1.0 - smoothstep(0.45, 1.0, v));
 			float streaks = 0.55 + 0.9 * texture(noises, vec2(at.x * 0.11 + 0.3, at.z * 0.030 + ice_time * 0.002)).z;
 			sum += body * streaks * (high > 0.0 ? exp(-high * 0.20) : exp(high * 2.6)) * size;
 			s += size;
@@ -54,6 +55,6 @@ void fragment() {
 	vec3 to_her = her_now + vec3(0.0, 0.42, 0.0) - at_pane(eye);
 	float miss = length((to_her - ahead * dot(to_her, ahead)) * vec3(1.0, 0.6, 1.0));
 	sum *= mix(0.18, 1.0, smoothstep(0.10, 0.62, miss));
-	ALBEDO = morning_color * sum * 0.17 * strength * open * smoothstep(0.1, 1.6, front);
+	ALBEDO = morning_color * sum * 0.30 * strength * open * smoothstep(0.1, 1.6, front);
 	ALPHA = 1.0;
 }

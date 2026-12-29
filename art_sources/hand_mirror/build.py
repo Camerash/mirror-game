@@ -55,13 +55,44 @@ def sweep(points, ways, profile):
         for j in range(k):
             a, b = i * k + j, i * k + (j + 1) % k
             f.append((a, b, b + k, a + k))
+    # Closed at both ends, or it cannot be told which side is out.
+    f += [tuple(range(k))[::-1], tuple((len(points) - 1) * k + j for j in range(k))]
     return v, f
 
 
 points, ways = edge()
 add(*sweep(points, ways, ring))
-# The foot rail, a little heavier, with a block at each end.
-add(*sweep([(-HALF - 0.05, 0.0), (HALF + 0.05, 0.0)], [(0, 1), (0, 1)], [(o * 1.1 - 0.055, d * 1.1) for o, d in ring]))
+# The foot rail, a little heavier. It ends inside the block at each side, where
+# it is quite dark; the points between keep that shade from running along it.
+rail = [-HALF - 0.05] + list(np.linspace(0.02 - HALF, HALF - 0.02, 20)) + [HALF + 0.05]
+rail.insert(1, 0.006 - HALF)
+rail.insert(-1, HALF - 0.006)
+add(*sweep([(x, 0.0) for x in rail], [(0, 1)] * len(rail), [(o * 1.1 - 0.055, d * 1.1) for o, d in ring]))
+
+
+def block(middle):
+    """A square foot, moulded as the frame is, that the post and the rail go into."""
+    rings = [(-0.062, 0.062, 0.066), (0.012, 0.062, 0.066), (0.020, 0.056, 0.060), (0.026, 0.053, 0.056), (0.098, 0.053, 0.056),
+             (0.104, 0.058, 0.061), (0.114, 0.063, 0.066), (0.124, 0.061, 0.064), (0.128, 0.057, 0.058)]
+    round_ = 0.007
+    v, f = [], []
+    for z, across, deep in rings:
+        for sx, sy in ((1, 1), (-1, 1), (-1, -1), (1, -1)):
+            corner = [(across, deep - round_), (across - round_ * 0.3, deep - round_ * 0.3), (across - round_, deep)]
+            for x, y in corner if sx * sy > 0 else corner[::-1]:
+                v.append((middle + sx * x, sy * y, z))
+    k = 12
+    for i in range(len(rings) - 1):
+        for j in range(k):
+            a, b = i * k + j, i * k + (j + 1) % k
+            f.append((a, b, b + k, a + k))
+    f.append(tuple(range(k))[::-1])
+    f.append(tuple((len(rings) - 1) * k + j for j in range(k)))
+    add(v, f)
+
+
+for hand in (-1, 1):
+    block(hand * (HALF + 0.0505))
 
 
 def ball(at, r, sides=8, rings=5, squash=(1, 1, 1)):
@@ -135,7 +166,6 @@ for hand in (-1, 1):
     # A tail that runs down the shoulder.
     tail = [(hand * (0.12 + 0.20 * t), 0.0, base + 0.026 - 0.105 * t ** 1.6 + 0.012 * math.sin(math.pi * t)) for t in np.linspace(0, 1, 14)]
     tube(tail, [0.012 * (1 - 0.7 * t) for t in np.linspace(0, 1, 14)])
-    scroll(hand * (HALF + 0.085), 0.050, -math.pi / 2, 1.2, 0.046, 0.006, hand, 0.013)
 
 mesh = bpy.data.meshes.new("Frame")
 mesh.from_pydata([tuple(v) for v in verts], [], faces)

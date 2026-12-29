@@ -6,15 +6,30 @@ render_mode unshaded, shadows_disabled;
 
 uniform sampler2D reflection : source_color, filter_linear, repeat_disable;
 uniform float ice_time = 0.0;
+// The way the ripples run, and the way they follow each other.
+const vec4 ripple = vec4(0.7071, -0.7071, 0.7071, 0.7071);
 uniform vec4 rings_made[4];
 uniform vec3 deep : source_color = vec3(0.105, 0.145, 0.215);
 uniform vec3 far_mist : source_color = vec3(0.260, 0.330, 0.440);
 uniform vec3 sun_way = vec3(0.7, 0.4, -0.55);
 
+// The ground that the place covers, from above: its middle and its half size (x, z).
+// It keeps the sky from the water, so the water under it is dark.
+uniform vec4 stands = vec4(0.0, 5.0, 0.95, 5.0);
 varying vec3 world;
+// The same point as the mirror sees it.
+varying vec3 other;
+
+// Its image: whole under it, and an edge that the ripples break.
+float darkness(vec2 at, float ripples) {
+	float out_of = length(max(abs(at - stands.xy) - stands.zw, vec2(0.0))) + ripples * 0.85;
+	return 0.72 * (1.0 - smoothstep(0.42, 0.62, out_of)) + 0.28 * exp(-max(out_of, 0.0) * max(out_of, 0.0) * 0.55);
+}
 
 void vertex() {
 	world = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
+	vec4 at = to_pane * vec4(world, 1.0);
+	other = (inverse(to_pane) * vec4(at.xy, -at.z, 1.0)).xyz;
 }
 
 void fragment() {
@@ -41,9 +56,24 @@ void fragment() {
 	float drift = texture(noises, p * vec2(0.055, 0.075) + vec2(-t * 0.0022, 0.4)).y;
 	vec3 dusk = mix(deep, far_mist, far * 0.62 + (bank - 0.45) * 0.42);
 	dusk += far_mist * (slope.x + slope.y) * 0.075;
+	// A few long, slow ripples lie across the picture.
+	vec2 run = vec2(dot(p, ripple.xy), dot(p, ripple.zw));
+	// They are long, but no ruler drew them.
+	run.y += (texture(noises, run * vec2(0.075, 0.05) + 0.2).w - 0.5) * 1.5 + (slow.x - 0.5) * 1.2;
+	float swell = texture(noises, vec2(run.x * 0.060 + t * 0.0016, run.y * 0.26 - t * 0.0060)).x;
+	float small_ = texture(noises, vec2(run.x * 0.22 - t * 0.0030, run.y * 0.80 + t * 0.0100)).z;
+	float ripples = (swell - 0.5) * 1.0 + (small_ - 0.5) * 0.45;
+	dusk *= 1.0 + ripples * 0.42 * (1.0 - 0.45 * far);
+
+	vec3 at = at_pane(world);
+	float under = darkness(p, ripples);
+	if (at.z > 0.0) {
+		under = max(under, darkness(other.xz, ripples) * smoothstep(0.0, 1.2, front - at.z));
+	}
+	dusk *= mix(vec3(1.0), vec3(0.40, 0.42, 0.48), under);
 
 	vec2 uv = vec2(SCREEN_UV.x, 1.0 - SCREEN_UV.y);
-	vec2 bend = slope * vec2(0.010, 0.026);
+	vec2 bend = slope * vec2(0.010, 0.026) + vec2(0.0, ripples * 0.030);
 	vec4 image = vec4(0.0);
 	// The image spreads up and down, as it does on water that moves a little.
 	float grain = hash31(vec3(FRAGCOORD.xy, 5.0)) - 0.5;
@@ -52,23 +82,23 @@ void fragment() {
 	}
 	image /= 1.21;
 	float cover = clamp(image.a, 0.0, 1.0);
-	vec3 seen = mix(dusk, image.rgb * vec3(0.52, 0.56, 0.64) + dusk * 0.22, cover * 0.86);
+	// What stands over the water is dark in it.
+	vec3 seen = mix(dusk, image.rgb * vec3(0.20, 0.23, 0.28) + dusk * 0.20, cover * 0.88);
 
 	// The morning over the water: a pool with no hard edge.
-	vec3 at = at_pane(world);
 	float along = smoothstep(-0.25, 0.9, at.z) * (1.0 - smoothstep(max(front - 1.3, 0.0), front + 0.5, at.z));
 	float across = 1.0 - smoothstep(pane_reach.x * 0.45, pane_reach.x + 0.9, abs(at.x));
 	float pool = open * smoothstep(0.2, 1.5, front) * along * across;
 	// Whole in the glass, faint around it.
 	pool *= through_glass(world, CAMERA_POSITION_WORLD) > 0.0 ? 1.0 : 0.45;
 	// Low sun on dark water: a sheen in the ripples and on the mist, not paint.
-	float sheen = 0.10 + 0.30 * smoothstep(0.02, 0.34, slope.x + slope.y) + 0.22 * smoothstep(0.42, 0.75, bank);
-	seen = mix(seen, seen * vec3(1.14, 1.02, 0.92), pool * 0.4);
-	seen += morning_color * sheen * pool * mix(0.15, 0.10, cover);
+	// The light lies on the ripples; between them the water stays dark and blue.
+	float sheen = 0.05 + 0.75 * smoothstep(0.02, 0.42, ripples) + 0.10 * smoothstep(0.42, 0.75, bank);
+	seen += morning_color * vec3(1.0, 0.92, 0.84) * sheen * pool * 0.15 * (1.0 - 0.75 * under);
 
 	// Mist over everything, in banks.
 	float veil = smoothstep(0.50, 0.95, drift) * 0.42 + far * 0.16;
-	seen = mix(seen, mix(far_mist, morning_color * vec3(0.72, 0.60, 0.56), pool * 0.8), veil);
+	seen = mix(seen, mix(far_mist, morning_color * vec3(0.60, 0.52, 0.54), pool * 0.6), veil * (1.0 - 0.6 * under));
 	seen += (hash31(vec3(FRAGCOORD.xy, 1.0)) - 0.5) * 0.004;
 	ALBEDO = film(seen);
 }

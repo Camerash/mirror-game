@@ -96,7 +96,8 @@ var frozen := false
 var self_driven := false
 var _turning := 0.0
 var _heading := 0.0
-var _heads := false
+## Steps in which nobody has turned her count down to 0; then a turn starts anew.
+var _heads := 0
 var _halted := 0.0
 var _air := 0.0
 var _air_before := 0.0
@@ -159,9 +160,9 @@ func update_motion(delta: float, movement: Vector3, is_grounded: bool, is_paused
 		frozen = false
 		action = ""
 		holding = false
-	elif not _heads:
+	elif _heads == 0:
 		turn_rate *= exp(-step * 14.0)
-	_heads = false
+	_heads = maxi(_heads - 1, 0)
 	_air = 0.0 if is_grounded else _air + step
 	if not is_grounded and _air > FALL_AFTER and action in ["", LAND]:
 		action = ""
@@ -195,9 +196,9 @@ func update_motion(delta: float, movement: Vector3, is_grounded: bool, is_paused
 ## Turns her towards `yaw`, softly from the start to the end, and returns the
 ## angle that is left.
 func turn_to(yaw: float, delta: float, half_life := TURN) -> float:
-	if not _heads and absf(turn_rate) < 0.5:
+	if _heads == 0 and absf(turn_rate) < 0.5:
 		_heading = rotation.y
-	_heads = true
+	_heads = 2
 	_heading += angle_difference(_heading, yaw) * (1.0 - exp(-HerMotion.LN2 * delta / TURN_WILL))
 	var off := angle_difference(_heading, rotation.y)
 	var y := 2.0 * HerMotion.LN2 / half_life
@@ -229,6 +230,8 @@ func _go(name: String, at: float, half_life: float, loose := 1.0) -> void:
 	player.play(name, 0.0)
 	player.seek(at, true)
 	if motion != null:
+		# What she does now stays on her until her next step.
+		motion.put()
 		motion.join(half_life, loose)
 
 

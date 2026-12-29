@@ -1,14 +1,17 @@
 Entries before commit `b1d2b6d` name studies that were removed. Git history
 keeps them; this log is not rewritten to match.
 
-# Latest check: no twitch between two motions — 2026-12-29
+# Latest check: the bridge, reviewed and repaired — 2026-12-29
 
-- The owner saw in the film, frame by frame: her legs twitch for a frame when she arrives, her head and body when the mirror is placed, and a cut when she walks into the reflection.
-- Found by logging every bone in every frame (headless, 60 a second), worst change of speed in one frame, before and after: feet at the arrival 53 mm, now 11; knees 51, now 9; head while she turns to the glass 2.8 degrees, now 0.4; arms at the first step 7.6 degrees, now 1.4. A planted foot stays within 1 mm.
-- Causes: every join of two motions put her back by one frame of the new motion's speed; her clips were imported at 30 frames a second; limbs snapped straight at their full length (18 degrees at the knee in the walk, 20 at the elbow in the wave); a second script turned her at a constant rate at the ring; her last step stopped for a frame.
-- The cut was not in the game. The film was made in two runs, and the first of them ran at half speed. A new film in one run, with her place logged for each picture, shows 18.3 mm in every frame through the glass.
-- `gameplay_art_tests` 120 checks (one is new: with the old joins it gives 6.5 degrees and fails, now 1.7 against a limit of 3), `meeting_tests` 19, `direct_controls_tests` 117: 0 failures.
-- Not checked: the Mac, a phone, and play by hand.
+- Why: the owner saw in the film, frame by frame: her legs twitch for a frame when she arrives, her head and body when the mirror is placed, a cut when she walks into the reflection; later "Still a bit of body wobble after placing the mirror". And asked for a review of the art and the direction by a workflow of agents.
+- **Correction.** The entry of commit `102dde5` said that the twitch was gone and that the cut was only in the film. Both were wrong. The reviewers found them; the first measuring read her pose before the last step of the frame.
+- The twitch: when a motion starts, the engine put its bare pose on her for one drawn frame, bones up to 84 mm off. Now `HerMotion.put()` writes her own pose in the same frame: 13 mm, and with the even slow-down (`SLOWS`) at most 8 mm, a foot in its step; head and body under 1.5 mm. Earlier in the same work: joins measured one frame back, clips at 60 a second, limbs that give way before they are straight, one script that turns her.
+- The cut: the big jump was the film (two runs joined). In the game her reflection also vanished in one frame, 3 cm before the glass. Now it thins out over 20 cm.
+- The wobble: not the waiting motion. "Give" had a bob of its own (down, up, down), her feet shuffled, and she turned again after the mirror stood. Now one slow bow; she turns as she gives it. Hips go down 5 mm and come back once.
+- Review: 9 agents (six views, then sceptics, then a verdict), "yes, after seven repairs"; all seven worked on. Then one agent that did not make them: "no", for the crossing (squeezed, then cut), the water and the foot of the mirror. These were worked on after it; it has not seen that.
+- Tests: `gameplay_art_tests` 120 (`_worst_jump` now also compares her pose straight after a motion starts: 3.6 degrees without `put()`, limit 3), `meeting_tests` 19, `direct_controls_tests` 117: 0 failures, on the final files.
+- Seen in the engine: the three moments at 390x844, and one unbroken run at 60 frames a second.
+- Not checked: the Mac, the speed on a phone, a wide PC picture, play by hand, and the other test files.
 
 # Earlier check: no stop at a reflection, her face, and the snow — 2026-12-28
 

@@ -41,6 +41,10 @@ func _worst_jump(character: CharacterVisual) -> float:
 	for tick: int in 260:
 		if tick in [30, 110]:
 			character.play_action("Raise" if tick == 30 else "Give")
+			# A picture may be drawn before her next step.
+			for name: String in turns:
+				var now := skeleton.get_bone_global_pose(skeleton.find_bone(name)).basis.get_rotation_quaternion()
+				worst = maxf(worst, rad_to_deg(now.angle_to(turns[name])))
 		character.update_motion(1.0 / 60.0, Vector3(0, 0, 1.1) if tick in range(200, 235) else Vector3.ZERO, true, false)
 		for name: String in ["Chest", "Head", "UpperArm.L", "LowerArm.L", "LowerArm.R", "Hand.L"]:
 			var turn := skeleton.get_bone_global_pose(skeleton.find_bone(name)).basis.get_rotation_quaternion()

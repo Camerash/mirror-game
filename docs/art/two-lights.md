@@ -83,7 +83,12 @@ mist and are not cuts.
   about 1.7 seconds after the press. To close it is the same, backwards.
 - She lets it go from her hand and lowers the arm ("Give"). When it comes back
   she lifts the hand to take it.
-- She turns from dusk to morning as she passes through the glass.
+- She turns from dusk to morning as she passes through the glass. Her
+  reflection thins out just before it, whole in shape, so there are never two
+  of her beyond the glass (`MEETS`, `ONE`, `two_lights_thin.gdshader`).
+- **The mirror lights the snow** most at its own foot, and less outward
+  (`spill`). The snow behind her stays blue.
+- The glass keeps some of the morning's air when the mirror stands (`WARM`).
 - The memory is thin and warm: the dusk shows through it, less near the glass.
   The water keeps little of it and stays dark.
 
@@ -116,7 +121,9 @@ layers; these are now in the bridge (`two_lights_set.gdshader`):
   into the morning (`two_lights_flake.gdshader`).
 
 `art_sources/bridge/snow.py` writes into the mesh where the snow lies, where it
-is thin and where it can take a step. Run it after `export.py`.
+is thin and where it can take a step, closes the end of the rail (`mend`), marks
+the iron of the lamps, and writes `deep.png`: powder flies from her boots only
+where the snow is deep. Run it after `export.py`.
 Not taken from the reference: the ice halo round the sun (the sun is not in the
 picture), and real displaced snow (the ground is one mesh; the steps are light
 and shade only).
@@ -160,6 +167,25 @@ sharp nose; it has not seen those. Left from its list: the gold half ring ends
 in square stubs, a blue end of the frame's bar beside the warm post, footprints
 have no dark inner wall, and the pompom could sit further back.
 
+**The final review (2026-12-29)**, asked for by the owner: nine agents in a
+workflow, six views (the look, light, motion, a player, the direction, the next
+places), then sceptics, then a verdict. All six said "nearly"; the verdict: the
+direction is right, "yes, after" seven repairs: the twitch, snow lit on the
+wrong side, the other girl gone in a cut, the torn rail end and the mirror's
+foot, water that did not read as water, a morning that went grey, snow like
+beads. A tenth agent then looked at the repairs: the light, the joints and the
+twitch "fixed", the crossing and the water not. Both were made again, and the
+foot of the mirror is one metal now; it has not seen that. Keep, in the
+reviewers' words: blue dusk against cream morning, the two girls face to face,
+her shape and face, the arched silver frame, blue shade in sunny snow, the
+quiet dark above her.
+
+Left from the lists: the water shows a dark mass under the bridge but not the
+arch; the stones are more blotchy than in the painting; the sunbeam is softer;
+one length of snow on the ledge is too smooth; her back boot goes through the
+bar of the mirror for a few frames; the ends of the ring; the hand mirror has
+no handle.
+
 Known and left: a mirror that is turned here cuts the stone in odd places; the
 stage was only composed for the mirror across the bridge.
 
@@ -168,3 +194,22 @@ against 104 ms for "Halfway" (`20_halfway`); that is not a phone.
 
 Not known: how fast it runs on a phone (two 4096 textures, about 21 MB each;
 the place is drawn up to four times), and how it plays by hand.
+
+## Rules for the next places (proposal, not decided)
+
+From the final review, for the time when the owner asks for the next place:
+
+- Her side is blue dusk; warm light comes only through the mirror and is
+  strongest at its foot. One sun, one direction.
+- The morning's snow is always clearly brighter than the dusk's; check it in a
+  grey, blurred picture. From light to dark on both sides: snow, stone, iron,
+  water. Water or ice always shows a dark, calm image of what stands on it.
+- Strong red is only her mitten. The mirror is always the same silver arch.
+- Nothing comes or goes in a single frame; check every frame of a run.
+- Judge each place in the same three moments (before, mirror up, beyond) at
+  the size of a phone, and in one wide PC picture.
+- One model file and one line of settings (`SETS`) for each place.
+
+Only the owner can say: whether the line "Raise your mirror" goes; whether the
+view and the mirror still turn freely in a drawn place; whether "never tilts"
+also means never flat (the painting of the pond shows it lying on the ice).

@@ -46,6 +46,9 @@ const LEAN := 5.0
 ## Her pace changes at once (`MirrorWalker.SPEED`); her body over her feet
 ## follows, half of it in this time. It is never more than two centimetres off.
 const FOLLOWS := 0.05
+## Where she is about to stop is known, so there her body slows down evenly: from
+## this long before her place stops until as long after it.
+const SLOWS := 0.13
 const BLINK_SECONDS := 0.17
 ## What a motion does to her face: her eyebrows go up, her mouth smiles.
 const FACES := {
@@ -111,6 +114,8 @@ var _from_turn: Array[Quaternion] = [Quaternion(), Quaternion()]
 var _ankle_spin: Array[Vector3] = [Vector3.ZERO, Vector3.ZERO]
 var _from_spin: Array[Vector3] = [Vector3.ZERO, Vector3.ZERO]
 var _step: Array[float] = [1.0, 1.0]
+## How far her weight goes over the other foot in this step.
+var _sway: Array[float] = [1.0, 1.0]
 var _down: Array[bool] = [true, true]
 var _step_seconds := STEP_SECONDS
 ## Her last step: the foot that closes it.
@@ -123,6 +128,10 @@ var _moved := Vector3.ZERO
 var _behind := Vector3.ZERO
 var _behind_speed := Vector3.ZERO
 var _behind_push := Vector3.ZERO
+## Seconds to her stop, or since it; and how far her body is behind it.
+var _slowing := INF
+var _slow := Vector3.ZERO
+var _way_out := Vector3.ZERO
 var _lean := Vector3.ZERO
 var _lean_speed := Vector3.ZERO
 var _look := Vector3.ZERO
@@ -213,6 +222,8 @@ func forget() -> void:
 	_behind = Vector3.ZERO
 	_behind_speed = Vector3.ZERO
 	_behind_push = Vector3.ZERO
+	_slowing = INF
+	_slow = Vector3.ZERO
 	_lean = Vector3.ZERO
 	_lean_speed = Vector3.ZERO
 	_look = Vector3.ZERO
@@ -264,6 +275,14 @@ func finish(name: String, time: float, delta: float, stands: bool, movement: Vec
 	_hang(delta, place)
 	_blink_eyes(delta)
 	_move_face(name, delta)
+	put()
+
+
+## Puts her whole pose on the skeleton. The player writes the bare pose of a
+## motion when it starts one, and a picture may be drawn before her next step.
+func put() -> void:
+	if not _known:
+		return
 	for bone: int in _count:
 		var parent := _parent[bone]
 		skeleton.set_bone_pose_rotation(bone, _whole[bone] if parent < 0 else (_whole[parent].inverse() * _whole[bone]).normalized())
@@ -357,7 +376,23 @@ func _clip_hips(name: String, time: float) -> Vector3:
 ## leans into a turn.
 func _set_lean(delta: float, movement: Vector3, place: Transform3D) -> void:
 	movement.y = 0.0
-	_behind_speed -= movement - _moved
+	var moving := movement.length_squared() > 0.0025
+	var slow := Vector3.ZERO
+	if moving and stops_in >= 0.0 and stops_in < SLOWS:
+		_slowing = -stops_in
+		slow = -movement * pow(SLOWS + _slowing, 2.0) / (4.0 * SLOWS)
+	elif not moving and _slowing < SLOWS:
+		_slowing = minf(_slowing + delta, SLOWS)
+		slow = -_way_out * pow(SLOWS - _slowing, 2.0) / (4.0 * SLOWS)
+	elif moving:
+		# She walks on after all.
+		_behind += _slow
+		_slowing = INF
+	if _slowing == INF or moving and _slow == Vector3.ZERO:
+		_behind_speed -= movement - _moved
+	if moving:
+		_way_out = movement
+	_slow = slow
 	_moved = movement
 	var next := _fade(_behind, _behind_speed, _behind_push, HALF / FOLLOWS, delta)
 	_behind = next[0]
@@ -406,7 +441,8 @@ func _feet_first(delta: float, stands: bool, place: Transform3D) -> void:
 	if need[side] > (0.012 if fresh else STEP_FROM) and _step[1 - side] >= 0.62:
 		if not fresh and _step[1 - side] >= 1.0:
 			_step_seconds = STEP_SECONDS
-		_lift_foot(side, fresh, delta)
+		# For a shuffle of a finger's breadth her body hardly moves.
+		_lift_foot(side, fresh, delta, clampf(need[side] / 0.09, 0.15, 1.0))
 
 
 ## Just before she stops, the foot in the air goes to where she will stand.
@@ -439,7 +475,8 @@ func _begin_to_close(delta: float, place: Transform3D) -> void:
 
 
 ## The foot leaves the pose of the last frame, so it has moved in this one.
-func _lift_foot(side: int, moving: bool, delta: float) -> void:
+func _lift_foot(side: int, moving: bool, delta: float, sway := 1.0) -> void:
+	_sway[side] = sway
 	_step[side] = minf(delta / _step_seconds, 1.0)
 	_from[side] = _ankle[side]
 	_from_turn[side] = _ankle_turn[side]
@@ -453,9 +490,9 @@ func _stack(delta: float, turning: float, place: Transform3D) -> void:
 	for side: int in 2:
 		if _step[side] < 1.0:
 			# Her weight is on the other foot.
-			var rise := pow(sin(PI * _step[side]), 2.0)
+			var rise := pow(sin(PI * _step[side]), 2.0) * _sway[side]
 			shift += Vector3(-0.009 if side == 0 else 0.009, -0.004, 0.0) * rise
-	shift += place.basis.inverse() * _behind
+	shift += place.basis.inverse() * (_behind + _slow)
 	var lean := Vector3(_lean.z, 0.0, -_lean.x)
 	var goal := Vector3(clampf(turning * 0.65, -0.75, 0.75), 0.0, 0.0)
 	var head: int = _id["Head"]
@@ -511,6 +548,11 @@ func _close(place: Transform3D) -> void:
 	var on := _flat(place).affine_inverse() * _stepping(_closes, _flat(stops_at))
 	_bend(_closes, on.origin, on.basis.get_rotation_quaternion())
 	_keep_leg(_closes)
+	# The foot that carries her stays on the ground while her body slows down.
+	var carries := 1 - _closes
+	var foot: int = _id[LEGS[carries][2]]
+	_bend(carries, _at[foot] - place.basis.inverse() * _slow, _whole[foot])
+	_keep_leg(carries)
 
 
 ## A foot on its way to where it stands when she is at `flat`: from where it was

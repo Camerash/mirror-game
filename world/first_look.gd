@@ -31,14 +31,19 @@ static func meet(parent: Node3D, sources: Array, camera: Camera3D) -> FirstLook:
 		for part: MeshInstance3D in parts:
 			if part.mesh == null or part.mesh.get_surface_count() == 0:
 				continue
-			for side: float in [1.0, -1.0]:
+			var worn: Array[Material] = []
+			for index: int in part.get_surface_override_material_count():
+				worn.append(part.get_surface_override_material(index))
+			var later := worn.map(func(cloth: Material) -> Material: return cloth.get_meta("later", cloth) if cloth != null else null)
+			for way: Array in [[1.0, worn], [-1.0, worn], [-1.0, later]] if later != worn else [[1.0, worn], [-1.0, worn]]:
+				var side: float = way[0]
 				var twin := MeshInstance3D.new()
 				twin.mesh = part.mesh
 				twin.layers = part.layers
 				twin.cast_shadow = part.cast_shadow
 				twin.material_override = part.material_override
-				for index: int in part.get_surface_override_material_count():
-					twin.set_surface_override_material(index, part.get_surface_override_material(index))
+				for index: int in worn.size():
+					twin.set_surface_override_material(index, way[1][index])
 				twin.scale = Vector3(side, 1.0, 1.0) * SIZE
 				look.add_child(twin)
 				# What moves with bones is drawn in its own way.

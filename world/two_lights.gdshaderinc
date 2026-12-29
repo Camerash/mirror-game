@@ -95,8 +95,11 @@ float behind_edge(vec3 at, vec3 world) {
 	vec3 out_of = vec3(max(abs(at.x - mouth.x) - mouth.z, 0.0), max(at.y - mouth.y - mouth.w, 0.0) + max(mouth.y - at.y, 0.0), at.z);
 	// What stands on the ground grows up from it. The edge is like blown snow:
 	// large waves, and flakes at their rim.
-	return front - length(out_of.xz) * 0.88 - max(at.y, 0.0) * 0.36 - max(-at.y, 0.0) * 0.5 - (noise31(world * 5.0) * 0.16 + noise31(world * 34.0) * 0.20) * smoothstep(0.0, 0.3, front);
+	return front - length(out_of.xz) * 0.88 - max(at.y, 0.0) * 0.36 - max(-at.y, 0.0) * 0.5 - (noise31(world * 5.0) * 0.20 + noise31(world * 17.0) * 0.08) * smoothstep(0.0, 0.3, front);
 }
+
+// How fast the morning's edge becomes whole, for one unit of distance.
+const float EDGE = 7.0;
 
 // Where she is, seen from the mirror.
 uniform vec3 her_now = vec3(0.0, 0.0, -0.22);
@@ -133,7 +136,8 @@ int in_morning(vec3 world, vec3 eye, vec2 pixel) {
 	if (window) {
 		return 1;
 	}
-	return behind_edge(at, world) > 0.0 && thins(at) > grain_at(pixel) ? 2 : 0;
+	// Its edge is soft, and so is the end of the mirror's reach.
+	return min(thins(at), behind_edge(at, world) * EDGE) > grain_at(pixel) ? 2 : 0;
 }
 
 // The same for a thing on her side: it gives way where the morning comes.
@@ -143,7 +147,7 @@ bool taken(vec3 world, vec3 eye, vec2 pixel) {
 	}
 	vec3 at = at_pane(world);
 	return front > 0.0 && at.z > 0.0 && at.z <= pane_reach.z && beside(at)
-		&& (through_glass(world, eye) > 0.0 || behind_edge(at, world) > 0.0);
+		&& (through_glass(world, eye) > 0.0 || behind_edge(at, world) * EDGE > grain_at(pixel));
 }
 
 // How much a ray from `from` toward `way` is stopped by the figure. `soft` is
@@ -171,15 +175,19 @@ float contact(vec3 world) {
 	return min(0.70 * exp(-d * d / 0.00022) + 0.42 * exp(-d / 0.034), 1.0) * exp(-abs(to.y) * 9.0);
 }
 
-// The light that the open mirror gives to her side: strongest at its foot.
+// The light that the open mirror gives to her side: what a lit window of its
+// size gives to a surface. It is strongest at the foot of the glass, falls off
+// with the distance, and spreads to the sides.
 float spill(vec3 at, vec3 normal_at_pane) {
 	if (at.z > 0.0) {
 		return 0.0;
 	}
-	vec3 middle = vec3(clamp(at.x, -glass.x, glass.x) * 0.7, clamp(at.y + 0.35, 0.15, glass.y * 0.8), 0.0);
-	vec3 way = middle - at;
-	float far = length(way);
-	way /= max(far, 0.001);
-	float facing = clamp(dot(normal_at_pane, way) * 0.75 + 0.25, 0.0, 1.0);
-	return open * facing * clamp(way.z * 1.25, 0.0, 1.0) / (0.30 + far * far * 1.5);
+	float z = max(-at.z, 0.015);
+	float over = glass.y - at.y, under = min(at.y, 0.0);
+	vec2 side = vec2(glass.x - at.x, glass.x + at.x);
+	float wide = 0.5 * (side.x / length(vec2(side.x, z)) + side.y / length(vec2(side.y, z)));
+	float up = 0.5 * (z / length(vec2(under, z)) - z / length(vec2(over, z)));
+	float toward = 0.5 * (over / length(vec2(over, z)) + at.y / length(vec2(at.y, z)));
+	vec2 light = vec2(max(up, 0.0), max(toward, 0.0));
+	return open * max(wide, 0.0) * (max(dot(normal_at_pane.yz, light), 0.0) + 0.10 * length(light));
 }

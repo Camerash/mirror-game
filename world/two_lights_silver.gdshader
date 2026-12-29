@@ -38,7 +38,10 @@ void fragment() {
 	vec3 at = at_pane(world);
 	float inner = 1.0 - smoothstep(0.0, 0.05, abs(at.x) - glass.x) * (1.0 - smoothstep(glass.y - 0.9, glass.y - 0.2, at.y));
 	float warm = open * (clamp(at_way.z, 0.0, 1.0) * 0.9 + clamp(dot(r, sun_way), 0.0, 1.0) * 0.55 + inner * 0.10);
-	around += morning_color * warm * 1.25;
+	// The flat blocks of the foot would shine more than the round bar between them.
+	float foot = (1.0 - smoothstep(0.12, 0.17, at.y)) * fine;
+	around = mix(around, vec3(0.20, 0.235, 0.295), foot * 0.30);
+	around += morning_color * warm * mix(1.25, 0.8, foot);
 	vec3 tarnish = mix(vec3(0.16, 0.15, 0.15), vec3(0.92, 0.93, 0.95), hollow);
 	tarnish *= 0.93 + 0.10 * noise31(world * 11.0);
 	ALBEDO = film(around * tarnish * mix(1.55, 1.0, fine));
