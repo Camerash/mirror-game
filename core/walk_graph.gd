@@ -114,15 +114,15 @@ func nearest_walkable(target: Vector3, reach := Geometry.RADIUS * 1.6) -> Vector
 	return target
 
 func _closest_visible(point: Vector3) -> int:
-	var closest := -1
-	var closest_distance := INF
+	var near: Array[Vector2] = []
 	for id: int in graph.get_point_ids():
-		var candidate := graph.get_point_position(id)
-		var distance := point.distance_squared_to(candidate)
-		if distance < closest_distance and Geometry.clear_segment(point, candidate, solids):
-			closest = id
-			closest_distance = distance
-	return closest
+		near.append(Vector2(point.distance_squared_to(graph.get_point_position(id)), id))
+	# The nearest first, and of two that are as near the older one.
+	near.sort()
+	for one: Vector2 in near:
+		if Geometry.clear_segment(point, graph.get_point_position(int(one.y)), solids):
+			return int(one.y)
+	return -1
 
 func _simplify(path: PackedVector3Array) -> PackedVector3Array:
 	var result := PackedVector3Array()

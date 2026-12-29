@@ -160,6 +160,9 @@ static func walkable(feet: Vector3, solids: Array[Dictionary]) -> bool:
 		Vector2(feet.x-r, feet.z-r), Vector2(feet.x+r, feet.z-r),
 		Vector2(feet.x+r, feet.z+r), Vector2(feet.x-r, feet.z+r)])]
 	for solid: Dictionary in solids:
+		var bounds: AABB = solid["bounds"]
+		if feet.x + r < bounds.position.x or feet.x - r > bounds.end.x or feet.z + r < bounds.position.z or feet.z - r > bounds.end.z:
+			continue
 		for face: PackedVector3Array in faces(solid):
 			var boundary := plane(face)
 			if boundary.normal.y < FLOOR_Y - EPS:
@@ -182,7 +185,20 @@ static func walkable(feet: Vector3, solids: Array[Dictionary]) -> bool:
 	return false
 
 static func clear_segment(start: Vector3, finish: Vector3, solids: Array[Dictionary]) -> bool:
+	# Most ways that are not clear cross a gap: a few looks at the ground tell it
+	# much sooner than the walk along it.
+	for part: float in [0.5, 0.25, 0.75, 0.125, 0.375, 0.625, 0.875]:
+		var at := start.lerp(finish, part)
+		if not _over_ground(at.x, at.z, solids):
+			return false
 	return not surface_path(start, finish, solids).is_empty()
+
+static func _over_ground(x: float, z: float, solids: Array[Dictionary]) -> bool:
+	for solid: Dictionary in solids:
+		var bounds: AABB = solid["bounds"]
+		if x >= bounds.position.x - EPS and x <= bounds.end.x + EPS and z >= bounds.position.z - EPS and z <= bounds.end.z + EPS:
+			return true
+	return false
 
 static func surface_path(start: Vector3, finish: Vector3, solids: Array[Dictionary]) -> PackedVector3Array:
 	var horizontal := Vector2(finish.x-start.x, finish.z-start.z).length()
