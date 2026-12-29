@@ -57,11 +57,14 @@ func _worst_jump(character: CharacterVisual) -> float:
 	return worst
 
 ## How far her left elbow stands out to her side, from the line between her
-## shoulder and her wrist, while her hand comes down past her waist, in millimetres.
-func _elbow_aside(character: CharacterVisual, action: String) -> float:
+## shoulder and her wrist, while her hand comes down past her waist, and how far
+## her hand swings forward again before the motion ends, in millimetres.
+func _arm_down(character: CharacterVisual, action: String) -> Vector2:
 	character.reset_motion()
 	var skeleton: Skeleton3D = character.motion.skeleton
 	var most := 0.0
+	var back := INF
+	var swing := 0.0
 	for tick: int in 210:
 		if tick in [5, 80]:
 			character.play_action("Raise" if tick == 5 else action)
@@ -69,8 +72,11 @@ func _elbow_aside(character: CharacterVisual, action: String) -> float:
 		var joints: Array = ["UpperArm.L", "LowerArm.L", "Hand.L"].map(func(name: String) -> Vector3: return skeleton.get_bone_global_pose(skeleton.find_bone(name)).origin)
 		if tick > 80 and joints[2].y < 0.30:
 			most = maxf(most, joints[1].x - Geometry3D.get_closest_point_to_segment_uncapped(joints[1], joints[0], joints[2]).x)
+			if character.player.current_animation == action:
+				back = minf(back, joints[2].z)
+				swing = maxf(swing, joints[2].z - back)
 	character.reset_motion()
-	return most * 1000.0
+	return Vector2(most, swing) * 1000.0
 
 func _run() -> void:
 	var game := Game.new()
@@ -107,7 +113,9 @@ func _run() -> void:
 	check(character.player.current_animation == "Idle", "Standing plays the idle")
 	check(_worst_jump(character) < 3.0, "No motion that joins another moves her for a single frame (%.1f degrees)" % _worst_jump(character))
 	for action: String in ["Give", "Lower"]:
-		check(_elbow_aside(character, action) < 20.0, "Her elbow does not stand out when her arm comes down in %s (%.0f mm)" % [action, _elbow_aside(character, action)])
+		var down := _arm_down(character, action)
+		check(down.x < 20.0, "Her elbow does not stand out when her arm comes down in %s (%.0f mm)" % [action, down.x])
+		check(down.y < 4.0, "Her hand does not swing back when she lowers it in %s (%.1f mm)" % [action, down.y])
 	var bounds := AABB(Vector3(-0.5,-0.5,-0.5), Vector3.ONE)
 	var faces := Display.clip(Display.box_faces(bounds), Plane(Vector3(1,1,0).normalized(), 0.1))
 	var solid := {"source_bounds": bounds, "material_to_world":Transform3D.IDENTITY}

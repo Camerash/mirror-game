@@ -56,10 +56,10 @@ the ice, wave, wake.
 **Her arm** (owner, 2026-12-29: the elbow was "not natural" when it came down).
 An arm is not led by its wrist: a path of the wrist pushes the elbow out like a
 wing. `Arm` in `motion.py` says it as an arm moves: the way of the upper arm, how
-far the elbow is bent, where the elbow points, and the hand. In `falling` the
-shoulder drops it, the elbow comes in and opens on the way, the forearm swings
-through until the arm is almost straight, the hand comes last. `rising` is the
-other way: the elbow folds near her side first. The elbow points back when the
+far the elbow is bent, where the elbow points, and the hand. In `lowering` she
+lowers it herself: shoulder, elbow and hand in one move that stops where the arm
+rests, with no swing past and none back (owner, 2026-12-29: "controlled", no
+"inertia swinging"). `rising` folds the elbow near her side first. The elbow points back when the
 arm hangs and down when it reaches forward (`elbow_way`); up to 32 degrees from
 there to her side while the hand is up. Hanging, it is bent 5 degrees.
 

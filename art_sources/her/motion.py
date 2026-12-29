@@ -350,15 +350,19 @@ def resting():
     return Arm.of(idle(0))
 
 
-def falling(a, t, end):
-    """An arm let go: the shoulder drops it, the elbow comes in and opens on the
-    way, the forearm swings through until the arm is almost straight, and the
-    hand comes last. Then it hangs."""
-    k = end / 54
-    up = keys((0, 0), (25 * k, 1.05), (38 * k, 0.99), (end, 1))(t)
-    bend = keys((0, 0), (29 * k, 1.03), (41 * k, 0.985), (end, 1))(t)
-    hand = keys((0, 0), (32 * k, 1.12), (45 * k, 0.97), (end, 1))(t)
-    return a.to(resting(), up, bend, smooth(0, 16 * k, t), hand)
+def steady(a, b, t):
+    """From 0 to 1 the way a hand moves that knows where it goes: it starts and
+    stops softly, and never passes its end."""
+    x = min(1.0, max(0.0, (t - a) / (b - a)))
+    return x * x * x * (10 - 15 * x + 6 * x * x)
+
+
+def lowering(a, t, end):
+    """She lowers her arm; it does not drop. Shoulder and elbow move together in
+    one move, the hand turns with them, and all of it stops where it rests: no
+    swing past, no swing back (owner, 2026-12-29)."""
+    k = steady(0, end, t)
+    return a.to(resting(), k, k, steady(0, end * 0.7, t), k)
 
 
 def rising(a, t, end, fold):
@@ -416,16 +420,16 @@ def raise_(t):
     return solve(loc, rel, arm=(rising(Arm.of(held(0, HOLD, HELD, HELD_WAY, HOLD_LEAN)), t, RAISE, 26), smooth(0, 9, t)))
 
 
-GIVE = 96
-LETS_GO = 42                                           # here the hand falls
+GIVE = 86
+LETS_GO, DOWN = 40, 74                                 # her hand comes down
 
 
 def give(t):
     """She gives the mirror its place: draws it back a finger's breadth, sends
     it out and opens her hand, and her body follows in one slow bow, there and
-    back. The hand stays in the air a moment, then falls."""
+    back. The hand stays in the air a moment, then she lowers it."""
     loc, rel = stand(0, 0.0)
-    k = smooth(0, 26, t) * (1 - smooth(38, 90, t))
+    k = smooth(0, 26, t) * (1 - smooth(36, 82, t))
     lean = scaled(HOLD_LEAN, 1 - smooth(0, 26, t))
     add(rel, lean)
     add(rel, scaled(REACH_LEAN, k))
@@ -436,7 +440,7 @@ def give(t):
     hands = {'L': (wrist, way, 1.0, ELBOW_OUT)}
     if t <= LETS_GO:
         return solve(loc, rel, hands=hands)
-    return solve(loc, rel, arm=(falling(Arm.of(give(LETS_GO)), t - LETS_GO, GIVE - LETS_GO), 1 - smooth(GIVE - 16, GIVE, t)))
+    return solve(loc, rel, arm=(lowering(Arm.of(give(LETS_GO)), t - LETS_GO, DOWN - LETS_GO), 1 - smooth(DOWN, GIVE, t)))
 
 
 REACH = 60
@@ -489,12 +493,11 @@ LOWER = 46
 
 
 def lower(t):
-    """Her arm comes down by its own weight, swings past and rests."""
+    """She lowers her arm in one move, and stands."""
     loc, rel = stand(0, 0.0)
-    k = keys((0, 1), (24, -0.10), (LOWER, 0))(t)
+    k = 1 - steady(0, 36, t)
     add(rel, scaled(HOLD_LEAN, k * 0.6))
-    loc = loc + Vector((0, 0, keys((0, 0), (22, -0.005), (34, 0.001), (LOWER, 0))(t)))
-    return solve(loc, rel, arm=(falling(Arm.of(held(0, HOLD, HELD, HELD_WAY, HOLD_LEAN)), t, LOWER), 1 - smooth(LOWER - 14, LOWER, t)))
+    return solve(loc, rel, arm=(lowering(Arm.of(held(0, HOLD, HELD, HELD_WAY, HOLD_LEAN)), t, 36), 1 - smooth(36, LOWER, t)))
 
 
 WAVE = 112
@@ -511,8 +514,8 @@ def wave(t):
     loc = loc + Vector((-0.004 * up, 0, 0.0015 * up))
     wrist = Vector((0.150 + 0.026 * wag, -0.075, 0.520 - 0.004 * abs(wag)))
     a = Arm.of(solve(loc, rel, hands={'L': (wrist, (0.05 + 0.55 * late, -0.10, 1.0), 1.0, (0.50, 0.25, -1.0))}))
-    a = rising(a, t, 32, 16) if t < 50 else falling(a, max(t - 74, 0), WAVE - 74)
-    return solve(loc, rel, arm=(a, smooth(0, 10, t) * (1 - smooth(98, WAVE, t))))
+    a = rising(a, t, 32, 16) if t < 50 else lowering(a, max(t - 74, 0), 30)
+    return solve(loc, rel, arm=(a, smooth(0, 10, t) * (1 - smooth(104, WAVE, t))))
 
 
 # ---- picking the mirror up ----------------------------------------------

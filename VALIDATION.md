@@ -3,11 +3,12 @@ keeps them; this log is not rewritten to match.
 
 # Latest check: her arm comes down as an arm does — 2026-12-29
 
-- Why: the owner: after she puts the mirror up "her elbow curved when straighten, which is not natural".
+- Why: the owner: after she puts the mirror up "her elbow curved when straighten, which is not natural". Then: no "swing down and have inertia swinging, it should be controlled".
 - Cause: the wrist was led along a path, and the elbow was told to point to her side also when the arm hung. Halfway down it was bent 71 degrees and stood out; at rest it was bent 9.
-- Change: `Arm`, `falling`, `rising`, `elbow_way` in `art_sources/her/motion.py`, for Raise, Give, Lower, Reach and Wave; the elbow's way in Lift; 5 degrees at rest. Nothing in `world/` changed.
-- Measured while her hand passes her waist, how far the elbow stands out from the line between shoulder and wrist: Give 37 mm, now 11; Lower 33, now under 5.
-- Tests: `gameplay_art_tests` 122 (two are new: the elbow in Give and Lower, limit 20 mm; the old motions gave 33 and more), `meeting_tests` 19, `direct_controls_tests` 117: 0 failures.
+- Change: `Arm`, `lowering`, `rising`, `elbow_way` in `art_sources/her/motion.py`, for Raise, Give, Lower, Reach and Wave; the elbow's way in Lift; 5 degrees at rest. Nothing in `world/` changed.
+- Measured while her hand passes her waist, how far the elbow stands out from the line between shoulder and wrist: Give 37 mm, now 9; Lower 33, now 3.
+- Measured: how far her hand swings back at the end: in the first new version 11 mm in Give and 19 in Lower, now none (limit 4). Shoulder, elbow and hand make one move of 0.57 seconds and stop.
+- Tests: `gameplay_art_tests` 124 (four are new, for Give and Lower: the elbow, limit 20 mm, where the old motions gave 33 and more; the swing back, limit 4 mm, which the version before fails), `meeting_tests` 19, `direct_controls_tests` 117: 0 failures.
 - Seen in the engine: each of these motions from three sides, a walk that begins while the arm still falls, and the placing of the mirror on the bridge at 60 frames a second.
 - Not checked: the Mac, a phone, play by hand.
 
