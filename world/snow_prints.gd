@@ -15,6 +15,8 @@ const SIZE := Vector2(0.066, 0.112)
 
 ## The ground that it shows: the corner (x, z) and the size.
 var place := Rect2()
+## The dots for one unit of it.
+var dots := DOTS
 var _steps: Array[Dictionary] = []
 var _paper := Node2D.new()
 var _since := 0.0
@@ -29,9 +31,10 @@ func _init() -> void:
 	_paper.draw.connect(_draw_steps)
 	add_child(_paper)
 
-func show_place(area: Rect2) -> void:
+func show_place(area: Rect2, dots_ := DOTS) -> void:
 	place = area
-	size = Vector2i(area.size * DOTS * Vector2(2.0, 1.0))
+	dots = dots_
+	size = Vector2i(area.size * dots * Vector2(2.0, 1.0))
 	_steps.clear()
 	_renew()
 
@@ -68,10 +71,10 @@ func _draw_steps() -> void:
 		var left := 1.0 - smoothstep(0.0, FILL_SECONDS, float(step["age"]) - OPEN_SECONDS)
 		# It comes down in a moment, not at once.
 		left *= smoothstep(-0.02, 0.10, step["age"])
-		var turn := Transform2D(step["way"], (step["at"] - place.position + (Vector2(place.size.x, 0.0) if step["beyond"] else Vector2.ZERO)) * DOTS)
+		var turn := Transform2D(step["way"], (step["at"] - place.position + (Vector2(place.size.x, 0.0) if step["beyond"] else Vector2.ZERO)) * dots)
 		_paper.draw_set_transform_matrix(turn.scaled_local(Vector2(1.0 if step["left"] else -1.0, 1.0)))
-		var dots := SIZE * DOTS * 1.5
-		_paper.draw_texture_rect(_sole, Rect2(-dots * 0.5, dots), false, Color(left, left, 1.0, 1.0))
+		var sole := SIZE * dots * 1.5
+		_paper.draw_texture_rect(_sole, Rect2(-sole * 0.5, sole), false, Color(left, left, 1.0, 1.0))
 
 ## The sole of her boot: round before, a narrow middle, a round heel.
 static func _make_sole() -> ImageTexture:

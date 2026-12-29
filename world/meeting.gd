@@ -14,10 +14,12 @@ extends Node3D
 const Rules := preload("res://core/mirror_state.gd")
 const Geometry := preload("res://core/world_geometry.gd")
 const CharacterVisual := preload("res://world/character_visual.gd")
-## How far from the glass each of the two stops.
+## How far from the glass each of the two stops, unless the level says (`"apart"`).
 const APART := 0.2
 ## Within this distance of her spot she is there.
 const NEAR := 0.08
+## Half a landing: a tap within it means the spot on it.
+const LANDING := 0.5
 const INNER := 0.40
 const OUTER := 0.50
 const GOLD := Color("d9a24a")
@@ -32,6 +34,9 @@ var plain := false
 var goal := Vector3.ZERO
 ## The way she looks at her sister: level, one unit long.
 var face := Vector3.RIGHT
+## Where she waits before each place where the mirror can stand.
+var spots: Array[Vector3] = []
+var _apart := APART
 var _half := MeshInstance3D.new()
 var _image := MeshInstance3D.new()
 var _warmth := OmniLight3D.new()
@@ -74,6 +79,11 @@ func show_place(level: Dictionary) -> void:
 		return
 	goal = Geometry.vector(level["goal"])
 	face = Geometry.vector(level["meet"]).normalized()
+	_apart = float(level.get("apart", APART))
+	spots = [spot()]
+	for at: Vector3 in Rules.stands(level["mirror"]):
+		if not at.is_equal_approx(goal):
+			spots.append(at - face * _apart)
 	_half.mesh = _half_ring()
 	_image.mesh = _half.mesh
 	_image.visible = false
@@ -83,7 +93,19 @@ func show_place(level: Dictionary) -> void:
 
 ## Where she stands to meet her sister.
 func spot() -> Vector3:
-	return goal - face * APART
+	return goal - face * _apart
+
+## The spot on the landing that `target` is on, or `target` itself.
+func spot_of(target: Vector3) -> Vector3:
+	for at: Vector3 in spots:
+		var middle := at + face * _apart
+		if maxf(absf(target.x - middle.x), absf(target.z - middle.z)) < LANDING:
+			return at
+	return target
+
+## Whether she is where she can hold the mirror up and give it to its place.
+func at_a_spot(feet: Vector3) -> bool:
+	return active and spots.any(func(at: Vector3) -> bool: return Vector2(at.x - feet.x, at.z - feet.z).length() < 0.35)
 
 ## The mirror stands in the cut of the ring and looks the way it asks.
 func aligned(mirror: Dictionary) -> bool:
@@ -92,7 +114,13 @@ func aligned(mirror: Dictionary) -> bool:
 	return Rules.normal(mirror).dot(face) > 0.999 \
 		and absf((goal - (mirror["pivot"] as Vector3)).dot(face)) < 0.01 and _in_reach(mirror, goal - face * 0.01)
 
+func at_ring(feet: Vector3) -> bool:
+	return active and feet.distance_to(spot()) < 0.35
+
 func met(mirror: Dictionary, feet: Vector3) -> bool:
+	if Rules.has_stands(mirror) and not (mirror.get("pivot", Vector3.INF) as Vector3).is_equal_approx(goal):
+		# They meet at the glass, and it stands elsewhere.
+		return false
 	return aligned(mirror) and feet.distance_to(spot()) < NEAR
 
 ## `shown` is the mirror as drawn; `mirror` the one that stands. `still` is
@@ -149,7 +177,7 @@ static func _on_pane(mirror: Dictionary, point: Vector3) -> Vector3:
 	return Vector3(from.dot(frame.x), from.dot(frame.y), from.dot(Rules.normal(mirror)))
 
 static func _beside(mirror: Dictionary, at: Vector3) -> bool:
-	return absf(at.x) <= float(mirror.get("width", 3.0)) * 0.5 and absf(at.y) <= float(mirror.get("height", 3.0)) * 0.5
+	return mirror.get("whole", false) or absf(at.x) <= float(mirror.get("width", 3.0)) * 0.5 and absf(at.y) <= float(mirror.get("height", 3.0)) * 0.5
 
 static func reflection_by(plane: Vector3, on: Vector3) -> Transform3D:
 	var n := plane.normalized()

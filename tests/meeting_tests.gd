@@ -49,6 +49,8 @@ func run() -> void:
 	await _halfway()
 	await _corner()
 	await _turn()
+	await _landings()
+	_landings_search()
 	_order()
 	game.queue_free()
 	await frames(1)
@@ -93,6 +95,94 @@ func _turn() -> void:
 	await slide(0, 3.5 - (game.mirror["pivot"] as Vector3).x)
 	await frames(30)
 	check(game.phase == "complete", "The turn: a slide makes the ring whole and they meet")
+
+const FIRST := Vector3(-2.5, 0, 0)
+const MIDDLE := Vector3(-2.5, 0, -2.5)
+const FAR := Vector3(-2.5, 0, -5)
+const TOP := Vector3(-5, 0, -5)
+const RING := Vector3(-5, 0, -2.5)
+
+## She is on the landing whose middle is `place`.
+func on(place: Vector3) -> bool:
+	var feet: Vector3 = game.walker.position
+	return maxf(absf(feet.x - place.x), absf(feet.z - place.z)) < 0.5 and absf(feet.y) < 0.05
+
+func _landings() -> void:
+	await load_level("25_landings")
+	check(not game.request_walk(MIDDLE) and not game.request_walk(RING), "The landings: the bridges on are down")
+	await press_mirror_button()
+	check(pivot_is(FIRST), "The landings: the mirror stands on the landing nearest to her")
+	await slide(2, -5.0)
+	check(pivot_is(FAR) and game.phase == "play" and not game.request_walk(RING), "The landings: the ring closes with the mirror at the far landing, and she cannot get there")
+	await slide(2, 4.0)
+	check(pivot_is(FIRST), "The landings: a mirror let go on the way glides on to a landing")
+	check(await walk(MIDDLE) and on(MIDDLE), "The landings: the first bridge, seen in the mirror, leads on")
+	await slide(2, -5.0)
+	check(on(MIDDLE) and await walk(TOP) and on(TOP), "The landings: with the mirror far off, a landing that is not there")
+	check(not game.request_walk(RING), "The landings: from it there is no way on yet")
+	await press_mirror_button()
+	for index: int in 600:
+		if game.phase == "play" and game.mirror.get("enabled", false):
+			break
+		await process_frame
+	await direct_settled()
+	check(on(TOP) and pivot_is(FAR), "The landings: without the mirror she falls, and the last change is taken back")
+	await slide(2, 2.5)
+	check(on(TOP) and pivot_is(MIDDLE), "The landings: she stays while the place changes under her")
+	check(await walk(RING) and on(RING) and game.phase == "play", "The landings: the bridge that she crossed first now leads to the ring")
+	await slide(2, -2.5)
+	await frames(30)
+	check(pivot_is(RING) and game.phase == "complete", "The landings: the glass comes to her along its own plane, and they meet")
+
+## Every way to play it, by the rules alone: the fewest changes of the mirror
+## that end it, and what she can reach before.
+func _landings_search() -> void:
+	var level: Dictionary = Game.Levels.load_level("res://levels/25_landings.json")
+	var base := MirrorRules.normalized(level["mirror"])
+	var places := MirrorRules.stands(base)
+	var face: Vector3 = Vector3(-1, 0, -1).normalized() * float(level["apart"])
+	var spots: Array[Vector3] = []
+	for middle: Vector3 in [Vector3.ZERO, FIRST, MIDDLE, FAR, TOP, RING]:
+		spots.append(middle - face)
+	# For the mirror down (0) and for each place of it: which spots lie together.
+	var leads: Array = []
+	for index: int in places.size() + 1:
+		var state := base.duplicate(true)
+		state["enabled"] = index > 0
+		if index > 0:
+			state["pivot"] = places[index - 1]
+		var solids: Array[Dictionary] = Game.Geometry.generate(level, MirrorRules.sync(state))
+		var graph: RefCounted = Game.Navigation.new()
+		graph.rebuild(solids)
+		var rows: Array = []
+		for from: Vector3 in spots:
+			var row: Array[int] = []
+			for to: int in spots.size():
+				if Game.Geometry.walkable(from, solids) and Game.Geometry.walkable(spots[to], solids) and not graph.route(from, spots[to]).is_empty():
+					row.append(to)
+			rows.append(row)
+		leads.append(rows)
+	var ring := 5
+	var at_ring := places.find(RING) + 1
+	var seen := {Vector2i(0, 0): 0}
+	var line: Array[Vector2i] = [Vector2i(0, 0)]
+	var fewest := -1
+	while not line.is_empty() and fewest < 0:
+		var now: Vector2i = line.pop_front()
+		for spot: int in leads[now.x][now.y]:
+			if spot == ring and now.x == at_ring:
+				fewest = seen[now]
+				break
+			for next: int in leads.size():
+				# Down it can only be raised where she is nearest.
+				if now.x == 0 and next > 0 and not places[next - 1].is_equal_approx(MirrorRules.nearest_stand(base, spots[spot])):
+					continue
+				var then := Vector2i(next, spot)
+				if (leads[next][spot] as Array).is_empty() or seen.has(then):
+					continue
+				seen[then] = seen[now] + 1
+				line.append(then)
+	check(fewest == 4, "The landings: four changes of the mirror end it, and no fewer: %d" % fewest)
 
 func _order() -> void:
 	for index: int in Game.MEET_PATHS.size():

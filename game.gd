@@ -62,6 +62,11 @@ const APPLY_STEPS := 3
 const MIN_HALF_STEP := 40.0
 ## A slide on the glass takes this long to go to a new step.
 const KNOB_FOLLOW_SECONDS := 0.18
+## Where the mirror stands only on chosen points (`MirrorRules.stands`), it goes
+## with the finger, and from where it is let go it glides to the nearest one:
+## this long, and this much longer for each unit.
+const GLIDE_SECONDS := 0.28
+const GLIDE_UNIT_SECONDS := 0.16
 ## A turn or a tilt moves like a large, heavy structure (owner, 2026-11-23):
 ## it gathers speed at TURN_ACCELERATION (radians per second per second),
 ## goes at most TURN_SPEED (radians per second), and slows to a stop on its
@@ -119,7 +124,7 @@ const LEVEL_PATHS: Array[String] = PUZZLE_PATHS + ["res://levels/02_partial_cut.
 	"res://levels/16_bridge.json"] + MEET_PATHS
 ## On trial (owner, 2026-12-28, `docs/direction.md`): the places where she meets
 ## her sister. They follow each other; `--meet` starts the app at the first.
-const MEET_PATHS: Array[String] = ["res://levels/24_bridge.json", "res://levels/20_halfway.json", "res://levels/22_the_corner.json", "res://levels/23_the_turn.json"]
+const MEET_PATHS: Array[String] = ["res://levels/24_bridge.json", "res://levels/25_landings.json", "res://levels/20_halfway.json", "res://levels/22_the_corner.json", "res://levels/23_the_turn.json"]
 
 var level: Dictionary = {}
 var level_index := 0
@@ -509,7 +514,7 @@ func _meet_what_comes() -> void:
 
 ## She stands where the mirror belongs and has not raised it yet.
 func _at_ring_with_mirror_down() -> bool:
-	return meeting.active and phase == "play" and not mirror.get("enabled", false) and preview.is_empty() and walker.route.is_empty() and walker.position.distance_to(meeting.spot()) < 0.35
+	return phase == "play" and not mirror.get("enabled", false) and preview.is_empty() and walker.route.is_empty() and meeting.at_a_spot(walker.position)
 
 ## A place with a set is drawn by `two_lights`; the stones, the pane, the garden
 ## and the lights of the other places are put away.
@@ -699,6 +704,7 @@ func request_walk(target: Vector3) -> bool:
 		tutorial_event.emit("no_path")
 		_refresh()
 		return false
+	route = _through_the_glass(route)
 	history.append(_snapshot())
 	walker.route = route
 	world.draw_route(route)
@@ -707,6 +713,25 @@ func request_walk(target: Vector3) -> bool:
 	_refresh()
 	tutorial_event.emit("walk")
 	return true
+
+## A way that goes past a standing mirror goes through its glass, not by its
+## frame.
+func _through_the_glass(route: PackedVector3Array) -> PackedVector3Array:
+	if not MirrorRules.has_stands(mirror) or not mirror.get("enabled", false):
+		return route
+	var glass := Plane(MirrorRules.normal(mirror), mirror["pivot"])
+	for index: int in route.size() - 1:
+		var at: Variant = glass.intersects_segment(route[index], route[index + 1])
+		if at == null or (at as Vector3).distance_to(mirror["pivot"]) > 1.2:
+			continue
+		var there := navigation.route(route[0], mirror["pivot"])
+		var on := navigation.route(mirror["pivot"], route[-1])
+		if there.is_empty() or on.is_empty():
+			return route
+		on.remove_at(0)
+		there.append_array(on)
+		return there
+	return route
 
 func advance_level() -> bool:
 	if not _can_advance():
@@ -860,6 +885,10 @@ func _hold_up_hand_mirror() -> void:
 
 func _direct_fresh_mirror() -> Dictionary:
 	var fresh := MirrorRules.normalized(level["mirror"])
+	if MirrorRules.has_stands(fresh):
+		# It always looks the same way there, and stands where she is nearest.
+		fresh["pivot"] = MirrorRules.nearest_stand(fresh, walker.position)
+		return MirrorRules.sync(fresh)
 	var visual := walker.character_visual
 	if visual != null:
 		# Her look goes to the nearest ground axis: the copy side faces it.
@@ -952,6 +981,16 @@ func _nudge_key(keycode: Key) -> bool:
 ## next stop that way, as one direct change.
 func nudge_mirror(axis: int, amount: float) -> void:
 	if not can_toggle_mirror() or not mirror.get("enabled", false):
+		return
+	if MirrorRules.has_stands(mirror):
+		var next_one := MirrorRules.next_stand(mirror, mirror["pivot"], axis, signf(amount))
+		if next_one.is_equal_approx(mirror["pivot"]) or not _open_direct_preview(mirror):
+			return
+		drag_pivot = mirror["pivot"]
+		display_preview = preview.duplicate(true)
+		_glide_to(next_one)
+		_direct_apply = true
+		_direct_event = ""
 		return
 	var proposal := mirror.duplicate(true)
 	var pivot: Vector3 = proposal["pivot"]
@@ -1257,8 +1296,18 @@ func _update_bar() -> void:
 	bar.can_toggle = can_toggle_mirror()
 	bar.can_undo = not history.is_empty()
 	var shown_state := _display_state()
+	bar.plain = level["mirror"].has("stands")
+	bar.slide_to = Vector2.INF
 	if shown_state.has("pivot"):
 		bar.glass_point = camera.unproject_position(shown_state["pivot"])
+		if bar.plain:
+			# The finger goes from the glass to the next place where it can stand.
+			var middle := Vector3.UP * 0.7
+			bar.glass_point = camera.unproject_position(shown_state["pivot"] + middle)
+			for way: PackedVector3Array in MirrorRules.ways(shown_state):
+				for end: int in 2:
+					if way[end].distance_to(shown_state["pivot"]) < 0.3:
+						bar.slide_to = camera.unproject_position(way[1 - end] + middle)
 	bar.set_state(shown_state, direct_controls and phase != "transition", not can_edit() or _manipulating() or camera.busy,
 		"turn" if turn_joinable() else "lift" if lift_joinable() else "")
 	bar.update_view(camera)
@@ -2084,7 +2133,8 @@ func _process(delta: float) -> void:
 	two_lights.beckons = bar.hint == "mirror"
 	two_lights.breath = bar.breath()
 	bar.warm = smoothstep(0.0, 1.0, two_lights.calls) if two_lights.active else 0.0
-	two_lights.follow(_display_state(), walker.character_visual, meeting, meeting.active and meeting.aligned(mirror), _at_ring_with_mirror_down(), meeting.face, delta)
+	var whole := meeting.active and meeting.aligned(mirror) and (not MirrorRules.has_stands(mirror) or meeting.at_ring(walker.position))
+	two_lights.follow(_display_state(), walker.character_visual, meeting, whole, _at_ring_with_mirror_down(), meeting.face, delta)
 	_turn_display(delta)
 	gesture.advance(delta)
 	_run_waiting_press(delta)
@@ -2279,10 +2329,13 @@ func _walk_at(point: Vector2) -> void:
 	var target: Variant = _floor_point(point)
 	if target != null and two_lights.active:
 		two_lights.answer_tap(target)
+	# In a drawn place no words teach: the light under the finger is the answer.
 	if target == null:
-		hud.show_hint("Tap a platform top to walk.")
+		if not two_lights.active:
+			hud.show_hint("Tap a platform top to walk.")
 	elif not request_walk(target):
-		hud.show_hint("There is no connected path.")
+		if not two_lights.active:
+			hud.show_hint("There is no connected path.")
 		if phase == "play":
 			world.flash_unreachable(target)
 	world.draw_hover(PackedVector3Array())
@@ -2307,6 +2360,10 @@ func _floor_point(point: Vector2) -> Variant:
 ## too near an edge for her feet goes to the nearest place she can stand on.
 func _walk_target(target: Vector3) -> Vector3:
 	var goal := Geometry.vector(level["goal"])
+	if MirrorRules.has_stands(level["mirror"]):
+		# On a landing she waits where the glass would be before her.
+		var spot := meeting.spot_of(target)
+		return spot if Geometry.walkable(spot, solids) else navigation.nearest_walkable(target)
 	if absf(target.x - goal.x) < 0.5 and absf(target.z - goal.z) < 0.5 and absf(target.y - goal.y) < 0.3:
 		return meeting.spot() if meeting.active else goal
 	return navigation.nearest_walkable(target)
@@ -2390,6 +2447,11 @@ func _drag(point: Vector2) -> void:
 		# lens, one unit shows at a different size at other points on the
 		# screen, such as at the bar.
 		pivot = _ground_point(camera.unproject_position(drag_pivot) + point - drag_origin, drag_pivot.y)
+	if MirrorRules.has_stands(preview):
+		var held := preview.duplicate(true)
+		held["pivot"] = MirrorRules.on_way(preview, pivot)
+		_follow_target(MirrorRules.sync(held), not MirrorRules.nearest_stand(preview, pivot).is_equal_approx(MirrorRules.nearest_stand(preview, display_target["pivot"])))
+		return
 	var limited := pivot
 	for axis: int in 3:
 		limited[axis] = clampf(pivot[axis], level["limits"]["min"][axis], level["limits"]["max"][axis])
@@ -2416,9 +2478,30 @@ func _finish_drag() -> void:
 	if not dragging:
 		return
 	dragging = false
+	if MirrorRules.has_stands(preview):
+		# It goes on the way that it was going, unless it hardly left.
+		var at: Vector3 = display_target["pivot"]
+		_glide_to(MirrorRules.nearest_stand(preview, at + (at - drag_pivot).limit_length(0.6)))
+		return
 	translating_settle = true
 	_finish_kind = "move"
 	_animate_display(display_target, 0.10, _translation_finished)
+
+func _glide_to(stand: Vector3) -> void:
+	var target := preview.duplicate(true)
+	target["pivot"] = stand
+	translating_settle = true
+	_finish_kind = "move"
+	_animate_display(MirrorRules.sync(target), GLIDE_SECONDS + GLIDE_UNIT_SECONDS * (_display_state()["pivot"] as Vector3).distance_to(stand), _glided)
+
+## The glass that stops elsewhere on the line of the ring, while she waits at the
+## ring, goes on along its own plane to her: nothing else changes by that.
+func _glided() -> void:
+	var at: Vector3 = display_target["pivot"]
+	if meeting.active and meeting.at_ring(walker.position) and meeting.aligned(display_target) and not at.is_equal_approx(meeting.goal):
+		_glide_to(meeting.goal)
+		return
+	_translation_finished()
 
 func _translation_finished() -> void:
 	var kind := _finish_kind
@@ -2710,8 +2793,8 @@ func _update_guide_view() -> void:
 
 func _update_constellation() -> void:
 	var displayed := _display_state()
-	if phase != "preview" or not displayed.get("enabled",false):
-		# The change applied, or the mirror went down: the sign fades out.
+	if two_lights.active or phase != "preview" or not displayed.get("enabled",false):
+		# A drawn place has no signs in it. Elsewhere the change applied, or the mirror went down: the sign fades out.
 		# Only a cancel clears it at once (`_cancel_manipulation`).
 		guide_preview_enabled = false
 		guide_kind = ""

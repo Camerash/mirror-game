@@ -1,0 +1,215 @@
+{
+  "title": "The landings",
+  "untitled": true,
+  "objective": "Reach the ring and meet her at the glass.",
+  "originals": [
+    {
+      "id": "start",
+      "center": [
+        0,
+        -0.5,
+        0
+      ],
+      "size": [
+        0.88,
+        1,
+        0.88
+      ]
+    },
+    {
+      "id": "first",
+      "center": [
+        -2.5,
+        -0.5,
+        0
+      ],
+      "size": [
+        0.88,
+        1,
+        0.88
+      ]
+    },
+    {
+      "id": "middle",
+      "center": [
+        -2.5,
+        -0.5,
+        -2.5
+      ],
+      "size": [
+        0.88,
+        1,
+        0.88
+      ]
+    },
+    {
+      "id": "far",
+      "center": [
+        -2.5,
+        -0.5,
+        -5.0
+      ],
+      "size": [
+        0.88,
+        1,
+        0.88
+      ]
+    },
+    {
+      "id": "ring",
+      "center": [
+        -5.0,
+        -0.5,
+        -2.5
+      ],
+      "size": [
+        0.88,
+        1,
+        0.88
+      ]
+    },
+    {
+      "id": "bridge_one",
+      "center": [
+        -1.25,
+        -0.5,
+        0
+      ],
+      "size": [
+        1.62,
+        1,
+        0.68
+      ]
+    },
+    {
+      "id": "bridge_two",
+      "center": [
+        -2.5,
+        -0.5,
+        -3.75
+      ],
+      "size": [
+        0.68,
+        1,
+        1.62
+      ]
+    }
+  ],
+  "absolutes": [],
+  "start": [
+    0,
+    0,
+    0
+  ],
+  "goal": [
+    -5.0,
+    0,
+    -2.5
+  ],
+  "meet": [
+    -0.70710678,
+    0,
+    -0.70710678
+  ],
+  "apart": 0.34,
+  "answer": false,
+  "set": "landings",
+  "view": [
+    [
+      0.35,
+      -1.1,
+      0.35
+    ],
+    [
+      -3.05,
+      1.45,
+      0.55
+    ],
+    [
+      -2.0,
+      1.45,
+      -5.5
+    ],
+    [
+      -5.4,
+      0.5,
+      -2.0
+    ],
+    [
+      -5.5,
+      0.5,
+      -5.5
+    ]
+  ],
+  "mirror": {
+    "enabled": false,
+    "axis": 0,
+    "source": -1,
+    "offset": -2.5,
+    "pivot": [
+      -2.5,
+      0,
+      0
+    ],
+    "yaw": -2.35619449,
+    "pitch": 0.0,
+    "source_sign": 1,
+    "width": 2,
+    "height": 4,
+    "reach": 12.0,
+    "whole": true,
+    "stands": [
+      [
+        -2.5,
+        0,
+        0
+      ],
+      [
+        -2.5,
+        0,
+        -2.5
+      ],
+      [
+        -2.5,
+        0,
+        -5.0
+      ],
+      [
+        -5.0,
+        0,
+        -2.5
+      ]
+    ]
+  },
+  "limits": {
+    "axes": [
+      0,
+      1,
+      2
+    ],
+    "min": [
+      -5,
+      -1,
+      -5
+    ],
+    "max": [
+      0,
+      1,
+      0
+    ]
+  },
+  "kill_y": -5,
+  "prompts": [
+    {
+      "id": "landings_raise",
+      "control": "mirror",
+      "until": "create"
+    },
+    {
+      "id": "landings_slide",
+      "control": "move",
+      "after": "no_path",
+      "until": "move"
+    }
+  ]
+}

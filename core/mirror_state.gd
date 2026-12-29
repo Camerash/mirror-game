@@ -140,6 +140,63 @@ static func stop_range(axis: int, stop: Vector2, limits: Dictionary) -> Vector2:
 	return Vector2(ceilf((float(limits["min"][axis]) - stop.y) / stop.x - 0.001) * stop.x + stop.y,
 		floorf((float(limits["max"][axis]) - stop.y) / stop.x + 0.001) * stop.x + stop.y)
 
+## In a place that is drawn as a whole the mirror can stand only at chosen points
+## (`"stands"` in the level's `mirror`), such as the landings of a crossing. Then
+## each place where it stands makes a whole shape.
+static func has_stands(state: Dictionary) -> bool:
+	return not (state.get("stands", []) as Array).is_empty()
+
+static func stands(state: Dictionary) -> Array[Vector3]:
+	var result: Array[Vector3] = []
+	for at: Array in state.get("stands", []):
+		result.append(Vector3(at[0], at[1], at[2]))
+	return result
+
+static func nearest_stand(state: Dictionary, point: Vector3) -> Vector3:
+	var best := point
+	var far := INF
+	for at: Vector3 in stands(state):
+		if at.distance_squared_to(point) < far - 0.0001:
+			far = at.distance_squared_to(point)
+			best = at
+	return best
+
+## The ways between stands: each pair that lies on one ground axis, side by side.
+static func ways(state: Dictionary) -> Array[PackedVector3Array]:
+	var all := stands(state)
+	var step := INF
+	for a: Vector3 in all:
+		for b: Vector3 in all:
+			if a != b:
+				step = minf(step, a.distance_to(b))
+	var result: Array[PackedVector3Array] = []
+	for i: int in all.size():
+		for j: int in range(i + 1, all.size()):
+			var to := (all[j] - all[i]).abs()
+			if to.length() < step + 0.01 and (to.x < 0.01 or to.z < 0.01):
+				result.append(PackedVector3Array([all[i], all[j]]))
+	return result
+
+## The place nearest to `point` on those ways. Close to a stand it is the stand.
+static func on_way(state: Dictionary, point: Vector3) -> Vector3:
+	var best := nearest_stand(state, point)
+	var far := INF
+	for way: PackedVector3Array in ways(state):
+		var at := Geometry3D.get_closest_point_to_segment(point, way[0], way[1])
+		if at.distance_squared_to(point) < far:
+			far = at.distance_squared_to(point)
+			best = at
+	var stand := nearest_stand(state, best)
+	return stand if best.distance_to(stand) < 0.22 else best
+
+## The stand beside `from` that way along a ground axis, or `from` itself.
+static func next_stand(state: Dictionary, from: Vector3, axis: int, way: float) -> Vector3:
+	for ends: PackedVector3Array in ways(state):
+		for i: int in 2:
+			if ends[i].is_equal_approx(from) and (ends[1 - i] - from)[axis] * way > 0.01:
+				return ends[1 - i]
+	return from
+
 static func resized(state: Dictionary, dimension: String, length: float) -> Dictionary:
 	# Derive from the gesture's initial state: the negative edge stays fixed.
 	var result := state.duplicate(true)

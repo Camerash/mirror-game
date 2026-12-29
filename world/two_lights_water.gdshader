@@ -15,14 +15,19 @@ uniform vec3 sun_way = vec3(0.7, 0.4, -0.55);
 
 // The ground that the place covers, from above: its middle and its half size (x, z).
 // It keeps the sky from the water, so the water under it is dark.
-uniform vec4 stands = vec4(0.0, 5.0, 0.95, 5.0);
+uniform vec4 stands[8];
+uniform int parts = 0;
 varying vec3 world;
 // The same point as the mirror sees it.
 varying vec3 other;
 
 // Its image: whole under it, and an edge that the ripples break.
 float darkness(vec2 at, float ripples) {
-	float out_of = length(max(abs(at - stands.xy) - stands.zw, vec2(0.0))) + ripples * 0.85;
+	float out_of = 99.0;
+	for (int i = 0; i < parts; i++) {
+		out_of = min(out_of, length(max(abs(at - stands[i].xy) - stands[i].zw, vec2(0.0))));
+	}
+	out_of += ripples * 0.85;
 	return 0.72 * (1.0 - smoothstep(0.42, 0.62, out_of)) + 0.28 * exp(-max(out_of, 0.0) * max(out_of, 0.0) * 0.55);
 }
 

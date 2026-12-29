@@ -79,6 +79,9 @@ static func hidden(level: Dictionary, state: Dictionary, frame: Basis) -> Array:
 ## `MirrorState.depth` deep. Each plane keeps its negative side.
 static func column(pivot: Vector3, frame: Basis, state: Dictionary, reverse: bool) -> Array[Plane]:
 	var normal := frame.z * float(state.get("source_sign", 1)) * (-1.0 if reverse else 1.0)
+	if state.get("whole", false):
+		# It divides the whole place: all that is past it is what lies before it.
+		return [Plane(normal, normal.dot(pivot))]
 	var planes: Array[Plane] = [Plane(normal, normal.dot(pivot)), Plane(-normal, -normal.dot(pivot) + MirrorRules.depth(state))]
 	for pair: Array in [[frame.x, float(state.get("width", 3))], [frame.y, float(state.get("height", 3))]]:
 		var axis: Vector3 = pair[0]

@@ -26,6 +26,7 @@ const AuraShader := preload("res://world/two_lights_aura.gdshader")
 const PaneShader := preload("res://world/two_lights_pane.gdshader")
 const BeyondShader := preload("res://world/two_lights_beyond.gdshader")
 const GoldShader := preload("res://world/two_lights_gold.gdshader")
+const TraceShader := preload("res://world/two_lights_trace.gdshader")
 const FlakeShader := preload("res://world/two_lights_flake.gdshader")
 const Snowfall := preload("res://world/snowfall.gd")
 const NOISES := "res://assets/sets/noise.png"
@@ -33,12 +34,23 @@ const MirrorScene := "res://assets/sets/hand_mirror.glb"
 ## Where a set's files are; `rise` is how far the ground falls from the break
 ## to `length` units away, along its curve; `sun` is the way to the sun on the
 ## real half, as `art_sources/bridge/scene.py` bakes it; `stands` is the ground
-## that it covers from above (x, z), where the water under it is dark.
+## that it covers from above (x, z), where the water under it is dark. `morning_reach`
+## is how far the morning is drawn (half its width, half its height, its depth) where
+## the mirror divides the whole place (`"whole"` in the level's mirror).
+## `firm` is how real its other side is far from her, where she walks all over it.
+## `mirror_size` is the size of the mirror that stands, beside the bridge's.
 const SETS := {
 	"bridge": {"path": "res://assets/sets/bridge/", "drop": 0.9, "length": 4.6, "water": -1.7,
 		"walk": Rect2(-0.8, -0.2, 1.6, 4.8), "dusk": 0.75, "morning": 3.0, "sun": Vector3(0.80, 0.47, 0.62),
-		"stands": Rect2(-0.95, 0.0, 1.9, 10.0)},
+		"stands": [Rect2(-0.95, 0.0, 1.9, 10.0)]},
+	"landings": {"path": "res://assets/sets/landings/", "drop": 0.0, "length": 1.0, "water": -1.10,
+		"walk": Rect2(-6.0, -6.0, 7.0, 7.0), "dots": 140.0, "dusk": 0.75, "morning": 3.0, "sun": Vector3(0.62, 0.47, -0.80),
+		"morning_reach": Vector3(5.2, 4.0, 7.5), "mirror_size": 0.80, "firm": 0.40,
+		"stands": [Rect2(-0.65, -0.65, 1.3, 1.3), Rect2(-3.15, -0.65, 1.3, 1.3), Rect2(-3.15, -3.15, 1.3, 1.3), Rect2(-3.15, -5.65, 1.3, 1.3),
+			Rect2(-5.65, -3.15, 1.3, 1.3), Rect2(-2.5, -0.45, 2.5, 0.9), Rect2(-2.95, -5.0, 0.9, 2.5)]},
 }
+## The most parts that the water knows (`stands`).
+const MOST_STANDS := 8
 ## The glass above the mirror's foot: half its width, and its height.
 const GLASS := Vector2(0.6, 1.86)
 ## One breath: the mirror leaves her hand and grows, and before it has grown the
@@ -110,6 +122,10 @@ var _beyond: MeshInstance3D
 var _clear := 0.0
 var _dawn := 0.0
 var _landed := false
+## While the mirror slides from one place to stand to the next, all that is beyond
+## it is only a memory: the ground under her goes and comes in mist.
+var _unsettled := 0.0
+const UNSETTLED_SECONDS := 0.30
 var _puff := _snow_puff()
 ## The powder that her boots throw up, one for each foot, and her steps.
 var _kicks: Array[CPUParticles3D] = [_snow_puff(), _snow_puff()]
@@ -209,6 +225,7 @@ func show_place(level: Dictionary, ice: Ice) -> void:
 	_front = 0.0
 	_out = 0.0
 	_landed = false
+	_unsettled = 0.0
 	_whole = 0.0
 	_gleam = 0.0
 	calls = 0.0
@@ -227,6 +244,13 @@ func show_place(level: Dictionary, ice: Ice) -> void:
 	var model := (load(path + "set.glb") as PackedScene).instantiate()
 	for part: MeshInstance3D in model.find_children("*", "MeshInstance3D", true, false):
 		var gold := part.name.begins_with("Ring")
+		if gold and level["mirror"].has("stands"):
+			# Where the mirror hides the ring, a trace of it stays.
+			var trace := MeshInstance3D.new()
+			trace.mesh = part.mesh
+			trace.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			trace.material_override = _material(TraceShader)
+			_place.add_child(trace)
 		for side: int in 2:
 			var copy := MeshInstance3D.new()
 			copy.mesh = part.mesh
@@ -276,10 +300,14 @@ func show_place(level: Dictionary, ice: Ice) -> void:
 	_air.position = Vector3(0.0, 2.0, 0.0)
 	_air.material_override = _material(AirShader)
 	_water = ice.material
-	var stands: Rect2 = _set["stands"]
-	_water.set_shader_parameter("stands", Vector4(stands.get_center().x, stands.get_center().y, stands.size.x * 0.5, stands.size.y * 0.5))
+	var stands := PackedVector4Array()
+	for part: Rect2 in _set["stands"]:
+		stands.append(Vector4(part.get_center().x, part.get_center().y, part.size.x * 0.5, part.size.y * 0.5))
+	_water.set_shader_parameter("parts", stands.size())
+	stands.resize(MOST_STANDS)
+	_water.set_shader_parameter("stands", stands)
 	_all.append(_water)
-	_prints.show_place(_set["walk"])
+	_prints.show_place(_set["walk"], _set.get("dots", SnowPrints.DOTS))
 	_deep = (load(path + "deep.png") as Texture2D).get_image()
 	_stood = [Vector3.INF, Vector3.INF]
 	for index: int in 3:
@@ -343,8 +371,7 @@ func follow(shown: Dictionary, her: CharacterVisual, meeting: Meeting, whole: bo
 	if shown.has("pivot"):
 		_state = shown.duplicate()
 	# When she puts it away it comes back to the hand that she lifts for it.
-	there = there or not enabled and _open > 0.0 and meeting.active and her != null \
-		and Vector2(her.global_position.x, her.global_position.z).distance_to(Vector2(meeting.spot().x, meeting.spot().z)) < 0.35
+	there = there or not enabled and _open > 0.0 and her != null and meeting.at_a_spot(her.global_position)
 	if enabled:
 		_open = move_toward(_open, 1.0, delta * Motion.speed / GROW_SECONDS)
 		if _open >= SPILLS:
@@ -356,7 +383,7 @@ func follow(shown: Dictionary, her: CharacterVisual, meeting: Meeting, whole: bo
 	# It starts softly and is quick at once; the end is long and soft.
 	_grown = 1.0 - pow(1.0 - _open, 3.0) * (1.0 + 3.0 * _open)
 	# The morning leaves the edge as fast as the edge was moving, then runs.
-	_front = (Rules.depth(_state) * 1.2 + 0.01) * lerpf(_out, _out * _out * (3.0 - 2.0 * _out), 0.60) if _out > 0.0 else 0.0
+	_front = (_reach().z * 1.2 + 0.01) * lerpf(_out, _out * _out * (3.0 - 2.0 * _out), 0.60) if _out > 0.0 else 0.0
 	_whole = move_toward(_whole, 1.0 if whole and _front > 0.6 else 0.0, delta * 1.6)
 	if her != null:
 		her.position.y = lift(her.global_position * Vector3(1, 0, 1)) - SINKS
@@ -376,6 +403,10 @@ func follow(shown: Dictionary, her: CharacterVisual, meeting: Meeting, whole: bo
 		elif _lifted and not there and not enabled and _open <= 0.0 and her.action == "Raise":
 			her.play_action("Lower")
 	_lifted = there
+	var slides := 0.0
+	if enabled and Rules.has_stands(_state):
+		slides = smoothstep(0.05, 0.40, (_state["pivot"] as Vector3).distance_to(Rules.nearest_stand(_state, _state["pivot"])))
+	_unsettled = move_toward(_unsettled, slides, delta / UNSETTLED_SECONDS)
 	_held = move_toward(_held, 1.0 if there or _open > 0.0 else 0.0, delta * Motion.speed / LIFT_SECONDS)
 	_tap.w = maxf(_tap.w - delta / TAP_SECONDS, 0.0)
 	_let_it_snow()
@@ -418,9 +449,15 @@ func _place_mirror(her: CharacterVisual, enabled: bool) -> void:
 	# larger, and what is in it stays where it is.
 	var ahead := full.basis.z * full.basis.z.dot(full.origin - from)
 	var foot_at := from + ahead * smoothstep(0.0, 0.40, _open) + (full.origin - from - ahead) * _grown if _open > 0.0 else from
-	var size := lerpf(maxf(HAND_SIZE * smoothstep(0.0, 1.0, _held), 0.001), 1.0, _grown)
+	var size := lerpf(maxf(HAND_SIZE * smoothstep(0.0, 1.0, _held), 0.001), float(_set.get("mirror_size", 1.0)), _grown)
 	_mirror.global_transform = Transform3D(full.basis.scaled(Vector3.ONE * size), foot_at)
 	_glass_at = foot_at + full.basis.y * GLASS.y * 0.5 * size
+
+## How far the morning goes from the glass: to its sides, up and down, and out.
+func _reach() -> Vector3:
+	if _state.get("whole", false):
+		return _set["morning_reach"]
+	return Vector3(float(_state.get("width", 3.0)) * 0.5, float(_state.get("height", 3.0)) * 0.5, Rules.depth(_state) if _state.has("pivot") else 3.0)
 
 ## The place of the hand that she raises.
 func _hand_of(her: CharacterVisual) -> BoneAttachment3D:
@@ -466,7 +503,7 @@ func _tell(her: CharacterVisual, meeting: Meeting, whole: bool) -> void:
 	# The small glass shows her. The one that stands shows her only where she
 	# meets her sister (see `Meeting`).
 	var delta := get_process_delta_time() * Motion.speed
-	_shown = move_toward(_shown, 1.0 if _lifted or whole or _open > 0.0 and _open < 0.5 and _shown > 0.0 else 0.0, delta / 0.4)
+	_shown = move_toward(_shown, 1.0 if _lifted or whole or _open > 0.5 and Rules.has_stands(_state) or _open > 0.0 and _open < 0.5 and _shown > 0.0 else 0.0, delta / 0.4)
 	var calling := beckons and _lifted and _held >= 1.0 and _open <= 0.0
 	calls = move_toward(calls, 1.0 if calling else 0.0, delta / (CALL_SECONDS if calling else ANSWERED_SECONDS))
 	_gleam = move_toward(_gleam, 1.0, delta / GLEAM_SECONDS) if _lifted and _held >= 1.0 else (_gleam if _open > 0.0 else 0.0)
@@ -478,7 +515,7 @@ func _tell(her: CharacterVisual, meeting: Meeting, whole: bool) -> void:
 	var sister := meeting.sister if shows_her else null
 	if sister != null and not _dressed.has(sister):
 		_dress(sister, _sisters, true)
-	var reach := Vector3(float(_state.get("width", 3.0)) * 0.5, float(_state.get("height", 3.0)) * 0.5, Rules.depth(_state) if _state.has("pivot") else 3.0)
+	var reach := _reach()
 	var sun: Vector3 = turned * (_set["sun"] as Vector3).normalized()
 	for part: MeshInstance3D in _there:
 		part.global_transform = image
@@ -505,6 +542,8 @@ func _tell(her: CharacterVisual, meeting: Meeting, whole: bool) -> void:
 		material.set_shader_parameter("to_glass", Projection(glass_at))
 		material.set_shader_parameter("in_glass", in_glass)
 		material.set_shader_parameter("dawn", _dawn)
+		material.set_shader_parameter("firm", float(_set.get("firm", 0.0)))
+		material.set_shader_parameter("unsettled", smoothstep(0.0, 1.0, _unsettled))
 		if her != null:
 			material.set_shader_parameter("her_now", pane * her.global_position)
 		material.set_shader_parameter("ice_time", _time)

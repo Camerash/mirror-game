@@ -163,6 +163,11 @@ var _undo_shown := 0.0
 var _undo_velocity := 0.0
 var centre := Vector2.ZERO
 var can_toggle := false
+## Where the mirror only slides, from one place to stand to the next, there are no
+## knobs: the one button raises it and takes it down.
+var plain := false
+## Where the slide that `hint` "move" shows goes, on the screen.
+var slide_to := Vector2.INF
 var _grip := ""
 var _started := false
 var _cancelled := false
@@ -317,13 +322,15 @@ func _spring(value: float, velocity: float, target: float, delta: float) -> Vect
 	return Vector2(value, velocity)
 
 func _half_width(open: float) -> float:
-	return lerpf(BUTTON + 5.0, SPACING * 0.5 + KNOB + 8.0, open)
+	return BUTTON + 5.0 if plain else lerpf(BUTTON + 5.0, SPACING * 0.5 + KNOB + 8.0, open)
 
 ## A knob's distance from the bar's centre: the two sit either side of it.
 func _knob_x(index: int, open: float) -> float:
 	return (index - 0.5) * SPACING * open
 
 func _remove_point() -> Vector2:
+	if plain:
+		return centre
 	return centre + Vector2(_half_width(1.0) + SIDE_GAP + REMOVE, 0.0)
 
 ## The Undo button keeps its distance from the bar's left end while the bar
@@ -357,6 +364,8 @@ func _grip_at(point: Vector2) -> String:
 		return ""
 	if point.distance_to(_remove_point()) <= REMOVE + 8.0:
 		return "remove"
+	if plain:
+		return ""
 	return KNOBS[0 if point.x < centre.x else 1]
 
 func _press(point: Vector2, index: int) -> bool:
@@ -559,7 +568,14 @@ func _draw_bar(canvas: Control) -> void:
 	if light > 0.0:
 		var round_it := Vector2.ONE * (lerpf(BUTTON, KNOB, open) + HALO)
 		canvas.draw_texture_rect(_halo, Rect2(middle + Vector2(_knob_x(0, open), 0.0) - round_it, round_it * 2.0), false, Color(WARM, light))
-	for index: int in [1, 0]:
+	if plain:
+		var turned := smoothstep(0.0, 1.0, clampf(open, 0.0, 1.0))
+		_set_ceramic(canvas, middle, BUTTON, CERAMIC.lerp(ROSE, turned), 1.0, Vector2.ZERO, maxf(_presses["mirror"], _presses["remove"]), 0.0)
+		if light > 0.0:
+			canvas.draw_circle(Vector2.ZERO, BUTTON, Color(WARM, 0.20 * light), true, -1.0, true)
+		_draw_mark(canvas, "mirror", BUTTON, Color(INK, INK.a * (1.0 - turned)))
+		_draw_mark(canvas, "remove", BUTTON, Color(ROSE_INK, turned))
+	for index: int in [] if plain else [1, 0]:
 		var kind := KNOBS[index]
 		# The mirror button opens into the turn knob; the lift knob comes in.
 		var morph := kind == "turn"
@@ -581,7 +597,7 @@ func _draw_bar(canvas: Control) -> void:
 			_draw_mark(canvas, kind, radius, Color(INK, alpha * (smoothstep(0.55, 1.0, open) if morph else 1.0)))
 	# The remove button comes out of the bar's right end with the spring. It is
 	# clear while it starts, so it does not pop.
-	var out := clampf(smoothstep(0.4, 0.9, open), 0.0, 1.0) * dim
+	var out := 0.0 if plain else clampf(smoothstep(0.4, 0.9, open), 0.0, 1.0) * dim
 	if out > 0.01:
 		var from := centre + Vector2(_half_width(open) - REMOVE, 0.0)
 		var slide := maxf((open - 0.4) / 0.6, 0.0)
@@ -635,6 +651,9 @@ func _draw_hint(canvas: Control, open: float) -> void:
 				way = up
 		reach = 84.0
 		seconds = 1.5
+		if slide_to != Vector2.INF:
+			way = (slide_to - at).normalized()
+			reach = slide_to.distance_to(at)
 	var time := fposmod(_hint_time, 3.6)
 	var travel := clampf((time - 0.5) / seconds, 0.0, 1.0)
 	var eased := travel * travel * (3.0 - 2.0 * travel)

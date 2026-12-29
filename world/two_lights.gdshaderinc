@@ -107,9 +107,13 @@ uniform vec3 her_now = vec3(0.0, 0.0, -0.22);
 // How real the other side is outside the glass. A glass has a size, so only in
 // it is the morning whole. Around it the same place is a memory in the mist,
 // and it is real where she walks.
+// Where she walks all over it, it is never less real than `firm`. While the
+// mirror slides (`unsettled`), nothing of it is.
+uniform float firm = 0.0;
+uniform float unsettled = 0.0;
 float made_real(vec3 at) {
 	vec3 to = at - her_now;
-	return 1.0 - smoothstep(0.55, 1.35, length(to * vec3(1.0, to.y < 0.0 ? 2.2 : 0.5, 1.0)));
+	return max(firm, 1.0 - smoothstep(0.55, 1.35, length(to * vec3(1.0, to.y < 0.0 ? 2.2 : 0.5, 1.0)))) * (1.0 - unsettled);
 }
 
 // The memory thins out toward the end of the mirror's reach.

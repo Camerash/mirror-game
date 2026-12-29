@@ -73,6 +73,12 @@ static func validate(data: Dictionary) -> String:
 	for coordinate: float in mirror["pivot"]:
 		if not is_equal_approx(coordinate, snappedf(coordinate, 0.5)):
 			return "Mirror pivot must use the half-unit grid."
+	if mirror.has("whole") and not mirror["whole"] is bool:
+		return "whole must be true or false."
+	if mirror.has("stands") and not (mirror["stands"] is Array and mirror["stands"].size() > 0 and mirror["stands"].all(_vector_valid)):
+		return "stands must be a list of points."
+	if data.has("apart") and not (_number(data["apart"]) and float(data["apart"]) > 0.0):
+		return "apart must be a distance."
 	var limits: Dictionary = data["limits"]
 	if not limits.get("axes") is Array or limits["axes"].is_empty() \
 			or not _vector_valid(limits.get("min")) or not _vector_valid(limits.get("max")):
