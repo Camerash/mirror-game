@@ -2081,6 +2081,9 @@ func _unhandled_input(event: InputEvent) -> void:
 
 func _process(delta: float) -> void:
 	meeting.follow(_display_state(), mirror, phase != "preview" and pending.is_empty(), walker.character_visual, delta)
+	two_lights.beckons = bar.hint == "mirror"
+	two_lights.breath = bar.breath()
+	bar.warm = smoothstep(0.0, 1.0, two_lights.calls) if two_lights.active else 0.0
 	two_lights.follow(_display_state(), walker.character_visual, meeting, meeting.active and meeting.aligned(mirror), _at_ring_with_mirror_down(), meeting.face, delta)
 	_turn_display(delta)
 	gesture.advance(delta)

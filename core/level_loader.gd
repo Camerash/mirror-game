@@ -110,16 +110,17 @@ static func _validate_prompts(prompts: Variant) -> String:
 		return "Prompts must be an array."
 	var seen_ids := {}
 	for entry: Variant in prompts:
-		if not entry is Dictionary or not entry.get("id") is String or not entry.get("text") is String \
+		if not entry is Dictionary or not entry.get("id") is String or not entry.get("text", "") is String \
 				or not entry.get("until") is String:
-			return "Each prompt needs a text id, prompt text, and an until event."
+			return "Each prompt needs a text id, prompt text or a control, and an until event."
 		var id: String = entry["id"]
-		var text: String = entry["text"]
+		var text: String = entry.get("text", "")
 		var until: String = entry["until"]
 		if id.is_empty() or seen_ids.has(id):
 			return "Prompt ids must be non-empty and unique."
-		if text.is_empty():
-			return "Prompt text must not be empty."
+		# Without words the control itself has to say it.
+		if text.is_empty() and str(entry.get("control", "")).is_empty():
+			return "A prompt without text must name a control."
 		if not PROMPT_EVENTS.has(until):
 			return "Unknown prompt event: " + until
 		if entry.has("after") and not PROMPT_EVENTS.has(entry["after"]):

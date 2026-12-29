@@ -1,7 +1,17 @@
 Entries before commit `b1d2b6d` name studies that were removed. Git history
 keeps them; this log is not rewritten to match.
 
-# Latest check: her arm comes down as an arm does — 2026-12-29
+# Latest check: the bridge has no words — 2026-12-29
+
+- Why: the owner: "Remove the line" ("Raise your mirror"), after the reviewers and the agent advised it.
+- Change: the hint of `levels/24_bridge.json` has no `text`, only the control it names; the loader accepts that. While she holds up the small mirror, the same warm light lies round the mirror and round its button, and both breathe together, once in 2.4 seconds, with the light on her and on the snow (`TwoLights.calls`, `two_lights_aura.gdshader`, `MirrorBar.warm`, `breath()`). After the press the light goes out in 0.4 seconds and the rings round the button in 0.3; the rings used to go in one frame. The hint ends when the mirror is raised.
+- Review: one agent that did not make it said "change": the light on the button went out in two frames, and the mirror itself did not seem to breathe, so it did not belong to the button. Both were worked on after it; it has not seen that.
+- Not changed: "Raise your mirror" on `01_route`, `16_bridge` and `20_halfway`. The owner will review all words later.
+- Tests: `prompt_tests` 104 (it was 99; the new ones cover a hint without words), `direct_controls_tests` 117, `meeting_tests` 19, `gameplay_art_tests` 124: 0 failures.
+- Seen in the engine at 390x844: the start, two moments of the breath, and the frames after the press.
+- Not checked: whether a new player finds the button without words (watch this when someone plays it on a phone), the Mac, a phone.
+
+# Earlier check: her arm comes down as an arm does — 2026-12-29
 
 - Why: the owner: after she puts the mirror up "her elbow curved when straighten, which is not natural". Then: no "swing down and have inertia swinging, it should be controlled".
 - Cause: the wrist was led along a path, and the elbow was told to point to her side also when the arm hung. Halfway down it was bent 71 degrees and stood out; at rest it was bent 9.

@@ -91,7 +91,6 @@
   "prompts": [
     {
       "id": "meet_raise",
-      "text": "Raise your mirror",
       "control": "mirror",
       "until": "create"
     }

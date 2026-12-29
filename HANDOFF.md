@@ -36,8 +36,14 @@ is in `VALIDATION.md`. The still-water rules for the surface still stand.
   review" in `docs/art/two-lights.md`, with rules proposed for the next
   places). OPEN by the owner's word: whether to complete the ring is the goal.
   It comes with the puzzle work, which follows the look; do not build on it.
+  The bridge has no words any more (owner, 2026-12-29: "Remove the line"): the
+  small mirror and its button glow together instead.
   Waiting for the owner's word on the next place, and on whether it uses the
   memory idea.
+- TO REVIEW with the owner, later: all the words in the game. "Most of the
+  copywriting in the game is either too dramatic or doesn't make sense. So we
+  will review it later" (owner, 2026-12-29). Until then do not rewrite them, do
+  not add new ones, and do not take their tone as a model.
 - Since 2026-12-28: the stop at a reflection is out. Two causes: the graph of
   walking routes was made in the frame of the press (now on a worker,
   `core/walk_graph.gd`; ask through `navigation.ready()` or `graph`), and

@@ -81,6 +81,9 @@ mist and are not cuts.
   reflection and the real place. The morning runs out over the glass's own
   edge while the glass still grows (`SPILLS`), and the whole place is there
   about 1.7 seconds after the press. To close it is the same, backwards.
+- No words ask for it (owner, 2026-12-29). While she holds it up, one warm light
+  lies round the small mirror and round the button that raises it, and both
+  breathe in the same rhythm (`calls`). It goes out as the mirror leaves her.
 - She lets it go from her hand and lowers the arm ("Give"). When it comes back
   she lifts the hand to take it.
 - She turns from dusk to morning as she passes through the glass. Her
@@ -210,6 +213,6 @@ From the final review, for the time when the owner asks for the next place:
   the size of a phone, and in one wide PC picture.
 - One model file and one line of settings (`SETS`) for each place.
 
-Only the owner can say: whether the line "Raise your mirror" goes; whether the
+Only the owner can say: whether the
 view and the mirror still turn freely in a drawn place; whether "never tilts"
 also means never flat (the painting of the pond shows it lying on the ice).

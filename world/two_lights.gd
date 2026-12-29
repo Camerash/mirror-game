@@ -22,6 +22,7 @@ const FigureShader := preload("res://world/two_lights_figure.gdshader")
 const VeilShader := preload("res://world/two_lights_veil.gdshader")
 const ThinShader := preload("res://world/two_lights_thin.gdshader")
 const SilverShader := preload("res://world/two_lights_silver.gdshader")
+const AuraShader := preload("res://world/two_lights_aura.gdshader")
 const PaneShader := preload("res://world/two_lights_pane.gdshader")
 const BeyondShader := preload("res://world/two_lights_beyond.gdshader")
 const GoldShader := preload("res://world/two_lights_gold.gdshader")
@@ -127,6 +128,15 @@ var _image := Transform3D.IDENTITY
 const GLEAM := 0.85
 const GLEAM_SECONDS := 3.0
 var _gleam := 0.0
+## The small mirror calls to be raised: while `beckons`, and she holds it, its
+## light breathes with `breath` (up to 1, from the mirror button). `calls` is how
+## much, for the button.
+var beckons := false
+var breath := 0.0
+var calls := 0.0
+const CALL_SECONDS := 0.8
+const ANSWERED_SECONDS := 0.4
+var _aura: MeshInstance3D
 ## How much of her reflection is in the glass.
 var _shown := 0.0
 var _water: ShaderMaterial
@@ -201,6 +211,7 @@ func show_place(level: Dictionary, ice: Ice) -> void:
 	_landed = false
 	_whole = 0.0
 	_gleam = 0.0
+	calls = 0.0
 	_shown = 0.0
 	_held = 0.0
 	_lifted = false
@@ -247,6 +258,16 @@ func show_place(level: Dictionary, ice: Ice) -> void:
 			_beyond.material_override.render_priority = -1
 			_beyond.material_override.set_shader_parameter("water", height)
 			part.add_sibling(_beyond)
+	# Just behind the glass, so that it lies over what is seen in it as well.
+	_aura = MeshInstance3D.new()
+	var sheet := QuadMesh.new()
+	sheet.size = GLASS * Vector2(2.0, 1.0) + Vector2.ONE * 1.5
+	sheet.center_offset = Vector3(0.0, GLASS.y * 0.5, 0.0)
+	_aura.mesh = sheet
+	_aura.material_override = _material(AuraShader)
+	_aura.material_override.render_priority = -1
+	_aura.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_mirror.add_child(_aura)
 	_place.add_child(_mirror)
 	_mirror.visible = false
 	var box := BoxMesh.new()
@@ -438,11 +459,16 @@ func _tell(her: CharacterVisual, meeting: Meeting, whole: bool) -> void:
 			image = Meeting.reflection_by(_facing, plane.origin)
 			turned = image.basis
 	_image = image
-	_dawn = lerpf(GLEAM * smoothstep(0.0, 1.0, _gleam), 1.0, _grown)
+	var call := smoothstep(0.0, 1.0, calls) * breath
+	_dawn = lerpf(GLEAM * smoothstep(0.0, 1.0, _gleam) * (1.0 + 0.16 * call), 1.0, _grown)
+	_aura.visible = calls > 0.0
+	_aura.material_override.set_shader_parameter("much", smoothstep(0.0, 1.0, calls) * breath)
 	# The small glass shows her. The one that stands shows her only where she
 	# meets her sister (see `Meeting`).
 	var delta := get_process_delta_time() * Motion.speed
 	_shown = move_toward(_shown, 1.0 if _lifted or whole or _open > 0.0 and _open < 0.5 and _shown > 0.0 else 0.0, delta / 0.4)
+	var calling := beckons and _lifted and _held >= 1.0 and _open <= 0.0
+	calls = move_toward(calls, 1.0 if calling else 0.0, delta / (CALL_SECONDS if calling else ANSWERED_SECONDS))
 	_gleam = move_toward(_gleam, 1.0, delta / GLEAM_SECONDS) if _lifted and _held >= 1.0 else (_gleam if _open > 0.0 else 0.0)
 	var shows_her := her != null and _mirror.visible and _shown > 0.0
 	# The two never part in a cut, and there are never two beyond the glass.
@@ -461,7 +487,7 @@ func _tell(her: CharacterVisual, meeting: Meeting, whole: bool) -> void:
 	var glint := Vector4(0.0, -100.0, 0.0, 0.0)
 	if _mirror.visible:
 		var small := _mirror.global_transform * Vector3(0.0, GLASS.y * 0.5, 0.0)
-		glint = Vector4(small.x, small.y, small.z, _held * _dawn * (1.0 - smoothstep(0.30, 0.90, _open)))
+		glint = Vector4(small.x, small.y, small.z, _held * _dawn * (1.0 + 1.1 * call) * (1.0 - smoothstep(0.30, 0.90, _open)))
 	# The drawn glass in the measure of the mirror's place.
 	var mouth := Vector4(0.0, 0.0, GLASS.x, GLASS.y)
 	if _mirror.visible and _state.has("pivot"):

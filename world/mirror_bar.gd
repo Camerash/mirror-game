@@ -144,6 +144,19 @@ var hint := ""
 ## Where the mirror's glass is on the screen. The game sets it each frame.
 var glass_point := Vector2.ZERO
 var _hint_time := 0.0
+## How much the small mirror in her hand calls, 0 to 1: its warm light is then on
+## the mirror button too, and both breathe together (`TwoLights.calls`). It
+## stands in for words.
+var warm := 0.0
+const WARM := Color(1.0, 0.79, 0.50)
+const BREATH_SECONDS := 2.4
+## How far the warm light goes round the button.
+const HALO := 30.0
+var _halo := _soft_light()
+## The rings round the mirror button come and go softly.
+var _rings := 0.0
+var _warm_drawn := false
+const RINGS_SECONDS := 0.3
 ## Whether there is a change to take back. The game sets it each frame.
 var can_undo := false
 var _undo_shown := 0.0
@@ -513,9 +526,14 @@ func _process(delta: float) -> void:
 		_presses[kind] = move_toward(press_before, 1.0 if pressed else 0.0, delta / (PRESS_IN_SECONDS if pressed else PRESS_OUT_SECONDS))
 		if _presses[kind] != press_before:
 			moving = true
-	if not hint.is_empty():
+	var ringing := 1.0 if hint == "mirror" and not _active else 0.0
+	_rings = move_toward(_rings, ringing, delta / RINGS_SECONDS)
+	if not hint.is_empty() or _rings > 0.0 or warm > 0.0:
 		_hint_time += delta
 		moving = true
+	elif _warm_drawn:
+		moving = true
+	_warm_drawn = warm > 0.0 or _rings > 0.0
 	# The pill may pass its two ends a little, but never gets narrower than round.
 	var half := Vector2(maxf(_half_width(_eased()), HALF_HEIGHT), HALF_HEIGHT)
 	_glass.size = (half + Vector2(30.0, 30.0)) * 2.0
@@ -526,12 +544,21 @@ func _process(delta: float) -> void:
 	if moving:
 		_overlay.queue_redraw()
 
+## How bright the warm light is now, from low to 1 and back, in the pace of the rings.
+func breath() -> float:
+	return lerpf(0.12, 1.0, 0.5 - 0.5 * cos(TAU * _hint_time / BREATH_SECONDS))
+
 func _draw_bar(canvas: Control) -> void:
 	if not shown or _camera == null:
 		return
 	var open := _eased()
 	var middle := centre + _pull * 0.15
 	var dim := lerpf(1.0, HOLD_OTHERS_ALPHA, smoothstep(0.0, 1.0, _hold))
+	# The warm light goes in its own time, also while the bar opens.
+	var light := warm * breath()
+	if light > 0.0:
+		var round_it := Vector2.ONE * (lerpf(BUTTON, KNOB, open) + HALO)
+		canvas.draw_texture_rect(_halo, Rect2(middle + Vector2(_knob_x(0, open), 0.0) - round_it, round_it * 2.0), false, Color(WARM, light))
 	for index: int in [1, 0]:
 		var kind := KNOBS[index]
 		# The mirror button opens into the turn knob; the lift knob comes in.
@@ -546,6 +573,8 @@ func _draw_bar(canvas: Control) -> void:
 		var radius := lerpf(BUTTON, KNOB, open) if morph else KNOB
 		_set_ceramic(canvas, middle + Vector2(_knob_x(index, open), 0.0), radius, CERAMIC, alpha,
 			_pull if _pull_knob == kind else Vector2.ZERO, press, _tick if held else 0.0)
+		if morph and light > 0.0:
+			canvas.draw_circle(Vector2.ZERO, radius, Color(WARM, 0.20 * light), true, -1.0, true)
 		if morph and open < 0.5:
 			_draw_mark(canvas, "mirror", radius, Color(INK, (1.0 - smoothstep(0.0, 0.45, open)) * alpha))
 		else:
@@ -569,17 +598,15 @@ func _draw_bar(canvas: Control) -> void:
 
 ## The ripples and the finger mark of the control that the prompt names.
 func _draw_hint(canvas: Control, open: float) -> void:
-	if hint.is_empty() or _active:
+	if _rings > 0.0:
+		_draw_rings(canvas, centre + _pull * 0.15 + Vector2(_knob_x(0, open), 0.0), lerpf(BUTTON, KNOB, open), Color(Color.WHITE.lerp(WARM, 0.6 * warm), _rings))
+	if hint.is_empty() or hint == "mirror" or _active:
 		return
 	var at := centre
 	var radius := KNOB
-	if hint == "mirror":
-		if open > 0.05:
-			return
-		radius = BUTTON
-	elif open < 0.95:
+	if open < 0.95:
 		return
-	elif hint == "remove":
+	if hint == "remove":
 		at = _remove_point()
 		radius = REMOVE
 	elif hint == "move":
@@ -588,10 +615,7 @@ func _draw_hint(canvas: Control, open: float) -> void:
 		radius = 18.0
 	else:
 		at = centre + Vector2(_knob_x(KNOBS.find(hint), 1.0), 0.0)
-	# Two rings, half a period apart, each grows and fades in 2.4 s.
-	for offset: float in [0.0, 0.5]:
-		var phase := fposmod(_hint_time / 2.4 + offset, 1.0)
-		canvas.draw_arc(at, radius + 3.0 + phase * 16.0, 0.0, TAU, 64, Color(1.0, 1.0, 1.0, 0.7 * (1.0 - phase) * (1.0 - phase)), 1.6, true)
+	_draw_rings(canvas, at, radius, Color.WHITE)
 	if hint not in KNOBS and hint != "move":
 		return
 	# The finger mark comes down, goes its way and fades. A pause follows. Its
@@ -620,6 +644,29 @@ func _draw_hint(canvas: Control, open: float) -> void:
 	canvas.draw_circle(finger, size, Color(1.0, 1.0, 1.0, 0.22 * fade), true, -1.0, true)
 	canvas.draw_arc(finger, size, 0.0, TAU, 48, Color(INK, 0.5 * fade), 2.0, true)
 	canvas.draw_arc(finger, size + 2.0, 0.0, TAU, 48, Color(1.0, 1.0, 1.0, 0.7 * fade), 1.4, true)
+
+## Two rings, half a breath apart; each grows and fades.
+func _draw_rings(canvas: Control, at: Vector2, radius: float, colour: Color) -> void:
+	for offset: float in [0.0, 0.5]:
+		var phase := fposmod(_hint_time / BREATH_SECONDS + offset, 1.0)
+		canvas.draw_arc(at, radius + 3.0 + phase * 16.0, 0.0, TAU, 64, Color(colour, 0.7 * colour.a * (1.0 - phase) * (1.0 - phase)), 1.6, true)
+
+## A round light that is soft to its edge. The button covers its middle.
+static func _soft_light() -> GradientTexture2D:
+	var gradient := Gradient.new()
+	gradient.offsets = PackedFloat32Array()
+	gradient.colors = PackedColorArray()
+	for step: int in 9:
+		var out := step / 8.0
+		gradient.add_point(lerpf(0.44, 1.0, out), Color(1.0, 1.0, 1.0, 0.62 * (1.0 - out) * (1.0 - out) * (1.0 - out)))
+	var texture := GradientTexture2D.new()
+	texture.gradient = gradient
+	texture.width = 192
+	texture.height = 192
+	texture.fill = GradientTexture2D.FILL_RADIAL
+	texture.fill_from = Vector2(0.5, 0.5)
+	texture.fill_to = Vector2(1.0, 0.5)
+	return texture
 
 ## Draws one opaque round button, as glazed ceramic, and leaves the canvas
 ## in the button's frame for its mark. `pull` moves the button toward a drag

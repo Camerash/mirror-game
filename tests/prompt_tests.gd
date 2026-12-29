@@ -191,6 +191,7 @@ func run() -> void:
 	await frames(2)
 	await check_first_steps()
 	await check_route()
+	await check_bridge()
 	await check_reveal()
 	await check_aperture()
 	await check_turn()
@@ -260,6 +261,15 @@ func check_route() -> void:
 	game.hud.hide_prompt()
 	check_no_empty_cards("Route")
 
+
+## The bridge has no words: the mirror button calls, until the mirror is raised.
+func check_bridge() -> void:
+	await load_stage("res://levels/24_bridge.json")
+	check(game.bar.hint == "mirror", "Bridge: the hint names the mirror button")
+	check(not game.hud._prompt_wanted and not game.hud._prompt.visible, "Bridge: no line of words shows")
+	await press_mirror_button()
+	await direct_settled()
+	check(game.mirror.get("enabled", false) and game.bar.hint == "" and queue_and_active_empty(), "Bridge: raising the mirror ends the hint")
 
 func check_reveal() -> void:
 	await load_stage("res://levels/08_reveal.json")
@@ -384,6 +394,9 @@ func check_prompt_validation() -> void:
 	var empty_text := raw.duplicate(true)
 	empty_text["prompts"] = [{"id": "a", "text": "", "until": "walk"}]
 	check(not Levels.validate(empty_text).is_empty(), "Validation: empty prompt text is rejected")
+	var no_words := raw.duplicate(true)
+	no_words["prompts"] = [{"id": "a", "until": "create", "control": "mirror"}]
+	check(Levels.validate(no_words).is_empty(), "Validation: a prompt without words that names a control is accepted")
 	var unknown_after := raw.duplicate(true)
 	unknown_after["prompts"] = [{"id": "a", "text": "x", "after": "nonsense", "until": "walk"}]
 	check(not Levels.validate(unknown_after).is_empty(), "Validation: an unknown after event is rejected")
@@ -397,4 +410,4 @@ func check_prompt_validation() -> void:
 	for path: String in Game.LEVEL_PATHS:
 		var level: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(path))
 		for prompt: Dictionary in level.get("prompts", []):
-			check(str(prompt["text"]).split(" ", false).size() <= 6, "Validation: the prompt %s of %s has six words or fewer" % [prompt["id"], path.get_file()])
+			check(str(prompt.get("text", "")).split(" ", false).size() <= 6, "Validation: the prompt %s of %s has six words or fewer" % [prompt["id"], path.get_file()])
