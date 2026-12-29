@@ -2197,6 +2197,7 @@ func _process(delta: float) -> void:
 	bar.warm = smoothstep(0.0, 1.0, two_lights.calls) if two_lights.active else 0.0
 	var whole := meeting.active and (meeting.aligned(mirror) or meeting.alone and phase in ["complete", "transition"])
 	two_lights.held = phase == "preview"
+	two_lights.opens = camera.closer > 0.02 and phase != "complete"
 	two_lights.follow(_display_state(), walker.character_visual, meeting, whole, _at_ring_with_mirror_down(), meeting.face, delta)
 	_turn_display(delta)
 	gesture.advance(delta)

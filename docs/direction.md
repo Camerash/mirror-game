@@ -121,15 +121,25 @@ nearest to her, and takes it down.
 - By the rules it takes four changes of the mirror, no fewer, and there is one way
   with four. Trying without a plan takes about 23 on average
   (`tests/meeting_tests.gd` holds the four and the one).
-- What helps to see it, without words: the view starts close at the ring and draws back to her; her steps
-  stay in the snow of the first bridge and are in its image too; it has the only lamp
-  and the middle of its rails is gone. When the mirror stops, a ring of light runs
-  out over the bridges that lead on and over what they are images of. What she can
-  walk to is solid, the rest pale. A faint arch of light stands where the mirror
-  would go if it were raised now, and, while a finger holds it, where else it can go.
+- What helps to see it, without words: the view starts close at the ring and draws
+  back to her. Then a faint arch of light stands where the mirror would go if it were
+  raised now, and, while a finger holds it, where else it can go. Only the first bridge has
+  lamps, and it keeps her steps; so has its image. When the mirror stops, a ring of
+  light runs out over the bridges that lead on and over what they are images of. What
+  she can walk to is solid, the rest pale. Light washes softly over land; bridges go
+  and come.
 
-Not known: whether a person sees by themselves that land stays and bridges do not,
-and thinks of taking the mirror down at far. No one has played it by hand yet.
+An agent that had not seen the stage and was told nothing played it by touches. It was
+at the ring after 10, with none wasted. Its rule after the second touch: "Behind the
+mirror, the real bridges disappear and you get the reflection of the bridges in front
+of it. Islands, trees, slots and the ring never change." At the fifth it had planned
+the rest. The best moment was when that came true, and then that the first bridge is
+the last one. What it missed: it did not know that the mirror can be raised from far
+away (the arch of light is there since then), and there is no tempting wrong way: who
+walks to each new island and presses the button gets through without the rule. That is
+for the next stage. It took the mirror down and raised it again where others slide it.
+
+Not known: whether a person sees the same as quickly. No one has played it by hand yet.
 
 ## What makes a puzzle here
 

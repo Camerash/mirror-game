@@ -226,9 +226,14 @@ the place is drawn up to four times), and how it plays by hand.
   islands would be pale too, as if they were images.
 - She is smaller here (about 50 of 844 points high), so that the whole puzzle is in
   the picture. The mirror is 0.8 of the bridge's (`mirror_size`).
-- The first bridge can be known again in its image: the only lamp, fresh snow that
-  keeps her steps for the whole stage (`steps_stay`; a bridge and its image share
-  them), and no rails in its middle.
+- The first bridge can be known again in its image: only it has lamps, on the two posts
+  where it begins (far from the mirror, or an image would stand right behind its lamp),
+  and fresh snow that keeps her steps for the whole stage (`steps_stay`; a bridge and
+  its image share them).
+- The baked picture of the rock is too soft for its size on the screen: the shader adds
+  cracks, beds and grain (`rock`), a dark foot and a thin edge of ice at the water.
+- An image that glides has no wall where its bridge would meet the land: it ends in
+  light (`ends`).
 - She has no reflection. The ring is whole and lies on its own island.
 - At the ring the morning comes from it over everything (`fill`); no shape changes.
 - No words. A faint arch stands where the mirror would go now, and while a finger

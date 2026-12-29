@@ -43,10 +43,9 @@ ISLANDS = {
 # The bridges start here and go to the left of the map (-x).
 SPANS = [(0.0, 0.0), (0.0, STEP), (-STEP, 2 * STEP)]
 FIRST = 100          # the seed of the first bridge
-# The middle of its rails is gone, on each side: where, and half of it. So her steps
-# on it are seen, and its image is known by it, and by its lamp.
-GONE = {-1: (1.22, 0.27), 1: (1.30, 0.34)}
-LAMP_POST = (STEP - GATE, -1)
+# Only the first bridge has lamps, on the two posts where it begins: its image is
+# known by them. They are far from the mirror, or an image would stand right behind.
+LAMP_POSTS = [(GATE, -1), (GATE, 1)]
 
 
 def rise(y):
@@ -209,13 +208,10 @@ def span(s, t, z, seed, x, y):
     stone = np.minimum(body, paving)
     along = np.maximum(GATE - s, s - STEP + GATE)
     plinth = np.maximum(box((np.abs(at - RAIL), 0.062), (np.abs(z - 0.035), 0.035), r=0.012), along)
-    gone = np.where(side < 0, GONE[-1][1] - np.abs(s - GONE[-1][0]), GONE[1][1] - np.abs(s - GONE[1][0])) + 0.07 * noise(z * 9, x * 9 + 2, y * 3) if seed == FIRST else -9.0
-    rail = np.maximum(np.maximum(box((np.abs(at - RAIL), 0.056), (np.abs(z - 0.305), 0.031), r=0.017), along), gone)
+    rail = np.maximum(box((np.abs(at - RAIL), 0.056), (np.abs(z - 0.305), 0.031), r=0.017), along)
     trim = np.minimum(plinth, rail)
     heap = noise(s * 1.9 + seed, side * 4.0)
-    snow = np.maximum(np.maximum(rail_snow(at - RAIL, z, s + side * 4 + seed, heap, lumps), along + 0.03), gone + 0.02)
-    if seed == FIRST:
-        snow = np.minimum(snow, np.maximum(rail_snow(at - RAIL, z, s + 2, heap, lumps, 0.084), 0.03 - gone))
+    snow = np.maximum(rail_snow(at - RAIL, z, s + side * 4 + seed, heap, lumps), along + 0.03)
     for g in (GATE, STEP - GATE):
         trim = np.minimum(trim, post(s - g, at - RAIL, z, 0.070, 0.38))
         snow = smin(snow, dome(s - g, at - RAIL, z - 0.406, 0.096, 0.050, lumps), 0.012)

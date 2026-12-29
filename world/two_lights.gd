@@ -40,6 +40,7 @@ const MirrorScene := "res://assets/sets/hand_mirror.glb"
 ## `firm` is how real its other side is far from her, where she walks all over it.
 ## `ring_shines` is how much of its own light the ring has where it is small.
 ## `haze` is how much of the morning hangs in the air, beside the bridge's.
+## `ends` is where the images of the bridges end (`ends` in the set's shader).
 ## `steps_stay` is how many seconds her steps lie open.
 ## `snow_by_map`: where the snow takes a step is read from the picture `deep.png`.
 ## `in_water` is how bright the frame's image in the water is.
@@ -52,7 +53,7 @@ const SETS := {
 		"stands": [Rect2(-0.95, 0.0, 1.9, 10.0)]},
 	"isles": {"path": "res://assets/sets/isles/", "land": "res://assets/sets/isles/land/", "drop": 0.0, "length": 1.0, "water": -0.66,
 		"walk": Rect2(-6.0, -6.0, 7.0, 7.0), "dots": 140.0, "dusk": 0.75, "morning": 3.0, "sun": Vector3(0.714, 0.47, -0.714),
-		"morning_reach": Vector3(5.2, 4.0, 7.5), "mirror_size": 0.80, "firm": 0.30, "haze": 0.55, "ring_shines": 1.0, "steps_stay": 1200.0, "snow_by_map": true, "in_water": 0.35,
+		"morning_reach": Vector3(5.2, 4.0, 7.5), "mirror_size": 0.88, "firm": 0.30, "haze": 0.38, "ring_shines": 1.0, "steps_stay": 1200.0, "snow_by_map": true, "in_water": 0.22, "ends": Vector3(2.5, 0.52, 1.98),
 		"stands": [Rect2(-2.0, -0.45, 1.5, 0.9), Rect2(-2.0, -2.95, 1.5, 0.9), Rect2(-4.5, -5.45, 1.5, 0.9)],
 		"lands": [Vector2(0.0, 0.0), Vector2(-2.5, 0.0), Vector2(0.0, -2.5), Vector2(-2.5, -2.5), Vector2(-2.5, -5.0), Vector2(-5.0, -2.5), Vector2(-5.0, -5.0)]},
 }
@@ -151,6 +152,8 @@ const ROUND := 0.26
 var _level := {}
 ## True while she still moves the mirror. The game sets it.
 var held := false
+## True while the view still draws back from the ring to her. The game sets it.
+var opens := false
 ## Breaths of light where the mirror could stand, while she moves it.
 var _stands: Array[MeshInstance3D] = []
 ## How much each of them shows, and where she was a frame ago.
@@ -344,7 +347,7 @@ func show_place(level: Dictionary, ice: Ice) -> void:
 			offer.material_override = _material(StandShader)
 			offer.material_override.render_priority = 1
 			var frame := Rules.frame(level["mirror"]).orthonormalized()
-			offer.transform = Transform3D(frame.scaled(Vector3.ONE * float(_set.get("mirror_size", 1.0))), at)
+			offer.transform = Transform3D(frame.scaled(Vector3.ONE * float(_set.get("mirror_size", 1.0)) * 1.06), at)
 			_place.add_child(offer)
 			_stands.append(offer)
 	_water = ice.material
@@ -414,6 +417,8 @@ func _add_model(path: String, stays: bool, slides: bool) -> void:
 				if kind > 0:
 					material.set_shader_parameter("dusk_light", load(path + "dusk.webp"))
 					material.set_shader_parameter("dusk_scale", _set["dusk"])
+				material.set_shader_parameter("ends", _set.get("ends", Vector3.ZERO))
+				material.set_shader_parameter("rock", stays)
 				material.set_shader_parameter("water", height)
 			copy.material_override = material
 			_place.add_child(copy)
@@ -587,7 +592,7 @@ func _join(her: CharacterVisual, enabled: bool, delta: float) -> void:
 ## the places that are free; while she has it with her and stands still, at the one
 ## where it would stand now, also when that is not where she is.
 func _offer(feet: Vector3, enabled: bool, delta: float) -> void:
-	var rests := feet.distance_to(_her_place) < 0.001 and _open <= 0.0
+	var rests := feet.distance_to(_her_place) < 0.001 and _open <= 0.0 and not opens
 	_her_place = feet
 	var next := Rules.nearest_stand(_level["mirror"], feet)
 	for index: int in _stands.size():

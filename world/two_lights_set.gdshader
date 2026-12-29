@@ -14,6 +14,10 @@ uniform bool reflection = false;
 // 0 what the mirror changes, 1 ground that no mirror changes, and 2 the first again,
 // in the morning that comes at the end of a place.
 uniform int stays = 0;
+uniform bool rock = false;
+// Where the bridges between the islands end, along x: one step from island to island,
+// and the first and the last bit of a bridge in it.
+uniform vec3 ends = vec3(0.0);
 uniform float water = -1.7;
 uniform vec3 mist : source_color = vec3(0.2, 0.26, 0.36);
 // The way to the brightest part of the evening sky.
@@ -89,22 +93,37 @@ void vertex() {
 void fragment() {
 	vec3 at = at_pane(world);
 	int morning = 0;
-	// How far the sun is up here.
+	// How far the sun is up here, and how far it is to the open end of an image.
 	float risen = dawn;
+	float away = 9.0;
+	float moves = 0.0;
 	if (reflection) {
 		morning = in_morning(world, CAMERA_POSITION_WORLD, FRAGCOORD.xy);
 		if (stays == 0 && land_parts > 0 && off_land(world.xz) < -0.10) {
 			// The ground that stays has the place.
 			discard;
 		}
+		if (stays == 0 && ends.x > 0.0) {
+			// An image that glides has no wall where its bridge would meet the land:
+			// it begins in light.
+			float along = mod(-here.x, ends.x);
+			away = min(along - ends.y, ends.z - along) + (noise31(here * 14.0) - 0.5) * 0.10;
+			away = mix(away, 9.0, 1.0 - smoothstep(0.02, 0.10, off_land(world.xz)));
+			if (away * 16.0 < grain_at(FRAGCOORD.xy)) {
+				discard;
+			}
+		}
 		if (stays > 0) {
 			// Only the light changes on what stays, so it goes softly over it.
 			float inside = come_at(at, world);
 			bool comes = inside * EDGE > grain_at(FRAGCOORD.xy);
 			if (morning == 0) {
-				risen *= smoothstep(0.0, 1.5, inside);
+				moves = smoothstep(0.0, 1.5, inside);
+				risen *= moves;
 			} else if (morning == 2) {
-				risen *= smoothstep(0.0, 1.2, behind_edge(at, world));
+				moves = smoothstep(0.0, 1.2, behind_edge(at, world));
+				// It has no hard edge where the mirror divides the land.
+				risen *= moves * smoothstep(0.0, 0.8, at.z);
 			}
 			morning = stays == 1 ? (morning > 0 || comes ? max(morning, 1) : 0) : (morning == 0 && comes ? 1 : 0);
 		}
@@ -154,6 +173,16 @@ void fragment() {
 		}
 	}
 	float snow = clamp(white.x * 1.4 - 0.2, 0.0, 1.0);
+	if (rock) {
+		// Grown rock: dark cracks, beds and grain, finer than its picture has them.
+		float bare = (1.0 - smoothstep(0.10, 0.55, white.x)) * (1.0 - smoothstep(-0.05, 0.02, world.y));
+		vec3 beds = here * vec3(3.1, 7.5, 3.1) + noise31(here * 3.0) * 1.6;
+		float crack = min(abs(noise31(beds) - 0.5), abs(noise31(here * vec3(6.5, 3.2, 6.5) + 7.0) - 0.5) * 1.5);
+		float worn_ = 0.80 + 0.45 * noise31(here * vec3(34.0, 52.0, 34.0));
+		seen *= mix(1.0, worn_ * mix(0.42, 1.0, smoothstep(0.0, 0.055, crack)), bare);
+		// It is grey, also in the sun.
+		seen = mix(seen, dot(seen, vec3(0.30, 0.50, 0.20)) * (reflection ? vec3(1.16, 0.98, 0.80) : vec3(0.90, 1.0, 1.18)), bare * 0.55);
+	}
 	float takes = white.z;
 	if (by_map) {
 		takes = texture(deep_map, (here.xz - prints_at.xy) / prints_at.zw).r * (1.0 - smoothstep(0.10, 0.13, abs(here.y))) * snow;
@@ -209,15 +238,28 @@ void fragment() {
 	surface *= sign(dot(surface, eye));
 	if (dot(surface, up) < -0.15) {
 		seen = (reflection ? vec3(0.300, 0.205, 0.135) : vec3(0.070, 0.082, 0.110)) * (0.80 + 0.40 * noise31(vec3(SCREEN_UV * 60.0, 1.0)));
+		if (reflection && stays == 0 && land_parts > 0) {
+			// An image on its way is full of light.
+			seen = mix(vec3(0.92, 0.68, 0.44), seen, clamp(sure * 1.2, 0.0, 1.0));
+		}
 	}
 	// The foot of the place goes into the mist on the water.
-	float low = in_glass && reflection ? 0.0 : 1.0 - smoothstep(water, water + 0.75, world.y + (noise31(world * 2.5 + vec3(TIME * 0.05, 0.0, 0.0)) - 0.5) * 0.35);
+	float low = in_glass && reflection ? 0.0 : 1.0 - smoothstep(water, water + (by_map ? 0.42 : 0.75), world.y + (noise31(world * 2.5 + vec3(TIME * 0.05, 0.0, 0.0)) - 0.5) * 0.35);
 	float warmth = stays > 0 ? risen : 1.0;
 	vec3 air = reflection ? mix(mist, morning_color * vec3(0.62, 0.50, 0.46), 0.75 * warmth) : mist;
-	seen = mix(seen, air, low * (morning == 2 ? 0.25 : 0.62));
+	seen = mix(seen, air, low * (morning == 2 ? 0.25 : 0.62) * (by_map ? 0.5 : 1.0));
+	if (by_map) {
+		// Rock and stone are darker than the snow on them, also far away.
+		seen *= mix(vec3(0.70, 0.72, 0.76), vec3(1.0), clamp(white.x * 1.6, 0.0, 1.0));
+	}
 	// Where its foot is in the picture it is wet and goes down into dark water.
-	float wet = by_map ? 1.0 - smoothstep(water + 0.02, water + 0.27, world.y) : 0.0;
-	seen = mix(seen, mix(vec3(0.018, 0.029, 0.048), vec3(0.085, 0.062, 0.056), reflection ? warmth : 0.0), wet * 0.92);
+	float wet = by_map ? 1.0 - smoothstep(water + 0.02, water + 0.34, world.y + (noise31(world * 6.0) - 0.5) * 0.16) : 0.0;
+	seen = mix(seen, mix(vec3(0.007, 0.012, 0.021), vec3(0.045, 0.030, 0.026), reflection ? warmth : 0.0), wet * 0.90);
+	if (rock) {
+		// A thin, broken edge of ice where it stands in the water.
+		float ice = 1.0 - smoothstep(0.012, 0.034, abs(world.y - water - 0.012 - 0.03 * noise31(world * 5.0)));
+		seen = mix(seen, mix(vec3(0.15, 0.21, 0.31), vec3(0.50, 0.38, 0.28), reflection ? warmth : 0.0), ice * smoothstep(0.25, 0.60, noise31(world * 3.1 + 4.0)) * 0.8);
+	}
 	if (morning == 2) {
 		// The memory is thin: the dusk behind it shows through, less near the
 		// glass, where its light still warms the stone.
@@ -234,11 +276,11 @@ void fragment() {
 			seen += morning_color * (stays == 1 ? 0.0 : 1.3) * exp(-behind_edge(at, world) * 6.0);
 		}
 	}
-	if (reflection && stays > 0 && risen < dawn) {
-		// The light is brightest where it comes to.
-		seen += seen * morning_color * 0.9 * risen * (dawn - risen) * 4.0;
-	}
+	// The light is brightest where it comes to.
+	seen += seen * morning_color * 3.6 * moves * (1.0 - moves);
+	seen += morning_color * 0.9 * exp(-max(away, 0.0) * 9.0);
 	float lights = stays == 0 ? echo_at(world, reflection) : 0.0;
-	seen = mix(seen, (seen * 0.7 + 0.42) * vec3(1.45, 0.86, 0.36), lights * 0.72);
+	// It keeps the shape of the stone and the snow.
+	seen = mix(seen, seen * vec3(2.3, 1.62, 0.92) + vec3(0.20, 0.115, 0.035), lights * 0.85);
 	ALBEDO = film(seen);
 }

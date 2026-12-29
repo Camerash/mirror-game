@@ -45,14 +45,12 @@ def balusters():
         a, b = lathe(shape, (x, y, 0.0), 14)
         f.extend(tuple(i + len(v) for i in q) for q in b)
         v.extend(a)
-    for number, (px, py) in enumerate(sculpt.SPANS):
+    for px, py in sculpt.SPANS:
         for side in (-1, 1):
             first, last = sculpt.GATE + 0.125, sculpt.STEP - sculpt.GATE - 0.125
             many = int(round((last - first) / 0.125))
             for i in range(many + 1):
                 at = first + (last - first) * i / many
-                if number == 0 and abs(at - sculpt.GONE[side][0]) < sculpt.GONE[side][1] + 0.03:
-                    continue
                 put(px - at, py - side * sculpt.RAIL)
     obj = mesh_object("Balusters", v, f)
     attribute(obj, "snow", np.zeros(len(v)))
@@ -99,5 +97,4 @@ _bridge.stone_and_snow = stone_and_snow
 def everything(path):
     if sculpt.PART == "land":
         return [sculpted(path)]
-    at, side = sculpt.LAMP_POST
-    return [sculpted(path), balusters()] + lamp_at(-at, -side * sculpt.RAIL)
+    return [sculpted(path), balusters()] + [part for at, side in sculpt.LAMP_POSTS for part in lamp_at(-at, -side * sculpt.RAIL)]
