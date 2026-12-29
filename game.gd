@@ -74,6 +74,10 @@ const BESIDE := 0.8
 ## this long, and this much longer for each unit.
 const GLIDE_SECONDS := 0.28
 const GLIDE_UNIT_SECONDS := 0.16
+## Once she stands at the ring, the glass comes to her after this long, and takes
+## this long for it.
+const COMES_AFTER := 0.7
+const COMES_SECONDS := 1.9
 ## A turn or a tilt moves like a large, heavy structure (owner, 2026-11-23):
 ## it gathers speed at TURN_ACCELERATION (radians per second per second),
 ## goes at most TURN_SPEED (radians per second), and slows to a stop on its
@@ -128,10 +132,12 @@ const LEVEL_PATHS: Array[String] = PUZZLE_PATHS + ["res://levels/02_partial_cut.
 	"res://levels/12_block_gallery.json",
 	# On trial (owner, 2026-12-28): one stage made as a place, not yet in the
 	# play order.
-	"res://levels/16_bridge.json"] + MEET_PATHS
+	"res://levels/16_bridge.json"] + DRAWN_PATHS + MEET_PATHS
 ## On trial (owner, 2026-12-28, `docs/direction.md`): the places where she meets
-## her sister. They follow each other; `--meet` starts the app at the first.
-const MEET_PATHS: Array[String] = ["res://levels/24_bridge.json", "res://levels/25_landings.json", "res://levels/20_halfway.json", "res://levels/22_the_corner.json", "res://levels/23_the_turn.json"]
+## her sister. Those drawn in the two lights go round, because they have no end
+## yet; `--meet` starts the app at the first. The older three are rough shapes.
+const DRAWN_PATHS: Array[String] = ["res://levels/24_bridge.json", "res://levels/25_landings.json"]
+const MEET_PATHS: Array[String] = ["res://levels/20_halfway.json", "res://levels/22_the_corner.json", "res://levels/23_the_turn.json"]
 
 var level: Dictionary = {}
 var level_index := 0
@@ -426,6 +432,10 @@ func load_level(index: int) -> bool:
 		status = "This level could not be loaded."
 		return false
 	_cancel_manipulation()
+	if _closer_motion and _closer_motion.is_valid():
+		_closer_motion.kill()
+	camera.closer = 0.0
+	_at_ring_for = 0.0
 	level = loaded
 	_clear_answer()
 	level["mirror"] = MirrorRules.normalized(level["mirror"])
@@ -562,6 +572,8 @@ func _physics_process(delta: float) -> void:
 	walker.paused = phase != "play"
 	if phase != "play":
 		return
+	_find_sure_ground()
+	_let_the_glass_come(delta)
 	if can_edit() != edit_available:
 		_refresh()
 	_track_fall(delta)
@@ -580,6 +592,8 @@ func _physics_process(delta: float) -> void:
 		if meeting.active and walker.character_visual != null:
 			# She holds her hand up to the glass, and so does her sister.
 			walker.character_visual.play_action("Reach")
+			if MirrorRules.has_stands(mirror):
+				_come_closer(meeting.goal + Vector3.UP * 0.7)
 		var is_final := _next_index() < 0
 		status = "The end of the tutorial so far." if is_final else "A new way through. You reached the goal."
 		if is_final:
@@ -641,6 +655,16 @@ func _lean_camera(afar: float) -> void:
 	Motion.blend(self, func(weight: float) -> void:
 		camera.afar = lerpf(start, afar, weight)
 		camera.refresh(), "transition")
+
+## Where the two are small in the picture, the view comes to them as they meet.
+var _closer_motion: Tween
+func _come_closer(to: Vector3) -> void:
+	camera.closer_to = to
+	_closer_motion = create_tween().set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+	_closer_motion.tween_method(func(weight: float) -> void:
+		camera.closer = weight
+		camera.refresh(), 0.0, 1.0, CLOSER_SECONDS)
+const CLOSER_SECONDS := 4.2
 
 ## At the start of a stage she looks the stage's starting way, so a mirror
 ## that is raised before she walks stands across that way. She turns to it
@@ -769,6 +793,9 @@ func _can_advance() -> bool:
 
 ## The place after this one in its own play order, or -1 after the last.
 func _next_index() -> int:
+	var drawn := DRAWN_PATHS.find(LEVEL_PATHS[level_index])
+	if drawn >= 0:
+		return LEVEL_PATHS.find(DRAWN_PATHS[(drawn + 1) % DRAWN_PATHS.size()])
 	var order := MEET_PATHS if LEVEL_PATHS[level_index] in MEET_PATHS else PUZZLE_PATHS
 	var at := order.find(LEVEL_PATHS[level_index])
 	return LEVEL_PATHS.find(order[at + 1]) if at >= 0 and at + 1 < order.size() else -1
@@ -1407,7 +1434,7 @@ func _follow_target(target: Dictionary, tick := true) -> void:
 		bar.tick()
 	_animate_display(target, KNOB_FOLLOW_SECONDS if held else 0.10)
 
-func _animate_display(target: Dictionary, seconds: float, finished := Callable()) -> void:
+func _animate_display(target: Dictionary, seconds: float, finished := Callable(), ease_ := Tween.EASE_OUT) -> void:
 	if display_motion and display_motion.is_valid():
 		display_motion.kill()
 	var initial := _display_state().duplicate(true)
@@ -1423,7 +1450,7 @@ func _animate_display(target: Dictionary, seconds: float, finished := Callable()
 	if turning:
 		turn_finished = finished
 		return
-	display_motion = create_tween().set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
+	display_motion = create_tween().set_trans(Tween.TRANS_SINE).set_ease(ease_)
 	display_motion.tween_method(func(weight: float) -> void:
 		display_preview = Targets.interpolate(initial, target, weight)
 		display_basis = MirrorRules.frame(display_preview)
@@ -1791,6 +1818,7 @@ func _commit_world() -> void:
 	_draw_hidden(mirror)
 	world.draw_hover(PackedVector3Array())
 	navigation.rebuild(solids)
+	_sure_waits = true
 	world.draw_route(PackedVector3Array())
 	settle_frames = 2
 
@@ -2363,6 +2391,8 @@ func _walk_at(point: Vector2) -> void:
 	elif not request_walk(target):
 		if not two_lights.active:
 			hud.show_hint("There is no connected path.")
+		else:
+			two_lights.look_to(target)
 		if phase == "play":
 			world.flash_unreachable(target)
 	world.draw_hover(PackedVector3Array())
@@ -2375,7 +2405,10 @@ func _floor_point(point: Vector2) -> Variant:
 		if not MirrorRules.has_stands(level["mirror"]):
 			return under if Geometry.walkable(navigation.nearest_walkable(under), solids) else null
 		var near := navigation.nearest_walkable(under, BESIDE)
-		return near if Geometry.walkable(near, solids) else null
+		if Geometry.walkable(near, solids):
+			return near
+		# A finger on the glass means the mirror: she goes and stands before it.
+		return meeting.spot_of(mirror["pivot"]) if mirror.get("enabled", false) and two_lights.on_glass(camera.project_ray_origin(point), camera.project_ray_normal(point)) else null
 	var query := PhysicsRayQueryParameters3D.create(camera.project_ray_origin(point),
 		camera.project_ray_origin(point) + camera.project_ray_normal(point) * 100, 1)
 	var hit := get_world_3d().direct_space_state.intersect_ray(query)
@@ -2517,12 +2550,59 @@ func _finish_drag() -> void:
 	_finish_kind = "move"
 	_animate_display(display_target, 0.10, _translation_finished)
 
-func _glide_to(stand: Vector3) -> void:
+## At the ring there is nothing left to solve, so the mirror comes to her by
+## itself, if a way leads it there.
+var _at_ring_for := 0.0
+func _let_the_glass_come(delta: float) -> void:
+	if not MirrorRules.has_stands(level["mirror"]) or not mirror.get("enabled", false) or not walker.route.is_empty() \
+			or not meeting.at_ring(walker.position) or meeting.met(mirror, walker.position) or not can_edit() or _manipulating() or gesture.active:
+		_at_ring_for = 0.0
+		return
+	_at_ring_for += delta
+	var from: Vector3 = mirror["pivot"]
+	if _at_ring_for < COMES_AFTER or not MirrorRules.ways(mirror).any(func(way: PackedVector3Array) -> bool:
+			return (way[0].is_equal_approx(from) and way[1].is_equal_approx(meeting.goal)) or (way[1].is_equal_approx(from) and way[0].is_equal_approx(meeting.goal))):
+		return
+	_begin_slide(Vector2.ZERO, false)
+	if not dragging:
+		return
+	dragging = false
+	_glide_to(meeting.goal, COMES_SECONDS, Tween.EASE_IN_OUT)
+	_direct_apply = true
+	_direct_event = ""
+
+## Beyond the mirror, what she can walk to is real and the rest a memory
+## (`TwoLights.sure_ground`). It is found once after each change.
+var _sure_waits := false
+func _find_sure_ground() -> void:
+	if not _sure_waits or not two_lights.active or not navigation.ready() or not walker.is_on_floor():
+		return
+	_sure_waits = false
+	var found: Array[Rect2] = []
+	if mirror.get("enabled", false) and MirrorRules.has_stands(mirror):
+		var n := MirrorRules.normal(mirror).normalized()
+		for solid: Dictionary in level["originals"]:
+			var box := Geometry.box(solid)
+			var middle := Vector3(box.get_center().x, 0.0, box.get_center().z)
+			var out := n.dot(middle - (mirror["pivot"] as Vector3))
+			if out > 0.01:
+				continue
+			var there := middle - n * 2.0 * out
+			if not navigation.route(walker.position, there).is_empty():
+				# At 45 degrees its length and its width change places.
+				found.append(Rect2(there.x - box.size.z * 0.5, there.z - box.size.x * 0.5, box.size.z, box.size.x).grow(SURE_ROUND))
+	two_lights.sure_ground = found
+	two_lights.ring_lies = Geometry.walkable(meeting.goal, solids)
+const SURE_ROUND := 0.26
+
+func _glide_to(stand: Vector3, seconds := 0.0, ease_ := Tween.EASE_OUT) -> void:
 	var target := preview.duplicate(true)
 	target["pivot"] = stand
 	translating_settle = true
 	_finish_kind = "move"
-	_animate_display(MirrorRules.sync(target), GLIDE_SECONDS + GLIDE_UNIT_SECONDS * (_display_state()["pivot"] as Vector3).distance_to(stand), _glided)
+	if seconds <= 0.0:
+		seconds = GLIDE_SECONDS + GLIDE_UNIT_SECONDS * (_display_state()["pivot"] as Vector3).distance_to(stand)
+	_animate_display(MirrorRules.sync(target), seconds, _glided, ease_)
 
 ## The glass that stops elsewhere on the line of the ring, while she waits at the
 ## ring, goes on along its own plane to her: nothing else changes by that.

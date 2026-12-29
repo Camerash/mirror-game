@@ -8,6 +8,13 @@ extends SubViewport
 
 const DOTS := 240.0
 const MOST := 72
+## Where they stay, there are more of them.
+const MOST_STAY := 260
+## Seen from far, they are drawn this much larger, and a furrow joins them, as
+## small legs leave one in deep snow: its width, and how deep it is.
+const FAR_SIZE := 1.45
+const FURROW := [[0.200, 0.22], [0.150, 0.42], [0.095, 0.62]]
+const FURROW_STEP := 0.42
 ## A step lies open this long, and is filled over the time after that.
 const OPEN_SECONDS := 9.0
 const FILL_SECONDS := 26.0
@@ -17,6 +24,7 @@ const SIZE := Vector2(0.066, 0.112)
 var place := Rect2()
 ## The dots for one unit of it.
 var dots := DOTS
+var open_seconds := OPEN_SECONDS
 var _steps: Array[Dictionary] = []
 var _paper := Node2D.new()
 var _since := 0.0
@@ -31,8 +39,9 @@ func _init() -> void:
 	_paper.draw.connect(_draw_steps)
 	add_child(_paper)
 
-func show_place(area: Rect2, dots_ := DOTS) -> void:
+func show_place(area: Rect2, dots_ := DOTS, open_seconds_ := OPEN_SECONDS) -> void:
 	place = area
+	open_seconds = open_seconds_
 	dots = dots_
 	size = Vector2i(area.size * dots * Vector2(2.0, 1.0))
 	_steps.clear()
@@ -42,7 +51,7 @@ func show_place(area: Rect2, dots_ := DOTS) -> void:
 func press(at: Vector2, way: Vector2, left: bool, beyond: bool) -> void:
 	if not place.has_point(at) or way == Vector2.ZERO:
 		return
-	if _steps.size() >= MOST:
+	if _steps.size() >= (MOST if open_seconds <= OPEN_SECONDS else MOST_STAY):
 		_steps.pop_front()
 	_steps.append({"at": at, "way": way.angle() + PI * 0.5, "left": left, "beyond": beyond, "age": 0.0})
 	_renew()
@@ -52,7 +61,7 @@ func _process(delta: float) -> void:
 		return
 	for step: Dictionary in _steps:
 		step["age"] += delta
-	while not _steps.is_empty() and _steps[0]["age"] >= OPEN_SECONDS + FILL_SECONDS:
+	while not _steps.is_empty() and _steps[0]["age"] >= open_seconds + FILL_SECONDS:
 		_steps.pop_front()
 	# They fill slowly, so a few pictures in a second are enough.
 	_since += delta
@@ -67,14 +76,29 @@ func _renew() -> void:
 func _draw_steps() -> void:
 	if _sole == null:
 		_sole = _make_sole()
+	var far := open_seconds > OPEN_SECONDS
+	if far:
+		for band: Array in FURROW:
+			for index: int in range(1, _steps.size()):
+				var a := _steps[index - 1]
+				var b := _steps[index]
+				if a["beyond"] == b["beyond"] and (a["at"] as Vector2).distance_to(b["at"]) < FURROW_STEP:
+					var from := _on_paper(a)
+					var to := from.lerp(_on_paper(b), smoothstep(-0.02, 0.10, b["age"]))
+					var ink := Color(band[1], 0.10, 1.0, 1.0)
+					_paper.draw_line(from, to, ink, float(band[0]) * dots, true)
+					_paper.draw_circle(to, float(band[0]) * dots * 0.5, ink, true, -1.0, true)
 	for step: Dictionary in _steps:
-		var left := 1.0 - smoothstep(0.0, FILL_SECONDS, float(step["age"]) - OPEN_SECONDS)
+		var left := 1.0 - smoothstep(0.0, FILL_SECONDS, float(step["age"]) - open_seconds)
 		# It comes down in a moment, not at once.
 		left *= smoothstep(-0.02, 0.10, step["age"])
-		var turn := Transform2D(step["way"], (step["at"] - place.position + (Vector2(place.size.x, 0.0) if step["beyond"] else Vector2.ZERO)) * dots)
+		var turn := Transform2D(step["way"], _on_paper(step))
 		_paper.draw_set_transform_matrix(turn.scaled_local(Vector2(1.0 if step["left"] else -1.0, 1.0)))
-		var sole := SIZE * dots * 1.5
+		var sole := SIZE * dots * 1.5 * (FAR_SIZE if far else 1.0)
 		_paper.draw_texture_rect(_sole, Rect2(-sole * 0.5, sole), false, Color(left, left, 1.0, 1.0))
+
+func _on_paper(step: Dictionary) -> Vector2:
+	return (step["at"] - place.position + (Vector2(place.size.x, 0.0) if step["beyond"] else Vector2.ZERO)) * dots
 
 ## The sole of her boot: round before, a narrow middle, a round heel.
 static func _make_sole() -> ImageTexture:

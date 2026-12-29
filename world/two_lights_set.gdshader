@@ -33,6 +33,10 @@ varying flat float gust;
 // Her steps in the snow from above (`SnowPrints`), and the ground it shows.
 uniform sampler2D prints : filter_linear, repeat_disable;
 uniform vec4 prints_at = vec4(0.0, 0.0, 1.0, 1.0);
+// Where the snow takes a step, seen from above, for a place whose smooth snow has
+// too few points to say it (`"snow_by_map"`).
+uniform sampler2D deep_map : hint_default_black, filter_linear, repeat_disable;
+uniform bool by_map = false;
 
 // The steps at a point of the ground. The other side shows those of this side,
 // as a reflection does, and those that were made over there.
@@ -130,6 +134,10 @@ void fragment() {
 		}
 	}
 	float snow = clamp(white.x * 1.4 - 0.2, 0.0, 1.0);
+	float takes = white.z;
+	if (by_map) {
+		takes = texture(deep_map, (here.xz - prints_at.xy) / prints_at.zw).r * (1.0 - smoothstep(0.10, 0.13, abs(here.y))) * snow;
+	}
 	if (snow > 0.02) {
 		vec3 sun = reflection ? normalize(sun_way) : normalize(dusk_way);
 		vec4 step_ = vec4(0.0);
@@ -139,7 +147,7 @@ void fragment() {
 		vec2 q = (here.xz - prints_at.xy) / prints_at.zw;
 		if (abs(q.x - 0.5) < 0.5 && abs(q.y - 0.5) < 0.5 && up.y > 0.4) {
 			// Only deep snow takes a step, not the bit that lies between stones.
-			float deep = white.z;
+			float deep = takes;
 			step_ = steps_at(q) * deep;
 			vec2 dots = 1.3 / (vec2(textureSize(prints, 0)) * vec2(0.5, 1.0));
 			float high = pressed(q);
@@ -159,7 +167,9 @@ void fragment() {
 			seen = mix(seen, bright * vec3(0.70, 0.92, 1.50), snow * (1.0 - lit) * 0.88 * dawn);
 		}
 		// In a step it is darker and bluer; its rim is thin and lets light through.
-		seen *= mix(vec3(1.0), reflection ? vec3(0.34, 0.38, 0.58) : vec3(0.40, 0.48, 0.62), shaded * snow);
+		vec3 sunk = reflection ? vec3(0.34, 0.38, 0.58) : vec3(0.40, 0.48, 0.62);
+		// Where the place is small in the picture they are darker, to be seen at all.
+		seen *= mix(vec3(1.0), by_map ? sunk * sunk * 1.15 : sunk, (by_map ? max(shaded, step_.r * 0.85) : shaded) * snow);
 		vec3 through = reflection ? vec3(0.85, 0.44, 0.24) * dawn : vec3(0.06, 0.10, 0.17);
 		float behind = clamp(0.55 - 0.55 * dot(n, sun), 0.0, 1.0);
 		seen += through * snow * (white.y * (0.10 + 0.34 * behind) + step_.g * 0.04);
@@ -170,7 +180,7 @@ void fragment() {
 		// Its wisps bend, as the wind does.
 		wind.y += (texture(noises, vec2(wind.x * 0.30 - TIME * 0.05, wind.y * 0.22)).r - 0.5) * 0.34;
 		float runs = texture(noises, vec2(wind.x * 0.34 - TIME * 0.075, wind.y * 0.95)).r * texture(noises, vec2(wind.x * 0.75 - TIME * 0.17, wind.y * 2.3 + 0.4)).g;
-		seen += (reflection ? vec3(0.95, 0.72, 0.50) * dawn : vec3(0.42, 0.52, 0.70)) * smoothstep(0.12, 0.80, runs) * white.z * (0.06 + 0.18 * gust) * (reflection ? 0.25 + 0.75 * lit : 1.0);
+		seen += (reflection ? vec3(0.95, 0.72, 0.50) * dawn : vec3(0.42, 0.52, 0.70)) * smoothstep(0.12, 0.80, runs) * takes * (0.06 + 0.18 * gust) * (reflection ? 0.25 + 0.75 * lit : 1.0);
 	}
 	seen += morning_color * 0.35 * tap.w * exp(-pow((distance(world, tap.xyz) - (1.0 - tap.w) * 0.32) * 26.0, 2.0));
 	// Where the mirror cuts through stone, the inside of the far wall is seen: it
@@ -195,7 +205,10 @@ void fragment() {
 			// The water keeps less of it, and stays dark.
 			seen = seen * vec3(0.62, 0.56, 0.56) * (1.0 - smoothstep(0.2, 1.3, at.z)) + vec3(0.020, 0.028, 0.045);
 		} else {
-			seen = mix(thin, seen, made_real(at));
+			// Where the two meet, all the rest goes back into the light.
+			seen = mix(thin, seen, max(made_real(at), sure_at(world)) * (1.0 - 0.75 * met * smoothstep(0.6, 2.4, length(at - her_now))));
+			// While the place moves, what comes past her is only mist.
+			seen = mix(seen, morning_color * vec3(0.50, 0.44, 0.44), 0.72 * unsettled * (1.0 - smoothstep(0.22, 0.62, length((at - her_now) * vec3(1.0, 0.55, 1.0)))));
 			// Where the morning is still coming, it is all light.
 			seen += morning_color * 1.3 * exp(-behind_edge(at, world) * 6.0);
 		}

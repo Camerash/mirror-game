@@ -88,7 +88,7 @@ func _ready() -> void:
 	for argument: String in OS.get_cmdline_user_args():
 		if argument.get_slice("=", 0) == "--meet":
 			var place := "res://levels/%s.json" % argument.get_slice("=", 1)
-			game.start_stage = Game.LEVEL_PATHS.find(place if place in Game.MEET_PATHS else Game.MEET_PATHS[0])
+			game.start_stage = Game.LEVEL_PATHS.find(place if place in Game.DRAWN_PATHS + Game.MEET_PATHS else Game.DRAWN_PATHS[0])
 	# The game plays with the direct mirror controls; the gear's debug panel
 	# can switch back to the classic editor to compare.
 	game.direct_controls = true

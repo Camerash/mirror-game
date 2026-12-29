@@ -31,6 +31,11 @@ var busy := false
 var initialized := false
 ## The title's view: 0 is play, 1 is the stage seen from far above.
 var afar := 0.0
+## How far the view has come nearer to `closer_to` (0 to 1), along its own line:
+## its angle and its lens stay.
+var closer := 0.0
+var closer_to := Vector3.ZERO
+const CLOSER_SIZE := 0.60
 ## The title's slow sway about the stage, in radians, scaled by `afar`.
 var drift := 0.0
 ## The verb for the next fit only, when it is not a settle: moving on between
@@ -137,6 +142,11 @@ func refresh() -> void:
 
 func _apply_pose(angle: float, height: float) -> void:
 	var pose := _pose(angle, height)
+	if closer > 0.0:
+		var view_basis: Basis = pose["basis"]
+		var off := view_basis.inverse() * (closer_to - (pose["position"] as Vector3))
+		pose["position"] += (view_basis.x * off.x + view_basis.y * off.y) * closer * 0.72
+		pose["size"] *= lerpf(1.0, CLOSER_SIZE, closer)
 	_apply(pose["position"], pose["basis"], pose["size"])
 
 func _pose(angle: float, fixed_size := 0.0, stage_bounds: Variant = null, area: Variant = null, content: Variant = null) -> Dictionary:

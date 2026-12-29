@@ -1,15 +1,22 @@
 shader_type spatial;
-render_mode unshaded, blend_mix, cull_disabled, depth_draw_never, depth_test_disabled, shadows_disabled;
+render_mode unshaded, blend_mix, cull_disabled, depth_draw_never, shadows_disabled;
 // The ring where the mirror hides it: a thin gold line in the morning air, so
-// that the place she wants to reach is never lost. Nothing covers it: it is the
-// near half, and only kerbs and snow lie before it.
+// that the place she wants to reach is never lost.
 #include "res://world/two_lights.gdshaderinc"
 
 uniform float ice_time = 0.0;
+// Whether ground lies under it now.
+uniform float lies = 1.0;
+// Kerbs and snow do not cover it, but posts and she do.
+const float NEARER = 0.22;
 varying vec3 world;
 
 void vertex() {
 	world = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
+	vec3 seen = (VIEW_MATRIX * vec4(world, 1.0)).xyz;
+	POSITION = PROJECTION_MATRIX * vec4(seen, 1.0);
+	vec4 near = PROJECTION_MATRIX * vec4(seen * (1.0 - NEARER / length(seen)), 1.0);
+	POSITION.z = near.z / near.w * POSITION.w;
 }
 
 void fragment() {
@@ -19,5 +26,5 @@ void fragment() {
 	}
 	float shimmer = 0.75 + 0.25 * sin(ice_time * 1.3 + world.x * 5.0);
 	ALBEDO = vec3(1.0, 0.64, 0.18);
-	ALPHA = 0.70 * shimmer * clamp(behind_edge(at, world) * 2.0, 0.0, 1.0);
+	ALPHA = mix(0.38, 0.70, lies) * (1.0 - 0.6 * unsettled) * shimmer * clamp(behind_edge(at, world) * 2.0, 0.0, 1.0);
 }

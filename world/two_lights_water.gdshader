@@ -73,7 +73,8 @@ void fragment() {
 	vec3 at = at_pane(world);
 	float under = darkness(p, ripples);
 	if (at.z > 0.0) {
-		under = max(under, darkness(other.xz, ripples) * smoothstep(0.0, 1.2, front - at.z));
+		// What stands there without the mirror is not there now, nor its shade.
+		under = mix(under, darkness(other.xz, ripples), smoothstep(0.0, 1.2, front - at.z));
 	}
 	dusk *= mix(vec3(1.0), vec3(0.40, 0.42, 0.48), under);
 

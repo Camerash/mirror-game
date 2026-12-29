@@ -38,7 +38,12 @@ LANDINGS = {
 }
 # From where, which way, and whether it still stands.
 SPANS = [((0.0, 0.0), L_, True), ((-STEP, STEP), U, True),
-         ((-STEP, 0.0), U, False), ((-STEP, STEP), D, False), ((-STEP, 2 * STEP), L_, False), ((-2 * STEP, STEP), U, False)]
+         ((-STEP, 0.0), U, False), ((-STEP, STEP), D, False), ((-STEP, 2 * STEP), L_, False)]
+NO_RAIL = ((-STEP, 0.0), U, 1)   # it fell with its bridge: its image would stand before her at the ring
+FIRST = 100          # the seed of the first bridge
+# The middle of its rails is gone, on each side: where, and half of it. So her steps
+# on it are seen, and its image is known by it.
+GONE = {-1: (1.22, 0.27), 1: (1.30, 0.34)}
 STUB = 0.80          # where a fallen bridge ends
 LAMPS = [(-STEP - EDGE + 0.01, -EDGE + 0.01), (-STEP + EDGE - 0.01, 2 * STEP + EDGE - 0.01)]
 CORNER = 0.492        # the posts at the left and right corners
@@ -62,6 +67,8 @@ def gates(at, way, whole):
         own = [(near[0][0] + p[0], near[0][1] + p[1]) for group in posts_of(near) for p in group]
         for side in (-1, 1):
             here = (at[0] + way[0] * s - way[1] * side * RAIL, at[1] + way[1] * s + way[0] * side * RAIL)
+            if (at, way, side) == NO_RAIL:
+                continue
             if all(math.dist(here, p) > 0.27 for p in own):
                 out.append((s, side))
     return out
@@ -71,6 +78,8 @@ def rail_ends(at, way, whole, side):
     """Where the rail of a bridge starts and stops on one side."""
     have = gates(at, way, whole)
     first = GATE if (GATE, side) in have else PIER - 0.02
+    if (at, way, side) == NO_RAIL:
+        return first, first - 1.0
     if not whole:
         return first, STUB - 0.12 + 0.07 * side
     return first, STEP - (GATE if (STEP - GATE, side) in have else PIER - 0.02)
@@ -124,7 +133,8 @@ def landing(u, v, z, seed, kerbs, walls, opens, x, y):
     wall = box((au, PIER + foot), (av, PIER + foot), r=0.03) - relief
     body = np.maximum(smax(wall, z + 0.03, 0.02), WATER - 0.35 - z)
     e_s, _ = bricks(along + side * 0.23, z * 0 + 0.5, 0.42, 1.0, seed + 60, 0.1)
-    course = box((np.abs(m - PIER + 0.01), 0.115), (np.abs(z + 0.065), 0.045), r=0.015) + 0.012 * (1 - smooth(0, 0.014, e_s)) + rough * 0.008
+    tip = (au + av - 1.24) * 0.7     # no thin corners
+    course = np.maximum(box((np.abs(m - PIER + 0.01), 0.115), (np.abs(z + 0.065), 0.045), r=0.015), tip) + 0.012 * (1 - smooth(0, 0.014, e_s)) + rough * 0.008
     body = np.minimum(body, course)
     # The paving runs round, and one pale stone lies across it where the mirror stands.
     far, right = (v - u) / math.sqrt(2), (u + v) / math.sqrt(2)
@@ -159,10 +169,10 @@ def landing(u, v, z, seed, kerbs, walls, opens, x, y):
     tall, short = posts_of((None, kerbs, walls, opens))
     for a, b in tall:
         trim = np.minimum(trim, post(u - a, v - b, z, 0.080, 0.44))
-        snow = smin(snow, dome(u - a, v - b, z - 0.468, 0.112, 0.088 + 0.02 * math.sin(seed * 9 + a * 5), lumps), 0.012)
+        snow = smin(snow, dome(u - a, v - b, z - 0.468, 0.108, 0.056 + 0.012 * math.sin(seed * 9 + a * 5), lumps), 0.012)
     for a, b in short:
         trim = np.minimum(trim, post(u - a, v - b, z, 0.074, 0.38))
-        snow = smin(snow, dome(u - a, v - b, z - 0.406, 0.104, 0.076, lumps), 0.012)
+        snow = smin(snow, dome(u - a, v - b, z - 0.406, 0.100, 0.050, lumps), 0.012)
     trim = trim + rough * 0.010 + fine * 0.0015
     number = np.where(trim < stone, 0.5 + 0.3 * noise(x * 1.3, y * 1.3, z * 0 + 4), number)
     joint = np.where(trim < stone, 0, joint)
@@ -178,6 +188,8 @@ def landing(u, v, z, seed, kerbs, walls, opens, x, y):
         worn = np.maximum(worn, np.exp(-(r / 0.45) ** 6) * 1.2)
     patch = fbm(x * 1.1 + 7, y * 1.35 + 2, octaves=4)
     bare = np.clip(worn * (0.55 + 0.45 * smooth(-0.16, 0.16, patch + 0.10)) * 1.15, 0, 1)
+    if seed == 0:
+        bare = bare * 0.0    # nobody has walked here before her
     if seed == 4:
         # The gold half ring lies open in a swept round.
         bare = np.maximum(bare, smooth(0.545, 0.495, r + 0.02 * lumps))
@@ -191,7 +203,7 @@ def landing(u, v, z, seed, kerbs, walls, opens, x, y):
     ledge = np.maximum(np.abs(m - PIER - 0.06 + 0.010 * lumps) - 0.024 - 0.030 * slid, 0)
     high = 0.006 + 0.034 * slid + 0.010 * drift + 0.008 * lumps
     ledge = np.sqrt(ledge ** 2 + np.maximum(z + 0.026 - high * 0.4, 0) ** 2 * 1.6) - high * 0.62 - 0.046 * (slid - 0.42)
-    snow = smin(snow, np.maximum(ledge, -z - 0.075) * 0.8, 0.016)
+    snow = smin(snow, np.maximum(np.maximum(ledge, -z - 0.075), tip - 0.01) * 0.8, 0.016)
     # And on the wider foot, just over the water.
     low = np.sqrt(np.maximum(np.abs(m - PIER - 0.10) - 0.02, 0) ** 2 + np.maximum(np.abs(z + 0.825) - 0.004, 0) ** 2) - 0.022 - 0.020 * slid
     snow = np.minimum(snow, low)
@@ -231,13 +243,17 @@ def span(s, t, z, seed, at_, way, whole, x, y):
     first, last = (np.where(side > 0, p, q) for p, q in zip(rail_ends(at_, way, whole, 1), rail_ends(at_, way, whole, -1)))
     along = np.maximum(first - s, s - last + (0 if whole else 1) * 0.10 * noise(z * 9, x * 9, y * 3))
     plinth = np.maximum(box((np.abs(at - RAIL), 0.062), (np.abs(z - 0.035), 0.035), r=0.012), along)
-    rail = np.maximum(box((np.abs(at - RAIL), 0.056), (np.abs(z - 0.305), 0.031), r=0.017), along)
+    gone = np.where(side < 0, GONE[-1][1] - np.abs(s - GONE[-1][0]), GONE[1][1] - np.abs(s - GONE[1][0])) + 0.07 * noise(z * 9, x * 9 + 2, y * 3) if seed == FIRST else -9.0
+    rail = np.maximum(np.maximum(box((np.abs(at - RAIL), 0.056), (np.abs(z - 0.305), 0.031), r=0.017), along), gone)
     trim = np.minimum(plinth, rail)
-    snow = np.maximum(rail_snow(at - RAIL, z, s + side * 4 + seed, noise(s * 1.9 + seed, side * 4.0), lumps), along + 0.03)
+    heap = noise(s * 1.9 + seed, side * 4.0)
+    snow = np.maximum(np.maximum(rail_snow(at - RAIL, z, s + side * 4 + seed, heap, lumps), along + 0.03), gone + 0.02)
+    if seed == FIRST:
+        snow = np.minimum(snow, np.maximum(rail_snow(at - RAIL, z, s + 2, heap, lumps, 0.084), 0.03 - gone))
     for g, which in gates(at_, way, whole):
         here = np.where(side == which, 0, 5.0)
         trim = np.minimum(trim, post(s - g, at - RAIL, z, 0.070, 0.38) + here)
-        snow = smin(snow, dome(s - g, at - RAIL, z - 0.406, 0.099, 0.074, lumps) + here, 0.012)
+        snow = smin(snow, dome(s - g, at - RAIL, z - 0.406, 0.096, 0.050, lumps) + here, 0.012)
     trim = trim + rough * 0.010 + fine * 0.0015
     number = np.where(trim < stone, 0.5 + 0.3 * noise(x * 1.3, y * 1.3, z * 0 + 4), number)
     joint = np.where(trim < stone, 0, joint)
@@ -245,6 +261,9 @@ def span(s, t, z, seed, at_, way, whole, x, y):
     worn = np.exp(-((t - 0.05 * np.sin(s * 3.0 + seed)) / 0.17) ** 2)
     patch = fbm(x * 1.1 + 7, y * 1.35 + 2, octaves=4)
     bare = np.clip(worn * (0.55 + 0.45 * smooth(-0.16, 0.16, patch + 0.10)) * 1.15, 0, 1)
+    if seed == FIRST:
+        # Fresh snow from side to side: it keeps her steps, and so does its image.
+        bare = bare * 0.0
     lie = (0.024 + 0.030 * drift + 0.013 * lumps + 0.042 * smooth(0.20, 0.36, at)) * (1 - bare) + bare * (-0.024 + 0.010 * lumps)
     if not whole:
         lie = lie - (0.10 + 0.05 * lumps) * smooth(STUB - 0.25, STUB, s) * smooth(0.15, 0.32, at)
@@ -275,11 +294,9 @@ def _intrados(s, half, crown, middle):
     return lambda z: (np.sqrt((s - middle) ** 2 + ((z - base) / k) ** 2) - half) * min(1.0, k), base, k
 
 
-# Rocks at the foot of the first landing, and what is left of the fallen bridges. Middle and half sizes.
-ROCKS = [((0.74, -0.80, -1.20), (0.30, 0.25, 0.30), 0.45), ((0.98, -0.42, -1.26), (0.19, 0.23, 0.25), 0.35), ((0.30, -0.98, -1.27), (0.17, 0.14, 0.22), 0.3),
-         ((-STEP - 0.05, 1.20, -1.24), (0.21, 0.17, 0.26), 0.4),
-         ((-STEP + 0.22, 1.42, -1.27), (0.12, 0.14, 0.22), 0.3), ((-STEP - 1.22, 2 * STEP + 0.05, -1.24), (0.20, 0.23, 0.26), 0.4),
-         ((-2 * STEP + 0.08, STEP + 1.28, -1.26), (0.21, 0.17, 0.24), 0.35)]
+# What is left of a fallen bridge: middle, half sizes, roughness. Only where the
+# glass never shows it, because so little of a rock shows that its image looks cut.
+ROCKS = [((-STEP - 1.22, 2 * STEP + 0.05, -1.24), (0.20, 0.23, 0.26), 0.4)]
 
 
 def rock(x, y, z, middle, size, much):

@@ -210,14 +210,22 @@ the place is drawn up to four times), and how it plays by hand.
   right: beyond this mirror it comes from where it comes from beyond the bridge's.
 - She is smaller here (about 50 of 844 points high), so that the whole puzzle is in
   the picture. The mirror is 0.8 of the bridge's (`mirror_size`).
-- The far side is more real than on the bridge (`firm`), because she walks all over
-  it. While the mirror slides it is only a memory again (`unsettled`): the ground
-  goes and comes under her in mist.
+- Beyond the mirror the ground she can walk to is real (`sure_ground`), found anew
+  after each change; the rest stays a pale memory (`firm`). While the mirror slides
+  all of it is a memory (`unsettled`), and a small patch of snow and mist carries
+  her (`two_lights_footing.gdshader`), so that she never hangs in the air.
+- The first bridge can be known again in its image: it has fresh snow that keeps her
+  steps for the whole stage (`steps_stay`, larger than life and joined by a furrow,
+  or they would not be seen), and the middle of its rails is gone (`GONE` in
+  `sculpt.py`). `deep.png` says where the snow takes a step (`snow_by_map`).
 - Her reflection is always there. It also shows where ground is that is not there
   without the mirror.
 - The half ring has a little light of its own (`ring_shines`). Where the mirror
-  hides it, a thin gold line stays (`two_lights_trace.gdshader`).
-- No words. A tap that leads nowhere has only the ring of light on the snow; then a
+  hides it, a thin gold line stays (`two_lights_trace.gdshader`); it is softer where
+  no ground lies. The reflected half stays pale until the two meet.
+- At the meeting the light gathers at the glass (`met`) and the view comes closer
+  along its own line (`StageCamera.closer`); it does not turn.
+- No words. At a tap that leads nowhere she looks to the place and stays; later a
   finger shows the slide on the glass.
 - From one drawn place to the next the morning fills the picture
   (`_pass_through_light` in `game.gd`).

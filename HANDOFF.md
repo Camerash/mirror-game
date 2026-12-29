@@ -38,8 +38,16 @@ is in `VALIDATION.md`. The still-water rules for the surface still stand.
   It comes with the puzzle work, which follows the look; do not build on it.
   The bridge has no words any more (owner, 2026-12-29: "Remove the line"): the
   small mirror and its button glow together instead.
-  Waiting for the owner's word on the next place, and on whether it uses the
-  memory idea.
+  The memory idea still waits for the owner's word.
+- Since 2026-12-29: "Can we build one stage around this to try it out? Need to
+  figure out how the puzzle element would work" (owner). Built and on trial: the
+  landings, `levels/25_landings.json`, start with `-- --meet=25_landings`; the
+  bridge leads to it. The mirror divides the whole place and stands only on the
+  landings; the bridge she crossed first becomes the last one she needs. Rule and
+  solution: "On trial: the landings" in `docs/direction.md`; the set:
+  "The second place" in `docs/art/two-lights.md`; make it again with
+  `art_sources/landings/make.py`. All of it is a proposal. The end at the ring is
+  only an end for the trial.
 - TO REVIEW with the owner, later: all the words in the game. "Most of the
   copywriting in the game is either too dramatic or doesn't make sense. So we
   will review it later" (owner, 2026-12-29). Until then do not rewrite them, do

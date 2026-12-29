@@ -42,7 +42,7 @@ def balusters():
         a, b = lathe(shape, (x, y, 0.0), 14)
         f.extend(tuple(i + len(v) for i in q) for q in b)
         v.extend(a)
-    for (px, py), (a, b), whole in sculpt.SPANS:
+    for number, ((px, py), (a, b), whole) in enumerate(sculpt.SPANS):
         for side in (-1, 1):
             first, last = sculpt.rail_ends((px, py), (a, b), whole, side)
             have = [g for g, which in sculpt.gates((px, py), (a, b), whole) if which == side]
@@ -51,6 +51,8 @@ def balusters():
             many = max(int(round((last - first) / 0.125)), 1)
             for i in range(many + 1 if last - first > 0.05 else 0):
                 s, t = first + (last - first) * i / many, side * sculpt.RAIL
+                if number == 0 and abs(s - sculpt.GONE[side][0]) < sculpt.GONE[side][1] + 0.03:
+                    continue
                 put(px + a * s - b * t, py + b * s + a * t)
     for (px, py), _, walls, _ in sculpt.LANDINGS.values():
         for a, b in walls:

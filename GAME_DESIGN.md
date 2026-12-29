@@ -196,6 +196,16 @@ Proposal, not yet agreed: a few characters stand in some stage areas. Walking up
 
 [The earlier story comparison](docs/story-directions.md) is kept as background.
 
+## On trial: the mirror divides the place
+
+Proposal by the agent, not agreed (2026-12-29). The owner asked for one stage in the Two lights look to find out how the puzzle would work: `levels/25_landings.json`; the reasons and the solution are in [the direction](docs/direction.md). Only this stage plays by these rules.
+
+- The mirror has no edge as a rule: everything past its plane is the reflection of everything before it. Elsewhere it copies a bounded column.
+- It stands only on places made for it (`stands`, joined by `ways`), at 45 degrees, and does not turn, lift or change its size. The finger slides it along the ways, and it glides to the nearest place when it is let go.
+- While it slides, nothing past it carries her, and she does not fall. When it stands, the usual rules hold.
+- One button raises it and takes it down. Undo stays.
+- The stage ends when she stands at the ring and the glass comes to her. That is only an end for the trial: whether the ring is the goal is open (owner, 2026-12-29).
+
 ## Later exploration
 
 - Tilt: the turn knob tilts the mirror in steps of 45°, all the way round; a flat mirror copies upward or downward. Each stage permits it; no stage teaches it, and a tilt stage needs real design. Reverse sides is a turn of 180°, and lifting is the lift knob; neither has its own stage.

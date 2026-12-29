@@ -116,6 +116,23 @@ float made_real(vec3 at) {
 	return max(firm, 1.0 - smoothstep(0.55, 1.35, length(to * vec3(1.0, to.y < 0.0 ? 2.2 : 0.5, 1.0)))) * (1.0 - unsettled);
 }
 
+// The ground that she can walk to now, from above: its middles and half sizes
+// (x, z). It is real; what she cannot reach stays a memory. `sure` is how much.
+uniform vec4 sures[6];
+uniform int sure_parts = 0;
+uniform float sure = 0.0;
+float sure_at(vec3 world) {
+	float out_of = 99.0;
+	for (int i = 0; i < sure_parts; i++) {
+		vec2 off = abs(world.xz - sures[i].xy) - sures[i].zw;
+		out_of = min(out_of, max(off.x, off.y));
+	}
+	return sure * (1.0 - smoothstep(-0.02, 0.10, out_of));
+}
+
+// How far the light has gathered at the glass where the two meet.
+uniform float met = 0.0;
+
 // The memory thins out toward the end of the mirror's reach.
 float thins(vec3 at) {
 	vec3 left = pane_reach - vec3(abs(at.xy), at.z);
@@ -193,5 +210,5 @@ float spill(vec3 at, vec3 normal_at_pane) {
 	float up = 0.5 * (z / length(vec2(under, z)) - z / length(vec2(over, z)));
 	float toward = 0.5 * (over / length(vec2(over, z)) + at.y / length(vec2(at.y, z)));
 	vec2 light = vec2(max(up, 0.0), max(toward, 0.0));
-	return open * max(wide, 0.0) * (max(dot(normal_at_pane.yz, light), 0.0) + 0.10 * length(light));
+	return open * (1.0 + 0.9 * met) * max(wide, 0.0) * (max(dot(normal_at_pane.yz, light), 0.0) + 0.10 * length(light));
 }

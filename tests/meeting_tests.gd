@@ -117,6 +117,12 @@ func _landings() -> void:
 	check(not game.request_walk(MIDDLE) and not game.request_walk(RING), "The landings: the bridges on are down")
 	await press_mirror_button()
 	check(pivot_is(FIRST), "The landings: the mirror stands on the landing nearest to her")
+	for index: int in 900:
+		if game.two_lights._open >= 1.0:
+			break
+		await process_frame
+	var on_glass: Variant = game._floor_point(game.camera.unproject_position(FIRST + Vector3.UP * 1.2))
+	check(on_glass != null and maxf(absf(on_glass.x - FIRST.x), absf(on_glass.z - FIRST.z)) < 0.5, "The landings: a tap on the glass sends her to it: %s" % on_glass)
 	await slide(2, -5.0)
 	check(pivot_is(FAR) and game.phase == "play" and not game.request_walk(RING), "The landings: the ring closes with the mirror at the far landing, and she cannot get there")
 	await slide(2, 4.0)
@@ -135,12 +141,15 @@ func _landings() -> void:
 	await slide(2, 2.5)
 	check(on(TOP) and pivot_is(MIDDLE), "The landings: she stays while the place changes under her")
 	check(await walk(RING) and on(RING) and game.phase == "play", "The landings: the bridge that she crossed first now leads to the ring")
-	await slide(2, -2.5)
-	await frames(30)
-	check(pivot_is(RING) and game.phase == "complete", "The landings: the glass comes to her along its own plane, and they meet")
+	check(game.two_lights.sure_ground.size() == 3, "The landings: what she can walk to beyond the mirror is real: %s" % [game.two_lights.sure_ground])
+	for index: int in 400:
+		if game.phase == "complete":
+			break
+		await process_frame
+	check(pivot_is(RING) and game.phase == "complete", "The landings: once she is at the ring the glass comes to her, and they meet")
 
 ## Every way to play it, by the rules alone: the fewest changes of the mirror
-## that end it, and what she can reach before.
+## that lead her to the ring (the glass then comes to her by itself).
 func _landings_search() -> void:
 	var level: Dictionary = Game.Levels.load_level("res://levels/25_landings.json")
 	var base := MirrorRules.normalized(level["mirror"])
@@ -168,14 +177,13 @@ func _landings_search() -> void:
 			rows.append(row)
 		leads.append(rows)
 	var ring := 5
-	var at_ring := places.find(RING) + 1
 	var seen := {Vector2i(0, 0): 0}
 	var line: Array[Vector2i] = [Vector2i(0, 0)]
 	var fewest := -1
 	while not line.is_empty() and fewest < 0:
 		var now: Vector2i = line.pop_front()
 		for spot: int in leads[now.x][now.y]:
-			if spot == ring and now.x == at_ring:
+			if spot == ring and now.x > 0:
 				fewest = seen[now]
 				break
 			for next: int in leads.size():
@@ -187,7 +195,7 @@ func _landings_search() -> void:
 					continue
 				seen[then] = seen[now] + 1
 				line.append(then)
-	check(fewest == 4, "The landings: four changes of the mirror end it, and no fewer: %d" % fewest)
+	check(fewest == 3, "The landings: three changes of the mirror lead to the ring, and no fewer: %d" % fewest)
 
 ## From a drawn place the picture fills with light, and the next place is behind it.
 func _hand_over() -> void:
@@ -201,6 +209,9 @@ func _hand_over() -> void:
 	check(game.level_index == Game.LEVEL_PATHS.find("res://levels/25_landings.json") and game.phase == "play" and is_zero_approx(game.dark_veil.color.a), "The hand-over: the light goes and she can play on")
 
 func _order() -> void:
+	for index: int in Game.DRAWN_PATHS.size():
+		game.level_index = Game.LEVEL_PATHS.find(Game.DRAWN_PATHS[index])
+		check(game._next_index() == Game.LEVEL_PATHS.find(Game.DRAWN_PATHS[(index + 1) % Game.DRAWN_PATHS.size()]), "The drawn places go round: " + Game.DRAWN_PATHS[index])
 	for index: int in Game.MEET_PATHS.size():
 		game.level_index = Game.LEVEL_PATHS.find(Game.MEET_PATHS[index])
 		var next := Game.LEVEL_PATHS.find(Game.MEET_PATHS[index + 1]) if index + 1 < Game.MEET_PATHS.size() else -1

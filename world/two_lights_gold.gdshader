@@ -34,7 +34,11 @@ void fragment() {
 		seen += gold * morning_color * spill(at, vec3(0.0, 1.0, 0.0)) * 2.6 + gold * morning_color * glow(world, vec3(0.0, 1.0, 0.0)) * 12.0;
 		seen *= 1.0 - contact(world) * 0.5;
 	}
-	seen += gold * vec3(1.0, 0.86, 0.62) * shines;
+	seen += gold * vec3(1.0, 0.86, 0.62) * shines * (reflection ? 0.0 : 1.0);
+	if (reflection && !in_glass) {
+		// Its image is pale until the glass stands where it belongs.
+		seen = mix(seen, vec3(0.62, 0.50, 0.40), 0.45);
+	}
 	seen = mix(seen, vec3(0.98, 0.60, 0.19) * (0.70 + 0.34 * worn), whole * 0.85);
 	ALBEDO = film(seen);
 }
