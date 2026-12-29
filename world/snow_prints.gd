@@ -56,6 +56,11 @@ func press(at: Vector2, way: Vector2, left: bool, beyond: bool) -> void:
 	_steps.append({"at": at, "way": way.angle() + PI * 0.5, "left": left, "beyond": beyond, "age": 0.0})
 	_renew()
 
+## What the mirror made is gone, and the steps on it.
+func forget_beyond() -> void:
+	_steps = _steps.filter(func(step: Dictionary) -> bool: return not step["beyond"])
+	_renew()
+
 func _process(delta: float) -> void:
 	if _steps.is_empty():
 		return

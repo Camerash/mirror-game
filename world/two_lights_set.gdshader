@@ -42,7 +42,8 @@ uniform bool by_map = false;
 // as a reflection does, and those that were made over there.
 vec4 steps_at(vec2 q) {
 	vec4 step_ = texture(prints, vec2(q.x * 0.5, q.y));
-	if (reflection) {
+	// Nobody has walked yet on what only comes.
+	if (reflection && !(turns && is_now >= 2)) {
 		step_ = max(step_, texture(prints, vec2(q.x * 0.5 + 0.5, q.y)));
 	}
 	return step_;
@@ -92,9 +93,6 @@ void fragment() {
 			discard;
 		}
 	} else if (world.y < water - 0.02 || taken(world, CAMERA_POSITION_WORLD, FRAGCOORD.xy)) {
-		discard;
-	}
-	if (land_parts > 0 && still_there(here.xz) <= grain_at(FRAGCOORD.xy)) {
 		discard;
 	}
 	vec3 seen = texture(light, UV).rgb * scale;
@@ -211,13 +209,12 @@ void fragment() {
 			// The water keeps less of it, and stays dark.
 			seen = seen * vec3(0.62, 0.56, 0.56) * (1.0 - smoothstep(0.2, 1.3, at.z)) + vec3(0.020, 0.028, 0.045);
 		} else {
-			// Where the two meet, all the rest goes back into the light.
-			seen = mix(thin, seen, max(made_real(at), sure_at(world)) * (1.0 - (by_map ? 0.92 : 0.75) * met * smoothstep(0.6, by_map ? 1.7 : 2.4, length(at - her_now))));
-			// While the place moves, what comes past her is only mist.
-			seen = mix(seen, morning_color * vec3(0.50, 0.44, 0.44), 0.72 * unsettled * (1.0 - smoothstep(0.22, 0.62, length((at - her_now) * vec3(1.0, 0.55, 1.0)))));
+			seen = mix(thin, seen, max(made_real(at), sure_at(world)));
 			// Where the morning is still coming, it is all light.
-			seen += morning_color * 1.3 * exp(-behind_edge(at, world) * 6.0);
+			seen += morning_color * 1.3 * exp(-(turns ? (is_now == 2 ? come_at(at, world) : 9.0) : behind_edge(at, world)) * 6.0);
 		}
 	}
+	float lights = echo_at(world, reflection);
+	seen = mix(seen, (seen * 0.7 + 0.42) * vec3(1.45, 0.86, 0.36), lights * 0.72);
 	ALBEDO = film(seen);
 }

@@ -74,10 +74,6 @@ const BESIDE := 0.8
 ## this long, and this much longer for each unit.
 const GLIDE_SECONDS := 0.28
 const GLIDE_UNIT_SECONDS := 0.16
-## Once she stands at the ring, the glass comes to her after this long, and takes
-## this long for it.
-const COMES_AFTER := 0.7
-const COMES_SECONDS := 1.9
 ## A turn or a tilt moves like a large, heavy structure (owner, 2026-11-23):
 ## it gathers speed at TURN_ACCELERATION (radians per second per second),
 ## goes at most TURN_SPEED (radians per second), and slows to a stop on its
@@ -435,7 +431,6 @@ func load_level(index: int) -> bool:
 	if _closer_motion and _closer_motion.is_valid():
 		_closer_motion.kill()
 	camera.closer = 0.0
-	_at_ring_for = 0.0
 	level = loaded
 	_clear_answer()
 	level["mirror"] = MirrorRules.normalized(level["mirror"])
@@ -496,6 +491,7 @@ func load_level(index: int) -> bool:
 	_refresh()
 	_fit_camera(hud.get_play_rect(), true)
 	_meet_what_comes()
+	_draw_back()
 	if not _loading_via_sweep:
 		stage_reached.emit(level_index)
 	return true
@@ -572,8 +568,6 @@ func _physics_process(delta: float) -> void:
 	walker.paused = phase != "play"
 	if phase != "play":
 		return
-	_find_sure_ground()
-	_let_the_glass_come(delta)
 	if can_edit() != edit_available:
 		_refresh()
 	_track_fall(delta)
@@ -590,10 +584,12 @@ func _physics_process(delta: float) -> void:
 		walker.stop()
 		tutorial_event.emit("goal")
 		if meeting.active and walker.character_visual != null:
-			# She holds her hand up to the glass, and so does her sister.
-			walker.character_visual.play_action("Reach")
-			if MirrorRules.has_stands(mirror):
-				_come_closer(meeting.goal + Vector3.UP * 0.7)
+			if meeting.alone:
+				# She is there: the morning comes from the ring, over everything.
+				two_lights.fill(meeting.goal)
+			else:
+				# She holds her hand up to the glass, and so does her sister.
+				walker.character_visual.play_action("Reach")
 		var is_final := _next_index() < 0
 		status = "The end of the tutorial so far." if is_final else "A new way through. You reached the goal."
 		if is_final:
@@ -656,15 +652,25 @@ func _lean_camera(afar: float) -> void:
 		camera.afar = lerpf(start, afar, weight)
 		camera.refresh(), "transition")
 
-## Where the two are small in the picture, the view comes to them as they meet.
+## A place whose goal is far opens on the ring, and the view draws back from it to
+## her: where she wants to be, and what lies between.
 var _closer_motion: Tween
-func _come_closer(to: Vector3) -> void:
-	camera.closer_to = to
+var _ring_shown := -1
+func _draw_back() -> void:
+	if not meeting.alone or _ring_shown == level_index:
+		_ring_shown = level_index
+		return
+	_ring_shown = level_index
+	camera.closer_to = meeting.goal + Vector3.UP * 0.3
+	camera.closer = 1.0
+	camera.refresh()
 	_closer_motion = create_tween().set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+	_closer_motion.tween_interval(RING_SECONDS)
 	_closer_motion.tween_method(func(weight: float) -> void:
 		camera.closer = weight
-		camera.refresh(), 0.0, 1.0, CLOSER_SECONDS)
-const CLOSER_SECONDS := 4.2
+		camera.refresh(), 1.0, 0.0, DRAW_BACK_SECONDS)
+const RING_SECONDS := 1.5
+const DRAW_BACK_SECONDS := 2.8
 
 ## At the start of a stage she looks the stage's starting way, so a mirror
 ## that is raised before she walks stands across that way. She turns to it
@@ -1342,7 +1348,7 @@ func _update_bar() -> void:
 		return
 	# The bar stays through a fall: the dark covers it and it is back at once.
 	bar.shown = direct_controls and _mirror_available() and phase != "transition"
-	bar.rests = MirrorRules.has_stands(level["mirror"]) and mirror.get("enabled", false) and walker.route.is_empty() and meeting.at_ring(walker.position)
+	bar.rests = meeting.alone and phase == "complete"
 	bar.centre = hud.get_bar_centre()
 	if bar.shown:
 		var half := Vector2(Bar.BUTTON + 6.0, Bar.HALF_HEIGHT)
@@ -1435,7 +1441,7 @@ func _follow_target(target: Dictionary, tick := true) -> void:
 		bar.tick()
 	_animate_display(target, KNOB_FOLLOW_SECONDS if held else 0.10)
 
-func _animate_display(target: Dictionary, seconds: float, finished := Callable(), ease_ := Tween.EASE_OUT) -> void:
+func _animate_display(target: Dictionary, seconds: float, finished := Callable()) -> void:
 	if display_motion and display_motion.is_valid():
 		display_motion.kill()
 	var initial := _display_state().duplicate(true)
@@ -1451,7 +1457,7 @@ func _animate_display(target: Dictionary, seconds: float, finished := Callable()
 	if turning:
 		turn_finished = finished
 		return
-	display_motion = create_tween().set_trans(Tween.TRANS_SINE).set_ease(ease_)
+	display_motion = create_tween().set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
 	display_motion.tween_method(func(weight: float) -> void:
 		display_preview = Targets.interpolate(initial, target, weight)
 		display_basis = MirrorRules.frame(display_preview)
@@ -1804,7 +1810,7 @@ func _clear_answer() -> void:
 	RenderingServer.global_shader_parameter_set(&"answer_wave", Vector4.ZERO)
 
 func _goal_in_reach() -> bool:
-	if meeting.active and not meeting.aligned(mirror):
+	if meeting.active and not meeting.alone and not meeting.aligned(mirror):
 		return false
 	return not navigation.route(walker.position, _walk_target(Geometry.vector(level["goal"]))).is_empty()
 
@@ -1819,7 +1825,6 @@ func _commit_world() -> void:
 	_draw_hidden(mirror)
 	world.draw_hover(PackedVector3Array())
 	navigation.rebuild(solids)
-	_sure_waits = true
 	world.draw_route(PackedVector3Array())
 	settle_frames = 2
 
@@ -2189,7 +2194,8 @@ func _process(delta: float) -> void:
 	two_lights.beckons = bar.hint == "mirror"
 	two_lights.breath = bar.breath()
 	bar.warm = smoothstep(0.0, 1.0, two_lights.calls) if two_lights.active else 0.0
-	var whole := meeting.active and meeting.aligned(mirror) and (not MirrorRules.has_stands(mirror) or meeting.at_ring(walker.position))
+	var whole := meeting.active and (meeting.aligned(mirror) or meeting.alone and phase in ["complete", "transition"])
+	two_lights.held = phase == "preview"
 	two_lights.follow(_display_state(), walker.character_visual, meeting, whole, _at_ring_with_mirror_down(), meeting.face, delta)
 	_turn_display(delta)
 	gesture.advance(delta)
@@ -2551,70 +2557,13 @@ func _finish_drag() -> void:
 	_finish_kind = "move"
 	_animate_display(display_target, 0.10, _translation_finished)
 
-## At the ring there is nothing left to solve, so the mirror comes to her by
-## itself, if a way leads it there.
-var _at_ring_for := 0.0
-func _let_the_glass_come(delta: float) -> void:
-	if not MirrorRules.has_stands(level["mirror"]) or not mirror.get("enabled", false) or not walker.route.is_empty() \
-			or not meeting.at_ring(walker.position) or meeting.met(mirror, walker.position) or not can_edit() or _manipulating() or gesture.active:
-		_at_ring_for = 0.0
-		return
-	_at_ring_for += delta
-	var from: Vector3 = mirror["pivot"]
-	if _at_ring_for < COMES_AFTER or not MirrorRules.ways(mirror).any(func(way: PackedVector3Array) -> bool:
-			return (way[0].is_equal_approx(from) and way[1].is_equal_approx(meeting.goal)) or (way[1].is_equal_approx(from) and way[0].is_equal_approx(meeting.goal))):
-		return
-	_begin_slide(Vector2.ZERO, false)
-	if not dragging:
-		return
-	dragging = false
-	_glide_to(meeting.goal, COMES_SECONDS, Tween.EASE_IN_OUT)
-	_direct_apply = true
-	_direct_event = ""
-
-## Beyond the mirror, what she can walk to is real and the rest a memory
-## (`TwoLights.sure_ground`). It is found once after each change.
-var _sure_waits := false
-func _find_sure_ground() -> void:
-	if not _sure_waits or not two_lights.active or not navigation.ready() or not walker.is_on_floor():
-		return
-	_sure_waits = false
-	var found: Array[Rect2] = []
-	if mirror.get("enabled", false) and MirrorRules.has_stands(mirror):
-		var n := MirrorRules.normal(mirror).normalized()
-		for solid: Dictionary in level["originals"]:
-			var box := Geometry.box(solid)
-			var middle := Vector3(box.get_center().x, 0.0, box.get_center().z)
-			var out := n.dot(middle - (mirror["pivot"] as Vector3))
-			if out > 0.01:
-				continue
-			var there := middle - n * 2.0 * out
-			if not navigation.route(walker.position, there).is_empty():
-				# At 45 degrees its length and its width change places.
-				found.append(Rect2(there.x - box.size.z * 0.5, there.z - box.size.x * 0.5, box.size.z, box.size.x).grow(SURE_ROUND))
-	two_lights.sure_ground = found
-	# Where the mirror cuts the ring in two, half of it is hers.
-	two_lights.ring_lies = Geometry.walkable(meeting.goal, solids) \
-			or mirror.has("pivot") and absf(MirrorRules.normal(mirror).normalized().dot(meeting.goal - (mirror["pivot"] as Vector3))) < 0.1
-const SURE_ROUND := 0.26
-
-func _glide_to(stand: Vector3, seconds := 0.0, ease_ := Tween.EASE_OUT) -> void:
+func _glide_to(stand: Vector3) -> void:
 	var target := preview.duplicate(true)
 	target["pivot"] = stand
 	translating_settle = true
 	_finish_kind = "move"
-	if seconds <= 0.0:
-		seconds = GLIDE_SECONDS + GLIDE_UNIT_SECONDS * (_display_state()["pivot"] as Vector3).distance_to(stand)
-	_animate_display(MirrorRules.sync(target), seconds, _glided, ease_)
-
-## The glass that stops elsewhere on the line of the ring, while she waits at the
-## ring, goes on along its own plane to her: nothing else changes by that.
-func _glided() -> void:
-	var at: Vector3 = display_target["pivot"]
-	if meeting.active and meeting.at_ring(walker.position) and meeting.aligned(display_target) and not at.is_equal_approx(meeting.goal):
-		_glide_to(meeting.goal)
-		return
-	_translation_finished()
+	var seconds := GLIDE_SECONDS + GLIDE_UNIT_SECONDS * (_display_state()["pivot"] as Vector3).distance_to(stand)
+	_animate_display(MirrorRules.sync(target), seconds, _translation_finished)
 
 func _translation_finished() -> void:
 	var kind := _finish_kind

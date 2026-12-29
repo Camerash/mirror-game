@@ -207,6 +207,30 @@ static func clear_segment(start: Vector3, finish: Vector3, solids: Array[Diction
 			return false
 	return true
 
+## The pieces of ground from above (x, z) while the mirror stands at one of its
+## landings (`MirrorRules.stands`): this side as far as the mirror, and its image
+## beyond. `joined` is true for those that hang together with the one at `feet`.
+static func grounds(level: Dictionary, mirror: Dictionary, feet: Vector3) -> Array[Dictionary]:
+	var n := MirrorRules.normal(mirror).normalized()
+	var result: Array[Dictionary] = []
+	for solid: Dictionary in level["originals"]:
+		var bounds := box(solid)
+		var rect := Rect2(bounds.position.x, bounds.position.z, bounds.size.x, bounds.size.z)
+		var out := n.dot(bounds.get_center() * Vector3(1, 0, 1) - (mirror["pivot"] as Vector3) * Vector3(1, 0, 1))
+		if out > 0.01:
+			continue
+		result.append({"rect": rect, "image": false, "joined": false})
+		if out < -0.01:
+			# At 45 degrees its length and its width change places.
+			var there := rect.get_center() - Vector2(n.x, n.z) * 2.0 * out
+			result.append({"rect": Rect2(there - Vector2(rect.size.y, rect.size.x) * 0.5, Vector2(rect.size.y, rect.size.x)), "image": true, "joined": false})
+	var line: Array[Dictionary] = result.filter(func(part: Dictionary) -> bool: return (part["rect"] as Rect2).has_point(Vector2(feet.x, feet.z)))
+	while not line.is_empty():
+		var part: Dictionary = line.pop_back()
+		part["joined"] = true
+		line.append_array(result.filter(func(other: Dictionary) -> bool: return not other["joined"] and (other["rect"] as Rect2).grow(0.02).intersects(part["rect"])))
+	return result
+
 static func total_bounds(solids: Array[Dictionary]) -> AABB:
 	var bounds: AABB = solids[0]["bounds"] if not solids.is_empty() else AABB(Vector3.ZERO, Vector3.ONE)
 	for solid: Dictionary in solids:

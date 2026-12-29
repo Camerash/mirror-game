@@ -117,6 +117,11 @@ void fragment() {
 	float edge = pow(1.0 - clamp(dot(n, eye), 0.0, 1.0), 3.0);
 	// She steps through the glass into the morning, and it takes her as she goes.
 	float risen = reflection ? dawn : (front > 0.5 && beside(at) ? smoothstep(-0.10, 0.14, at.z) : 0.0);
+	if (turns && !reflection) {
+		// She is in the light of the ground that she stands on.
+		vec3 feet = vec3(figure.x, 0.0, figure.z);
+		risen = mix(smoothstep(-0.10, 0.14, past(plane_was, world)), smoothstep(-0.10, 0.14, past(plane_comes, world)), smoothstep(-0.2, 0.6, come_at(at_pane(feet), feet)) * (1.0 - under_her_stays));
+	}
 	vec3 seen = vec3(0.0), sunlit = vec3(0.0);
 	// What is dark has no bright edge.
 	float rim = mix(0.25, 1.0, clamp(dot(body, vec3(1.1)), 0.0, 1.0));

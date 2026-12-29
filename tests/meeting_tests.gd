@@ -1,5 +1,5 @@
 extends SceneTree
-## The places where she meets her sister: the way each is meant to be solved,
+## The places where she meets her sister, and the landings: the way each is meant to be solved,
 ## through the player's own controls, and the near misses that must not end it.
 
 const Game := preload("res://game.gd")
@@ -139,17 +139,29 @@ func _landings() -> void:
 	await direct_settled()
 	check(on(TOP) and pivot_is(FAR), "The landings: without the mirror she falls, and the last change is taken back")
 	await slide(2, 2.5)
-	check(on(TOP) and pivot_is(MIDDLE), "The landings: she stays while the place changes under her")
-	check(await walk(RING) and on(RING) and game.phase == "play", "The landings: the bridge that she crossed first now leads to the ring")
-	check(game.two_lights.sure_ground.size() == 3, "The landings: what she can walk to beyond the mirror is real: %s" % [game.two_lights.sure_ground])
-	for index: int in 400:
-		if game.phase == "complete":
+	check(on(TOP) and pivot_is(MIDDLE), "The landings: she stays while the place changes round her")
+	await _real_ground()
+	check(await walk(RING) and on(RING), "The landings: the bridge that she crossed first now leads to the ring")
+	check(game.phase == "complete", "The landings: at the ring she has arrived")
+
+## What is drawn as solid ground beyond the mirror is what she can walk to.
+func _real_ground() -> void:
+	for index: int in 120:
+		if not game.two_lights._turns:
 			break
 		await process_frame
-	check(pivot_is(RING) and game.phase == "complete", "The landings: once she is at the ring the glass comes to her, and they meet")
+	var copy: RefCounted = game.two_lights._copies[game.two_lights._now]
+	check(copy.stand.is_equal_approx(MIDDLE) and copy.holds_her and copy.holds_ring, "The landings: the picture of the new place has come")
+	var parts: Array[Dictionary] = Game.Geometry.grounds(game.level, game.mirror, game.walker.position)
+	for part: Dictionary in parts:
+		var middle: Vector2 = part["rect"].get_center()
+		var there: Vector3 = Vector3(middle.x, 0, middle.y)
+		check(Game.Geometry.walkable(there, game.solids), "The landings: ground is drawn where the rules have it: %s" % there)
+		check(part["joined"] == not game.navigation.route(game.walker.position, there).is_empty(), "The landings: what hangs together is what she can walk to: %s" % there)
+	check(copy.sures.size() == 3, "The landings: two landings and the bridge between them are real: %d" % copy.sures.size())
 
 ## Every way to play it, by the rules alone: the fewest changes of the mirror
-## that lead her to the ring (the glass then comes to her by itself).
+## that lead her to the ring.
 func _landings_search() -> void:
 	var level: Dictionary = Game.Levels.load_level("res://levels/25_landings.json")
 	var base := MirrorRules.normalized(level["mirror"])

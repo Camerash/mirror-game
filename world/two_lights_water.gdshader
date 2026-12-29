@@ -72,7 +72,12 @@ void fragment() {
 
 	vec3 at = at_pane(world);
 	float under = darkness(p, ripples);
-	if (at.z > 0.0) {
+	if (turns) {
+		// The end has no image: there it is the shade of the place itself.
+		float before = past(plane_was, world) > 0.0 ? darkness(mirrored(plane_was, world).xz, ripples) : under;
+		float after = past(plane_comes, world) > 0.0 && light_from.w <= 0.0 ? darkness(mirrored(plane_comes, world).xz, ripples) : under;
+		under = mix(before, after, smoothstep(0.0, 1.2, come_at(at, world)));
+	} else if (at.z > 0.0) {
 		// What stands there without the mirror is not there now, nor its shade.
 		under = mix(under, darkness(other.xz, ripples), smoothstep(0.0, 1.2, front - at.z));
 	}
@@ -97,6 +102,9 @@ void fragment() {
 	float pool = open * smoothstep(0.2, 1.5, front) * along * across;
 	// Whole in the glass, faint around it.
 	pool *= through_glass(world, CAMERA_POSITION_WORLD) > 0.0 ? 1.0 : 0.45;
+	if (light_from.w > 0.0) {
+		pool = max(pool, 0.6 * smoothstep(0.0, 1.5, come_at(at, world)));
+	}
 	// Low sun on dark water: a sheen in the ripples and on the mist, not paint.
 	// The light lies on the ripples; between them the water stays dark and blue.
 	float sheen = 0.05 + 0.75 * smoothstep(0.02, 0.42, ripples) + 0.10 * smoothstep(0.42, 0.75, bank);

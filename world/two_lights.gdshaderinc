@@ -86,16 +86,37 @@ bool beside(vec3 at) {
 	return abs(at.x) <= pane_reach.x && abs(at.y) <= pane_reach.y;
 }
 
+// The end of a place: the light runs out from here, and not from the glass.
+uniform vec4 light_from = vec4(0.0);
+
+// In a place that changes while she looks on, no piece may hang in the air: what
+// comes and what goes is whole from the water up to the snow, as if a curtain went.
+uniform bool curtain = false;
+
+// How far a point is from the glass, as the light goes. What stands on the ground
+// grows up from it. The edge is like blown snow: large waves, and flakes at their
+// rim, once it has run `far`.
+float from_glass(vec3 at, vec3 world, float far) {
+	vec3 out_of = vec3(max(abs(at.x - mouth.x) - mouth.z, 0.0), max(at.y - mouth.y - mouth.w, 0.0) + max(mouth.y - at.y, 0.0), at.z);
+	if (light_from.w > 0.0) {
+		out_of = world - light_from.xyz;
+	}
+	float high = curtain ? 0.0 : max(at.y, 0.0) * 0.36 + max(-at.y, 0.0) * 0.5;
+	return length(out_of.xz) * 0.88 + high + (noise31(world * 5.0) * 0.20 + noise31(world * 17.0) * 0.08) * smoothstep(0.0, 0.3, far);
+}
+
 // The morning comes out of the glass on all sides, as light does: how far
 // behind its edge a point is. `at` is the point seen from the mirror.
 float behind_edge(vec3 at, vec3 world) {
 	if (front >= pane_reach.z * 1.2) {
 		return 9.0;
 	}
-	vec3 out_of = vec3(max(abs(at.x - mouth.x) - mouth.z, 0.0), max(at.y - mouth.y - mouth.w, 0.0) + max(mouth.y - at.y, 0.0), at.z);
-	// What stands on the ground grows up from it. The edge is like blown snow:
-	// large waves, and flakes at their rim.
-	return front - length(out_of.xz) * 0.88 - max(at.y, 0.0) * 0.36 - max(-at.y, 0.0) * 0.5 - (noise31(world * 5.0) * 0.20 + noise31(world * 17.0) * 0.08) * smoothstep(0.0, 0.3, front);
+	return front - from_glass(at, world, front);
+}
+
+// A fine, even grain on the screen, for things that come and go.
+float grain_at(vec2 p) {
+	return fract(52.9829189 * fract(dot(p, vec2(0.06711056, 0.00583715))));
 }
 
 // How fast the morning's edge becomes whole, for one unit of distance.
@@ -107,13 +128,11 @@ uniform vec3 her_now = vec3(0.0, 0.0, -0.22);
 // How real the other side is outside the glass. A glass has a size, so only in
 // it is the morning whole. Around it the same place is a memory in the mist,
 // and it is real where she walks.
-// Where she walks all over it, it is never less real than `firm`. While the
-// mirror slides (`unsettled`), nothing of it is.
+// Where she walks all over it, it is never less real than `firm`.
 uniform float firm = 0.0;
-uniform float unsettled = 0.0;
 float made_real(vec3 at) {
 	vec3 to = at - her_now;
-	return max(firm, 1.0 - smoothstep(0.55, 1.35, length(to * vec3(1.0, to.y < 0.0 ? 2.2 : 0.5, 1.0)))) * (1.0 - unsettled);
+	return max(firm, 1.0 - smoothstep(0.55, 1.35, length(to * vec3(1.0, to.y < 0.0 ? 2.2 : 0.5, 1.0))));
 }
 
 // The ground that she can walk to now, from above: its middles and half sizes
@@ -130,36 +149,72 @@ float sure_at(vec3 world) {
 	return sure * (1.0 - smoothstep(-0.02, 0.10, out_of));
 }
 
-// Where the parts of a place have their middles, from above (x, z), for a mirror
-// that slides through them. Of a part that is nearly past the glass only a post
-// or a slab would be left, which hangs in the air: it is gone before that.
-uniform vec2 lands[8];
-uniform int land_parts = 0;
-float still_there(vec2 from) {
-	if (land_parts == 0 || front < pane_reach.z * 1.2) {
-		return 1.0;
-	}
-	float all = 0.0, sum = 0.0;
-	for (int i = 0; i < land_parts; i++) {
-		float near = exp(-8.0 * distance(from, lands[i]));
-		all += near;
-		sum += near * (1.0 - smoothstep(0.05, 0.42, at_pane(vec3(lands[i].x, 0.0, lands[i].y)).z));
-	}
-	return smoothstep(0.06, 0.94, sum / all) * 1.02;
+// A mirror that slides from one landing to the next. Nothing that it makes moves
+// with it: what it made where it stood last stays there until the next has come out
+// of the glass, as the first came. Only in the glass itself the reflection is the
+// true one, and moves. `turns` is true for the time between two landings.
+uniform bool turns = false;
+// What a thing is then: 0 this side, 1 the image that was, 2 the one that comes, 3
+// the true one in the glass.
+uniform int is_now = 0;
+// The two places of the mirror, as planes: the way out of the far side, and how far.
+uniform vec4 plane_was = vec4(0.0, 0.0, 1.0, 0.0);
+uniform vec4 plane_comes = vec4(0.0, 0.0, 1.0, 0.0);
+// How far the new one has come out of the glass.
+uniform float come = 0.0;
+// The ground under her: its middle from above and its half size (x, z). It never
+// moves, and `under_her_stays` while the new place has no ground there.
+uniform vec4 under_her = vec4(0.0, 0.0, -1.0, -1.0);
+uniform float under_her_stays = 0.0;
+
+float past(vec4 plane, vec3 world) {
+	return dot(plane.xyz, world) - plane.w;
 }
 
-// How far the light has gathered at the glass where the two meet.
-uniform float met = 0.0;
+// How far inside the new place a point is.
+float come_at(vec3 at, vec3 world) {
+	return come <= 0.0 ? -9.0 : come - from_glass(at, world, come);
+}
+
+// Which of the four is at a point now.
+int seen_now(vec3 at, vec3 world, vec3 eye, vec2 pixel) {
+	bool ends = light_from.w > 0.0;
+	if (!ends && behind_edge(at, world) * EDGE <= grain_at(pixel)) {
+		return 0;
+	}
+	vec2 off = under_her.zw - abs(world.xz - under_her.xy);
+	float inside = min(off.x, off.y);
+	if (at.z > 0.0 && inside < 0.0 && !ends && through_glass(world, eye) > 0.0) {
+		return 3;
+	}
+	bool has_come = (inside < 0.0 || under_her_stays * 1.3 - noise31(world * 6.0) * 0.3 <= grain_at(pixel)) && come_at(at, world) * EDGE > grain_at(pixel);
+	if (has_come) {
+		return past(plane_comes, world) > 0.0 ? 2 : 0;
+	}
+	return past(plane_was, world) > 0.0 ? 1 : 0;
+}
+
+// The same point on the other side of the mirror that stands.
+vec3 mirrored(vec4 plane, vec3 world) {
+	return world - 2.0 * plane.xyz * past(plane, world);
+}
+
+// Once a place has settled, a wave of light runs out from the foot of the glass (x,
+// z) on both sides at once: over what the mirror shows, and over its image. `z` is
+// how far it is, and `w` how bright.
+uniform vec4 echo = vec4(0.0);
+float echo_at(vec3 world, bool image) {
+	if (echo.w <= 0.0) {
+		return 0.0;
+	}
+	float off = distance(world.xz, echo.xy) - echo.z;
+	return echo.w * exp(-off * off * (off > 0.0 ? 60.0 : 7.0)) * sure_at(image ? world : mirrored(plane_comes, world));
+}
 
 // The memory thins out toward the end of the mirror's reach.
 float thins(vec3 at) {
 	vec3 left = pane_reach - vec3(abs(at.xy), at.z);
 	return smoothstep(0.0, 0.30, min(min(left.x, left.y), left.z));
-}
-
-// A fine, even grain on the screen, for things that come and go.
-float grain_at(vec2 p) {
-	return fract(52.9829189 * fract(dot(p, vec2(0.06711056, 0.00583715))));
 }
 
 // Whether a point belongs to the morning: 1 through the glass, 2 outside it.
@@ -169,6 +224,9 @@ int in_morning(vec3 world, vec3 eye, vec2 pixel) {
 		return window ? 1 : 0;
 	}
 	vec3 at = at_pane(world);
+	if (turns) {
+		return seen_now(at, world, eye, pixel) != is_now ? 0 : (is_now == 3 ? 1 : 2);
+	}
 	if (front <= 0.0 || at.z <= 0.0 || at.z > pane_reach.z || !beside(at)) {
 		return 0;
 	}
@@ -185,6 +243,9 @@ bool taken(vec3 world, vec3 eye, vec2 pixel) {
 		return through_glass(world, eye) > 0.0;
 	}
 	vec3 at = at_pane(world);
+	if (turns) {
+		return seen_now(at, world, eye, pixel) != 0;
+	}
 	return front > 0.0 && at.z > 0.0 && at.z <= pane_reach.z && beside(at)
 		&& (through_glass(world, eye) > 0.0 || behind_edge(at, world) * EDGE > grain_at(pixel));
 }
@@ -228,5 +289,5 @@ float spill(vec3 at, vec3 normal_at_pane) {
 	float up = 0.5 * (z / length(vec2(under, z)) - z / length(vec2(over, z)));
 	float toward = 0.5 * (over / length(vec2(over, z)) + at.y / length(vec2(at.y, z)));
 	vec2 light = vec2(max(up, 0.0), max(toward, 0.0));
-	return open * (1.0 + 0.9 * met) * max(wide, 0.0) * (max(dot(normal_at_pane.yz, light), 0.0) + 0.10 * length(light));
+	return open * max(wide, 0.0) * (max(dot(normal_at_pane.yz, light), 0.0) + 0.10 * length(light));
 }

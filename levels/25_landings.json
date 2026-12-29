@@ -1,7 +1,7 @@
 {
   "title": "The landings",
   "untitled": true,
-  "objective": "Reach the ring and meet her at the glass.",
+  "objective": "Reach the ring.",
   "originals": [
     {
       "id": "start",
@@ -173,11 +173,6 @@
         -2.5,
         0,
         -5.0
-      ],
-      [
-        -5.0,
-        0,
-        -2.5
       ]
     ]
   },

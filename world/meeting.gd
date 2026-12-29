@@ -8,6 +8,9 @@ extends Node3D
 ## whole her sister stands on the other side and does what she does, mirrored.
 ## At no other time does the glass show anyone.
 ##
+## Where the mirror stands only on landings (`"stands"`) she is `alone`: she has no
+## reflection, and the place ends when she reaches the ring, which is whole.
+##
 ## The game owns one, calls `show_place` when a level loads and `follow` each
 ## frame. Presentation only, except `aligned` and `met`, which are the rule.
 
@@ -18,6 +21,8 @@ const CharacterVisual := preload("res://world/character_visual.gd")
 const APART := 0.2
 ## Within this distance of her spot she is there.
 const NEAR := 0.08
+## In a ring that is whole she has arrived a little before its middle.
+const REACHED := 0.15
 ## Half a landing: a tap within it means the spot on it.
 const LANDING := 0.5
 const INNER := 0.40
@@ -31,6 +36,7 @@ const COME_SECONDS := 0.7
 var active := false
 ## The place is drawn as a set, which has its own ring and light.
 var plain := false
+var alone := false
 var goal := Vector3.ZERO
 ## The way she looks at her sister: level, one unit long.
 var face := Vector3.RIGHT
@@ -80,10 +86,10 @@ func show_place(level: Dictionary) -> void:
 	goal = Geometry.vector(level["goal"])
 	face = Geometry.vector(level["meet"]).normalized()
 	_apart = float(level.get("apart", APART))
+	alone = Rules.has_stands(level["mirror"])
 	spots = [spot()]
 	for at: Vector3 in Rules.stands(level["mirror"]):
-		if not at.is_equal_approx(goal):
-			spots.append(at - face * _apart)
+		spots.append(at - face * _apart)
 	_half.mesh = _half_ring()
 	_image.mesh = _half.mesh
 	_image.visible = false
@@ -91,12 +97,14 @@ func show_place(level: Dictionary) -> void:
 	_warmth.visible = not plain
 	_warmth.position = goal + Vector3.UP * 0.3 - face * 0.2
 
-## Where she stands to meet her sister.
+## Where she stands to meet her sister, or in the ring.
 func spot() -> Vector3:
-	return goal - face * _apart
+	return goal if alone else goal - face * _apart
 
 ## The spot on the landing that `target` is on, or `target` itself.
 func spot_of(target: Vector3) -> Vector3:
+	if alone and maxf(absf(target.x - goal.x), absf(target.z - goal.z)) < LANDING:
+		return goal
 	for at: Vector3 in spots:
 		var middle := at + face * _apart
 		if maxf(absf(target.x - middle.x), absf(target.z - middle.z)) < LANDING:
@@ -109,7 +117,7 @@ func at_a_spot(feet: Vector3) -> bool:
 
 ## The mirror stands in the cut of the ring and looks the way it asks.
 func aligned(mirror: Dictionary) -> bool:
-	if not active or not mirror.get("enabled", false) or not mirror.has("pivot"):
+	if not active or alone or not mirror.get("enabled", false) or not mirror.has("pivot"):
 		return false
 	return Rules.normal(mirror).dot(face) > 0.999 \
 		and absf((goal - (mirror["pivot"] as Vector3)).dot(face)) < 0.01 and _in_reach(mirror, goal - face * 0.01)
@@ -118,9 +126,8 @@ func at_ring(feet: Vector3) -> bool:
 	return active and feet.distance_to(spot()) < 0.35
 
 func met(mirror: Dictionary, feet: Vector3) -> bool:
-	if Rules.has_stands(mirror) and not (mirror.get("pivot", Vector3.INF) as Vector3).is_equal_approx(goal):
-		# They meet at the glass, and it stands elsewhere.
-		return false
+	if alone:
+		return at_ring(feet) and feet.distance_to(goal) < REACHED
 	return aligned(mirror) and feet.distance_to(spot()) < NEAR
 
 ## `shown` is the mirror as drawn; `mirror` the one that stands. `still` is
