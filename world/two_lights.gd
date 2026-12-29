@@ -40,7 +40,8 @@ const MirrorScene := "res://assets/sets/hand_mirror.glb"
 ## `firm` is how real its other side is far from her, where she walks all over it.
 ## `ring_shines` is how much of its own light the ring has where it is small.
 ## `haze` is how much of the morning hangs in the air, beside the bridge's.
-## `ends` is where the images of the bridges end (`ends` in the set's shader).
+## `ends` is where the bridges end (`ends` in the set's shader).
+## `closes` is how many seconds the morning takes to go back into the glass.
 ## `steps_stay` is how many seconds her steps lie open.
 ## `snow_by_map`: where the snow takes a step is read from the picture `deep.png`.
 ## `in_water` is how bright the frame's image in the water is.
@@ -53,7 +54,7 @@ const SETS := {
 		"stands": [Rect2(-0.95, 0.0, 1.9, 10.0)]},
 	"isles": {"path": "res://assets/sets/isles/", "land": "res://assets/sets/isles/land/", "drop": 0.0, "length": 1.0, "water": -0.66,
 		"walk": Rect2(-6.0, -6.0, 7.0, 7.0), "dots": 140.0, "dusk": 0.75, "morning": 3.0, "sun": Vector3(0.714, 0.47, -0.714),
-		"morning_reach": Vector3(5.2, 4.0, 7.5), "mirror_size": 0.88, "firm": 0.30, "haze": 0.38, "ring_shines": 1.0, "steps_stay": 1200.0, "snow_by_map": true, "in_water": 0.22, "ends": Vector3(2.5, 0.52, 1.98),
+		"morning_reach": Vector3(5.2, 4.0, 7.5), "mirror_size": 0.88, "firm": 0.30, "haze": 0.38, "ring_shines": 1.0, "steps_stay": 1200.0, "snow_by_map": true, "in_water": 0.10, "ends": Vector4(2.5, 0.63, 0.72, 0.40), "closes": 0.85,
 		"stands": [Rect2(-2.0, -0.45, 1.5, 0.9), Rect2(-2.0, -2.95, 1.5, 0.9), Rect2(-4.5, -5.45, 1.5, 0.9)],
 		"lands": [Vector2(0.0, 0.0), Vector2(-2.5, 0.0), Vector2(0.0, -2.5), Vector2(-2.5, -2.5), Vector2(-2.5, -5.0), Vector2(-5.0, -2.5), Vector2(-5.0, -5.0)]},
 }
@@ -147,6 +148,14 @@ const MOST_SURE := 6
 const SURE := 0.94
 const SURE_SECONDS := 0.7
 const UNSURE_SECONDS := 0.3
+## How far the mirror is on its way between two places, and how far the bridges on its
+## other side have drawn back into the land.
+var _glides := 0.0
+var _leaves := 0.0
+const GLIDE_SECONDS := 0.2
+const ARRIVE_SECONDS := 0.5
+const LEAVE_SECONDS := 1.4
+const LEAVE_AFTER := 0.40
 ## Posts and snow stand out this far round the ground of the rules.
 const ROUND := 0.26
 var _level := {}
@@ -281,6 +290,8 @@ func show_place(level: Dictionary, ice: Ice) -> void:
 	_landed = false
 	_sures.clear()
 	_sure = 0.0
+	_glides = 0.0
+	_leaves = 0.0
 	_found = false
 	_offers.clear()
 	_her_place = Vector3.INF
@@ -417,7 +428,7 @@ func _add_model(path: String, stays: bool, slides: bool) -> void:
 				if kind > 0:
 					material.set_shader_parameter("dusk_light", load(path + "dusk.webp"))
 					material.set_shader_parameter("dusk_scale", _set["dusk"])
-				material.set_shader_parameter("ends", _set.get("ends", Vector3.ZERO))
+				material.set_shader_parameter("ends", _set.get("ends", Vector4.ZERO))
 				material.set_shader_parameter("rock", stays)
 				material.set_shader_parameter("water", height)
 			copy.material_override = material
@@ -505,7 +516,7 @@ func follow(shown: Dictionary, her: CharacterVisual, meeting: Meeting, whole: bo
 		if _open >= SPILLS:
 			_out = move_toward(_out, 1.0, delta * Motion.speed / DAWN_SECONDS)
 	else:
-		_out = move_toward(_out, 0.0, delta * Motion.speed / CLOSE_SECONDS)
+		_out = move_toward(_out, 0.0, delta * Motion.speed / float(_set.get("closes", CLOSE_SECONDS)))
 		if _out < 0.5:
 			_open = move_toward(_open, 0.0, delta * Motion.speed / CLOSE_SECONDS)
 	# It starts softly and is quick at once; the end is long and soft.
@@ -566,6 +577,10 @@ func _join(her: CharacterVisual, enabled: bool, delta: float) -> void:
 		_fills = move_toward(_fills, 1.0, delta / FILL_SECONDS)
 	if _echo < ECHO_AGAIN:
 		_echo += delta * ECHO_SPEED
+	var on_way := enabled and not Rules.stands(_level["mirror"]).any(func(at: Vector3) -> bool: return Vector2(at.x - _state["pivot"].x, at.z - _state["pivot"].z).length() < 0.02)
+	_glides = move_toward(_glides, 1.0 if on_way else 0.0, delta / (GLIDE_SECONDS if on_way else ARRIVE_SECONDS))
+	# They go once the light has come over them, and are back when it is gone.
+	_leaves = move_toward(_leaves, 1.0, delta / LEAVE_SECONDS) if enabled and _out > LEAVE_AFTER else minf(_leaves, _out * _out)
 	if her == null:
 		return
 	_offer(her.global_position * Vector3(1, 0, 1), enabled, delta)
@@ -778,6 +793,8 @@ func _tell_join() -> void:
 		material.set_shader_parameter("sure_parts", _sures.size())
 		material.set_shader_parameter("sure", SURE * smoothstep(0.0, 1.0, _sure))
 		material.set_shader_parameter("echo", echo)
+		material.set_shader_parameter("glides", smoothstep(0.0, 1.0, _glides))
+		material.set_shader_parameter("leaves", smoothstep(0.0, 1.0, _leaves))
 		material.set_shader_parameter("light_from", Vector4(_fills_from.x, 0.0, _fills_from.z, 1.0) if _fills > 0.0 else Vector4.ZERO)
 		material.set_shader_parameter("come", FILL_FAR * _fills * lerpf(_fills, 1.0, 0.25))
 	for index: int in _offers.size():

@@ -15,9 +15,13 @@ uniform bool reflection = false;
 // in the morning that comes at the end of a place.
 uniform int stays = 0;
 uniform bool rock = false;
-// Where the bridges between the islands end, along x: one step from island to island,
-// and the first and the last bit of a bridge in it.
-uniform vec3 ends = vec3(0.0);
+// The bridges between the islands, along x: one step from island to island, where an
+// open end is cut, where the first post is, and how far its rails are from the middle.
+uniform vec4 ends = vec4(0.0);
+// How far the mirror is on its way between two places, and how far the bridges on
+// its other side have drawn back into the land.
+uniform float glides = 0.0;
+uniform float leaves = 0.0;
 uniform float water = -1.7;
 uniform vec3 mist : source_color = vec3(0.2, 0.26, 0.36);
 // The way to the brightest part of the evening sky.
@@ -81,6 +85,17 @@ float glints(vec3 p, vec3 n, vec3 half_way, float much) {
 	return all * much;
 }
 
+// Posts and lamps come and go whole: the point that decides for a point of a bridge.
+vec3 decides(vec3 p) {
+	float along = mod(-p.x, ends.x);
+	float post = along < ends.x * 0.5 ? ends.z : ends.x - ends.z;
+	if (p.y < 0.02 || abs(along - post) > (p.y > 0.43 ? 0.22 : 0.085)) {
+		return p;
+	}
+	float row = round(p.z / ends.x) * ends.x;
+	return vec3(p.x + along - post, 0.0, row + sign(p.z - row) * ends.w);
+}
+
 void vertex() {
 	white = COLOR.rgb;
 	iron = 1.0 - COLOR.a;
@@ -93,25 +108,41 @@ void vertex() {
 void fragment() {
 	vec3 at = at_pane(world);
 	int morning = 0;
-	// How far the sun is up here, and how far it is to the open end of an image.
+	// How far the sun is up here, and how far it is to the open end of a bridge and to
+	// the edge of the morning.
 	float risen = dawn;
 	float away = 9.0;
 	float moves = 0.0;
+	bool whole = false;
+	bool spans = stays == 0 && ends.x > 0.0;
+	float behind = reflection ? behind_edge(at, world) : 9.0;
 	if (reflection) {
 		morning = in_morning(world, CAMERA_POSITION_WORLD, FRAGCOORD.xy);
-		if (stays == 0 && land_parts > 0 && off_land(world.xz) < -0.10) {
-			// The ground that stays has the place.
-			discard;
-		}
-		if (stays == 0 && ends.x > 0.0) {
-			// An image that glides has no wall where its bridge would meet the land:
-			// it begins in light.
-			float along = mod(-here.x, ends.x);
-			away = min(along - ends.y, ends.z - along) + (noise31(here * 14.0) - 0.5) * 0.10;
-			away = mix(away, 9.0, 1.0 - smoothstep(0.02, 0.10, off_land(world.xz)));
-			if (away * 16.0 < grain_at(FRAGCOORD.xy)) {
+		if (spans) {
+			vec3 one = decides(here);
+			whole = one != here;
+			vec3 there = (MODEL_MATRIX * vec4(one, 1.0)).xyz;
+			float off = off_land(there.xz);
+			if (whole ? smoothstep(-0.12, 0.0, off) <= grain_at(FRAGCOORD.xy) : off < -0.10) {
+				// The ground that stays has the place.
 				discard;
 			}
+			if (!in_glass && front > 0.0 && front < pane_reach.z * 1.2) {
+				// It comes and goes with a clean end, as the light runs along it.
+				behind = front - from_glass(at_pane(there), there, 0.0);
+				if (morning != 1) {
+					morning = behind > 0.0 && at.z > 0.0 && at.z <= pane_reach.z && beside(at) ? 2 : 0;
+				}
+			}
+			// An image that glides has no wall where its bridge would meet the land. It
+			// is open there, less far down where the stone is thick, and its end is light.
+			float along = mod(-one.x, ends.x);
+			away = min(along, ends.x - along) - ends.y - max(-0.10 - here.y, 0.0) * 0.95;
+			away += (1.0 - glides) * (1.0 - smoothstep(0.75, 0.95, off));
+			if (away < 0.0) {
+				discard;
+			}
+			away = mix(9.0, away, smoothstep(0.0, 0.3, glides));
 		}
 		if (stays > 0) {
 			// Only the light changes on what stays, so it goes softly over it.
@@ -121,7 +152,7 @@ void fragment() {
 				moves = smoothstep(0.0, 1.5, inside);
 				risen *= moves;
 			} else if (morning == 2) {
-				moves = smoothstep(0.0, 1.2, behind_edge(at, world));
+				moves = smoothstep(0.0, 1.2, behind);
 				// It has no hard edge where the mirror divides the land.
 				risen *= moves * smoothstep(0.0, 0.8, at.z);
 			}
@@ -130,7 +161,21 @@ void fragment() {
 		if (morning == 0 || !in_glass && world.y < water - 0.02) {
 			discard;
 		}
-	} else if (world.y < water - 0.02 || taken(world, CAMERA_POSITION_WORLD, FRAGCOORD.xy)) {
+	} else if (world.y < water - 0.02) {
+		discard;
+	} else if (spans && !in_glass && front > 0.0 && at.z > 0.0 && at.z <= pane_reach.z && beside(at)) {
+		// A bridge on the other side of the mirror draws back into the land, from its
+		// middle to both ends, slowly enough to be seen.
+		vec3 one = decides(here);
+		float along = mod(-one.x, ends.x);
+		away = abs(along - ends.x * 0.5) - leaves;
+		whole = one != here;
+		// The last bit goes at once, not as a splinter at the shore.
+		if (away < 0.0 || leaves > ends.x * 0.5 - ends.y - 0.05 || come_at(at, world) * EDGE > grain_at(FRAGCOORD.xy) || through_glass(world, CAMERA_POSITION_WORLD) > 0.0) {
+			discard;
+		}
+		away = leaves > 0.0 ? away : 9.0;
+	} else if (taken(world, CAMERA_POSITION_WORLD, FRAGCOORD.xy)) {
 		discard;
 	}
 	vec3 seen = texture(light, UV).rgb * scale;
@@ -181,7 +226,7 @@ void fragment() {
 		float worn_ = 0.80 + 0.45 * noise31(here * vec3(34.0, 52.0, 34.0));
 		seen *= mix(1.0, worn_ * mix(0.42, 1.0, smoothstep(0.0, 0.055, crack)), bare);
 		// It is grey, also in the sun.
-		seen = mix(seen, dot(seen, vec3(0.30, 0.50, 0.20)) * (reflection ? vec3(1.16, 0.98, 0.80) : vec3(0.90, 1.0, 1.18)), bare * 0.55);
+		seen = mix(seen, dot(seen, vec3(0.30, 0.50, 0.20)) * (reflection ? vec3(1.10, 0.99, 0.86) : vec3(0.90, 1.0, 1.18)), bare * (reflection ? 0.75 : 0.55));
 	}
 	float takes = white.z;
 	if (by_map) {
@@ -238,23 +283,19 @@ void fragment() {
 	surface *= sign(dot(surface, eye));
 	if (dot(surface, up) < -0.15) {
 		seen = (reflection ? vec3(0.300, 0.205, 0.135) : vec3(0.070, 0.082, 0.110)) * (0.80 + 0.40 * noise31(vec3(SCREEN_UV * 60.0, 1.0)));
-		if (reflection && stays == 0 && land_parts > 0) {
-			// An image on its way is full of light.
-			seen = mix(vec3(0.92, 0.68, 0.44), seen, clamp(sure * 1.2, 0.0, 1.0));
-		}
 	}
 	// The foot of the place goes into the mist on the water.
 	float low = in_glass && reflection ? 0.0 : 1.0 - smoothstep(water, water + (by_map ? 0.42 : 0.75), world.y + (noise31(world * 2.5 + vec3(TIME * 0.05, 0.0, 0.0)) - 0.5) * 0.35);
 	float warmth = stays > 0 ? risen : 1.0;
 	vec3 air = reflection ? mix(mist, morning_color * vec3(0.62, 0.50, 0.46), 0.75 * warmth) : mist;
-	seen = mix(seen, air, low * (morning == 2 ? 0.25 : 0.62) * (by_map ? 0.5 : 1.0));
+	seen = mix(seen, air, low * (morning == 2 ? 0.25 : 0.62) * (by_map ? 0.5 : 1.0) * (rock ? 1.0 - 0.8 * warmth * float(reflection) : 1.0));
 	if (by_map) {
 		// Rock and stone are darker than the snow on them, also far away.
 		seen *= mix(vec3(0.70, 0.72, 0.76), vec3(1.0), clamp(white.x * 1.6, 0.0, 1.0));
 	}
 	// Where its foot is in the picture it is wet and goes down into dark water.
 	float wet = by_map ? 1.0 - smoothstep(water + 0.02, water + 0.34, world.y + (noise31(world * 6.0) - 0.5) * 0.16) : 0.0;
-	seen = mix(seen, mix(vec3(0.007, 0.012, 0.021), vec3(0.045, 0.030, 0.026), reflection ? warmth : 0.0), wet * 0.90);
+	seen = mix(seen, mix(vec3(0.007, 0.012, 0.021), vec3(0.024, 0.020, 0.024), reflection ? warmth : 0.0), wet * 0.90);
 	if (rock) {
 		// A thin, broken edge of ice where it stands in the water.
 		float ice = 1.0 - smoothstep(0.012, 0.034, abs(world.y - water - 0.012 - 0.03 * noise31(world * 5.0)));
@@ -273,14 +314,15 @@ void fragment() {
 		} else {
 			seen = mix(thin, seen, stays == 1 ? 1.0 : max(made_real(at), sure_at(world)));
 			// Where the morning is still coming, it is all light.
-			seen += morning_color * (stays == 1 ? 0.0 : 1.3) * exp(-behind_edge(at, world) * 6.0);
+			seen += morning_color * (stays == 1 ? 0.0 : 1.3) * exp(-behind * 6.0) * (whole ? 0.25 : 1.0);
 		}
 	}
 	// The light is brightest where it comes to.
 	seen += seen * morning_color * 3.6 * moves * (1.0 - moves);
-	seen += morning_color * 0.9 * exp(-max(away, 0.0) * 9.0);
+	seen += morning_color * (0.75 * exp(-max(away, 0.0) * 26.0) + 0.22 * exp(-max(away, 0.0) * 6.0)) * (whole ? 0.25 : 1.0);
 	float lights = stays == 0 ? echo_at(world, reflection) : 0.0;
 	// It keeps the shape of the stone and the snow.
-	seen = mix(seen, seen * vec3(2.3, 1.62, 0.92) + vec3(0.20, 0.115, 0.035), lights * 0.85);
+	lights *= CAMERA_POSITION_WORLD.y < water ? 0.25 : 1.0;
+	seen = mix(seen, seen * vec3(2.6, 1.80, 1.00) + vec3(0.085, 0.050, 0.016), lights * 0.85);
 	ALBEDO = film(seen);
 }

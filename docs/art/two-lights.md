@@ -216,7 +216,7 @@ the place is drawn up to four times), and how it plays by hand.
   whether or not a thing is mirrored.
 - Land past the mirror is drawn where it is, in the morning's light, always solid.
   When the morning comes, it washes softly over the land (`risen` in
-  `two_lights_set.gdshader`); bridges go and come at its edge.
+  `two_lights_set.gdshader`).
   Images of bridges are not drawn inside an island (`lands`), so while they glide
   they go behind the land and not through it.
 - The bridges in the mirror follow it while it slides. When it stops, those she can
@@ -225,15 +225,18 @@ the place is drawn up to four times), and how it plays by hand.
 - Less of the morning hangs in the air than at the bridge (`haze`), or the far
   islands would be pale too, as if they were images.
 - She is smaller here (about 50 of 844 points high), so that the whole puzzle is in
-  the picture. The mirror is 0.8 of the bridge's (`mirror_size`).
+  the picture. The mirror is 0.88 of the bridge's (`mirror_size`).
 - The first bridge can be known again in its image: only it has lamps, on the two posts
   where it begins (far from the mirror, or an image would stand right behind its lamp),
   and fresh snow that keeps her steps for the whole stage (`steps_stay`; a bridge and
   its image share them).
 - The baked picture of the rock is too soft for its size on the screen: the shader adds
   cracks, beds and grain (`rock`), a dark foot and a thin edge of ice at the water.
-- An image that glides has no wall where its bridge would meet the land: it ends in
-  light (`ends`).
+- Bridges have one way to come and go: a clean end that glows. An image that glides is
+  open where its bridge would meet the land (`ends`, `glides`) and grows onto it where
+  the mirror stops. The real bridges on the other side draw back from their middle into
+  the land in about 0.8 s (`leaves`), and close again when the mirror goes down. Posts
+  and lamps come and go whole. No dots, no loose pieces.
 - She has no reflection. The ring is whole and lies on its own island.
 - At the ring the morning comes from it over everything (`fill`); no shape changes.
 - No words. A faint arch stands where the mirror would go now, and while a finger

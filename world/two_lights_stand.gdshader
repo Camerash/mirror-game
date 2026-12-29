@@ -14,9 +14,11 @@ void vertex() {
 
 void fragment() {
 	float inside = opening(at);
-	// Its line is where the frame would be, clear at the foot, and it fades upward.
+	// Its line is where the frame would be, whole up to the top, and a little light
+	// stands in it, so that it is read as one shape.
 	float line = exp(-inside * inside * (inside < 0.0 ? 1500.0 : 420.0));
 	float low = 1.0 - smoothstep(0.0, glass.y * 1.05, at.y);
-	ALBEDO = warm * line * mix(0.10, 0.46, low) * (0.85 + 0.15 * sin(ice_time * 1.7));
+	float full = smoothstep(0.0, 0.06, inside) * (0.35 + 0.65 * exp(-inside * 7.0));
+	ALBEDO = warm * (line * mix(0.40, 0.46, low) + full * 0.085) * (0.88 + 0.12 * sin(ice_time * 1.7));
 	ALPHA = much;
 }
