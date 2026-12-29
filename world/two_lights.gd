@@ -38,6 +38,7 @@ const MirrorScene := "res://assets/sets/hand_mirror.glb"
 ## is how far the morning is drawn (half its width, half its height, its depth) where
 ## the mirror divides the whole place (`"whole"` in the level's mirror).
 ## `firm` is how real its other side is far from her, where she walks all over it.
+## `ring_shines` is how much of its own light the half ring has where it is small.
 ## `mirror_size` is the size of the mirror that stands, beside the bridge's.
 const SETS := {
 	"bridge": {"path": "res://assets/sets/bridge/", "drop": 0.9, "length": 4.6, "water": -1.7,
@@ -45,7 +46,7 @@ const SETS := {
 		"stands": [Rect2(-0.95, 0.0, 1.9, 10.0)]},
 	"landings": {"path": "res://assets/sets/landings/", "drop": 0.0, "length": 1.0, "water": -1.10,
 		"walk": Rect2(-6.0, -6.0, 7.0, 7.0), "dots": 140.0, "dusk": 0.75, "morning": 3.0, "sun": Vector3(0.62, 0.47, -0.80),
-		"morning_reach": Vector3(5.2, 4.0, 7.5), "mirror_size": 0.80, "firm": 0.40,
+		"morning_reach": Vector3(5.2, 4.0, 7.5), "mirror_size": 0.80, "firm": 0.40, "ring_shines": 0.75,
 		"stands": [Rect2(-0.65, -0.65, 1.3, 1.3), Rect2(-3.15, -0.65, 1.3, 1.3), Rect2(-3.15, -3.15, 1.3, 1.3), Rect2(-3.15, -5.65, 1.3, 1.3),
 			Rect2(-5.65, -3.15, 1.3, 1.3), Rect2(-2.5, -0.45, 2.5, 0.9), Rect2(-2.95, -5.0, 0.9, 2.5)]},
 }
@@ -93,6 +94,7 @@ var _mirror: Node3D
 var _air := MeshInstance3D.new()
 var _here: Array[MeshInstance3D] = []
 var _there: Array[MeshInstance3D] = []
+var _traces: Array[MeshInstance3D] = []
 ## Every material that needs to know where the mirror is.
 var _all: Array[ShaderMaterial] = []
 var _hers: Array[ShaderMaterial] = []
@@ -216,6 +218,7 @@ func show_place(level: Dictionary, ice: Ice) -> void:
 	_all.clear()
 	_here.clear()
 	_there.clear()
+	_traces.clear()
 	_hers.clear()
 	_sisters.clear()
 	_thins.clear()
@@ -251,6 +254,7 @@ func show_place(level: Dictionary, ice: Ice) -> void:
 			trace.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 			trace.material_override = _material(TraceShader)
 			_place.add_child(trace)
+			_traces.append(trace)
 		for side: int in 2:
 			var copy := MeshInstance3D.new()
 			copy.mesh = part.mesh
@@ -258,6 +262,8 @@ func show_place(level: Dictionary, ice: Ice) -> void:
 			copy.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 			var material := _material(GoldShader if gold else SetShader)
 			material.set_shader_parameter("reflection", side == 1)
+			if gold:
+				material.set_shader_parameter("shines", float(_set.get("ring_shines", 0.0)))
 			if not gold:
 				var name := "morning" if side == 1 else "dusk"
 				material.set_shader_parameter("light", load(path + name + ".webp"))
@@ -425,7 +431,7 @@ func _welcome(her: CharacterVisual) -> void:
 ## What is not in sight when the place opens, for `FirstLook`.
 func comes_later(her: CharacterVisual) -> Array:
 	_welcome(her)
-	return [_mirror, _puff, _cloud, _kicks[0], _air, her] + _there
+	return [_mirror, _puff, _cloud, _kicks[0], _air, her] + _there + _traces
 
 func _place_mirror(her: CharacterVisual, enabled: bool) -> void:
 	_mirror.visible = _held > 0.0 and (her != null or _open > 0.0)

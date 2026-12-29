@@ -27,6 +27,17 @@ func _run() -> void:
 		var level := Levels.load_level("res://levels/" + path)
 		var state: Dictionary = level["mirror"].duplicate(true)
 		state["enabled"] = true
+		if state.get("whole", false):
+			# The quarter turns of the old geometry know no such mirror. What lies
+			# past it is all that lies before it, and nothing else.
+			for stand: Vector3 in Rules.stands(state):
+				state["pivot"] = stand
+				var sides := {"original": 0.0, "reflected": 0.0}
+				var volumes := _volumes(Geometry.generate(level, Rules.sync(state)))
+				for key: String in volumes:
+					sides[key.get_slice(":", 1)] += float(volumes[key])
+				check(sides["original"] > 1.0 and absf(sides["original"] - sides["reflected"]) < 0.001, "The far side is the near side: %s %s %s" % [path, stand, sides])
+			continue
 		for pitch: int in 4:
 			for yaw: int in 4:
 				var legacy := state.duplicate(true)

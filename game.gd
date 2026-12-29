@@ -53,6 +53,10 @@ const FALL_LIGHT := 0.4
 ## How long the light of `_answer` takes to cross the place.
 const ANSWER_SECONDS := 1.4
 const DARK := Color(0.04, 0.05, 0.07)
+## The light between two drawn places (`_pass_through_light`).
+const MORNING := Color(0.96, 0.85, 0.70)
+const LIGHT_COMES := 1.0
+const LIGHT_GOES := 1.4
 ## The physics steps from the apply of a change to the traveller's first move
 ## after it: one to run the change and two for the world to settle.
 const APPLY_STEPS := 3
@@ -658,7 +662,26 @@ func _start_advance_pause() -> void:
 	_advance_timer.tween_interval(MEET_PAUSE if meeting.active else ADVANCE_PAUSE)
 	_advance_timer.tween_callback(_begin_sweep)
 
+## From a drawn place the way on is light: the morning fills the picture, and in
+## it the place changes. (The blocks of the other places grow; a drawn one cannot.)
+func _pass_through_light() -> void:
+	phase = "transition"
+	dark_veil.color = Color(MORNING, 0.0)
+	_advance_timer = create_tween()
+	_advance_timer.tween_property(dark_veil, "color:a", 1.0, LIGHT_COMES).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+	_advance_timer.tween_callback(func() -> void:
+		# Loading a place ends the step that waits; this one goes on by itself.
+		_advance_timer = null
+		load_level(_next_index())
+		var goes := create_tween()
+		goes.tween_interval(0.15)
+		goes.tween_property(dark_veil, "color:a", 0.0, LIGHT_GOES).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+		goes.tween_callback(func() -> void: dark_veil.color = Color(DARK, 0.0)))
+
 func _begin_sweep() -> void:
+	if two_lights.active:
+		_pass_through_light()
+		return
 	var old_solids: Array[Dictionary] = []
 	for solid: Dictionary in solids:
 		old_solids.append(solid.duplicate(true))
@@ -1923,6 +1946,7 @@ func _fail() -> void:
 		_drop_airborne_history()
 		# The stage goes dark quickly and comes back at the move before, with
 		# no words (owner, 2026-11-18).
+		dark_veil.color = Color(DARK, dark_veil.color.a)
 		var dark := create_tween()
 		dark.tween_property(dark_veil, "color:a", 1.0, FALL_DARK)
 		dark.tween_callback(func() -> void:

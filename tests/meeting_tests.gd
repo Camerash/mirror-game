@@ -51,6 +51,7 @@ func run() -> void:
 	await _turn()
 	await _landings()
 	_landings_search()
+	await _hand_over()
 	_order()
 	game.queue_free()
 	await frames(1)
@@ -183,6 +184,17 @@ func _landings_search() -> void:
 				seen[then] = seen[now] + 1
 				line.append(then)
 	check(fewest == 4, "The landings: four changes of the mirror end it, and no fewer: %d" % fewest)
+
+## From a drawn place the picture fills with light, and the next place is behind it.
+func _hand_over() -> void:
+	await load_level("24_bridge")
+	game._begin_sweep()
+	check(not game.can_edit(), "The hand-over: nothing can be changed while the light comes")
+	for index: int in 400:
+		if game.level_index == Game.LEVEL_PATHS.find("res://levels/25_landings.json") and is_zero_approx(game.dark_veil.color.a):
+			break
+		await process_frame
+	check(game.level_index == Game.LEVEL_PATHS.find("res://levels/25_landings.json") and game.phase == "play" and is_zero_approx(game.dark_veil.color.a), "The hand-over: the light goes and she can play on")
 
 func _order() -> void:
 	for index: int in Game.MEET_PATHS.size():

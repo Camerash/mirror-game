@@ -39,6 +39,13 @@ void fragment() {
 	if (to > from) {
 		float size = (to - from) / float(STEPS);
 		float s = from + size * (0.5 + (hash31(vec3(FRAGCOORD.xy, 3.0)) - 0.5) * 0.35);
+		// The air before her is clear, or her dark hair would turn brown in it. What
+		// is behind her keeps its light, so that no dark hole is left around her.
+		vec3 ahead = normalize((to_pane * vec4(ray, 0.0)).xyz);
+		vec3 to_her = her_now + vec3(0.0, 0.42, 0.0) - at_pane(eye);
+		float to_there = dot(to_her, ahead);
+		float miss = length((to_her - ahead * to_there) * vec3(1.0, 0.6, 1.0));
+		float clear = mix(0.18, 1.0, smoothstep(0.10, 0.62, miss));
 		for (int i = 0; i < STEPS; i++) {
 			vec3 at = a + b * s;
 			float high = eye.y + ray.y * s;
@@ -46,15 +53,10 @@ void fragment() {
 			// One side of the shaft has an edge that can be seen; it is soft everywhere else.
 			float body = smoothstep(-1.0, -0.84, u) * (1.0 - smoothstep(-0.10, 1.0, u)) * smoothstep(0.08, 0.24, v) * (1.0 - smoothstep(0.45, 1.0, v));
 			float streaks = 0.55 + 0.9 * texture(noises, vec2(at.x * 0.11 + 0.3, at.z * 0.030 + ice_time * 0.002)).z;
-			sum += body * streaks * (high > 0.0 ? exp(-high * 0.20) : exp(high * 2.6)) * size;
+			sum += body * streaks * (high > 0.0 ? exp(-high * 0.20) : exp(high * 2.6)) * size * (s < to_there + 0.25 ? clear : 1.0);
 			s += size;
 		}
 	}
-	// The air before her is clear, or her dark hair would turn brown in it.
-	vec3 ahead = normalize((to_pane * vec4(ray, 0.0)).xyz);
-	vec3 to_her = her_now + vec3(0.0, 0.42, 0.0) - at_pane(eye);
-	float miss = length((to_her - ahead * dot(to_her, ahead)) * vec3(1.0, 0.6, 1.0));
-	sum *= mix(0.18, 1.0, smoothstep(0.10, 0.62, miss));
 	ALBEDO = morning_color * sum * 0.30 * strength * open * smoothstep(0.1, 1.6, front);
 	ALPHA = 1.0;
 }

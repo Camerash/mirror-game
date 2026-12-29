@@ -6,6 +6,8 @@ render_mode unshaded, cull_disabled, shadows_disabled;
 
 uniform bool reflection = false;
 uniform float whole = 0.0;
+// How much of its own light it has by dusk: more where it is far and small.
+uniform float shines = 0.0;
 varying vec3 world;
 varying vec3 way;
 
@@ -32,6 +34,7 @@ void fragment() {
 		seen += gold * morning_color * spill(at, vec3(0.0, 1.0, 0.0)) * 2.6 + gold * morning_color * glow(world, vec3(0.0, 1.0, 0.0)) * 12.0;
 		seen *= 1.0 - contact(world) * 0.5;
 	}
+	seen += gold * vec3(1.0, 0.86, 0.62) * shines;
 	seen = mix(seen, vec3(0.98, 0.60, 0.19) * (0.70 + 0.34 * worn), whole * 0.85);
 	ALBEDO = film(seen);
 }
