@@ -56,6 +56,8 @@ const PASSING_EVERY := 0.5
 const ARRIVE_DISTANCE := 0.5
 const ARRIVE_RATE_MIN := 0.35
 const ARRIVE_RATE_MAX := 2.0
+## `MirrorWalker` calls a point reached at this distance.
+const ARRIVES_WITHIN := 0.025
 ## The game may stop her on the way. After this time she comes to a stand.
 const HALT_SECONDS := 0.12
 ## Without ground for this long she falls; after so long a fall she lands.
@@ -143,6 +145,8 @@ func update_motion(delta: float, movement: Vector3, is_grounded: bool, is_paused
 		movement = Vector3.ZERO
 		_halted += step
 		if action == "" and player.current_animation == WALK and _halted < HALT_SECONDS:
+			if motion != null:
+				motion.halt()
 			return
 	else:
 		_halted = 0.0
@@ -177,6 +181,14 @@ func update_motion(delta: float, movement: Vector3, is_grounded: bool, is_paused
 	_air_before = _air
 	player.speed_scale = clampf(speed / WALK_SPEED, WALK_SCALE_MIN, 2.0) * _arrival_rate(remaining) if player.current_animation == WALK else 1.0
 	player.advance(step)
+	if motion != null:
+		motion.stops_in = -1.0
+		if moving and player.current_animation == WALK and remaining < 1.0:
+			# The walker stops on the first tick that is this near to the end.
+			var ticks := maxi(ceili((remaining - ARRIVES_WITHIN) / (speed * step)), 0)
+			motion.stops_in = ticks * step
+			motion.stops_at = Transform3D(Basis(Vector3.UP, atan2(movement.x, movement.z)) * motion.skeleton.global_basis.get_scale().x,
+				global_position + movement * ticks * step)
 	_finish(step, movement, is_grounded)
 
 

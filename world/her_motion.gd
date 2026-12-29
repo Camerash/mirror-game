@@ -4,8 +4,9 @@ extends RefCounted
 ##
 ## `CharacterVisual` says which motion plays. Every frame this takes the pose of
 ## that motion and finishes it:
-## - A new motion never cuts and never cross-fades. She keeps the pose and the
-##   speed that she has, and what is left of them dies away inside the new motion.
+## - A new motion never cuts and never cross-fades. She keeps the pose, the speed
+##   and the push that she has, and what is left dies away inside the new motion.
+## - Her last step ends where she will stand, just after she stops.
 ## - While she stands, each foot stays where it is on the ground until she has
 ##   turned or moved away from it. Then it takes a step.
 ## - Her back leans with a start, a stop and a turn, and her head turns first.
@@ -17,6 +18,9 @@ extends RefCounted
 signal stepped(side: int, at: Vector3, way: Vector3)
 
 const LN2 := 0.69314718
+## What is left of a motion is (1 + yt + y²t²/2) e^-yt; half of it after 1 / y
+## times this.
+const HALF := 2.6740603
 ## Bones that hang: length, swings in a second, damping, air, furthest angle.
 const HANGS := {
 	"Hair.B": [0.11, 2.4, 0.30, 1.2, 14.0], "Hair.L": [0.11, 2.6, 0.30, 1.2, 11.0], "Hair.R": [0.11, 2.6, 0.30, 1.2, 11.0],
@@ -32,10 +36,16 @@ const STEP_FROM := 0.026
 const STEP_TURN := 0.11
 const STEP_SECONDS := 0.23
 const LAND_SECONDS := 0.09
+## Her last step begins this long before she stops, and ends so long after.
+const CLOSE_SECONDS := 0.16
+const CLOSE_AFTER := 0.09
 ## In her first step the foot under her stays on its place this long.
 const FIRST_SECONDS := 0.16
 ## Degrees that her back leans for each unit of speed that she gains or loses.
 const LEAN := 5.0
+## Her pace changes at once (`MirrorWalker.SPEED`); her body over her feet
+## follows, half of it in this time. It is never more than two centimetres off.
+const FOLLOWS := 0.05
 const BLINK_SECONDS := 0.17
 ## What a motion does to her face: her eyebrows go up, her mouth smiles.
 const FACES := {
@@ -53,6 +63,9 @@ var look_at := Vector3.ZERO
 var look_much := 0.0
 ## The foot that is under her when she starts to walk: 0 left, 1 right, -1 none.
 var first_foot := -1
+## Seconds until she stops, or -1; and where she will stand then.
+var stops_in := -1.0
+var stops_at := Transform3D()
 ## 1 while she sleeps.
 var asleep := 0.0
 ## How glad she is of what is before her, whatever she does.
@@ -67,14 +80,19 @@ var _rest_turn: Array[Quaternion] = []
 var _rest_whole: Array[Quaternion] = []
 ## Her pose without what leans, looks and hangs: this is what motions join.
 var _turn: Array[Quaternion] = []
+var _was: Array[Quaternion] = []
 var _speed := PackedVector3Array()
+var _push := PackedVector3Array()
 var _hips := Vector3.ZERO
 var _hips_speed := Vector3.ZERO
+var _hips_push := Vector3.ZERO
 var _known := false
 var _left := PackedVector3Array()
 var _left_speed := PackedVector3Array()
+var _left_push := PackedVector3Array()
 var _hips_left := Vector3.ZERO
 var _hips_left_speed := Vector3.ZERO
+var _hips_left_push := Vector3.ZERO
 var _half_life := 0.1
 var _loose := 1.0
 ## How much of `_loose` a bone has: her arms all of it, her legs nothing.
@@ -90,13 +108,21 @@ var _ankle_turn: Array[Quaternion] = [Quaternion(), Quaternion()]
 var _from: Array[Vector3] = [Vector3.ZERO, Vector3.ZERO]
 var _from_speed: Array[Vector3] = [Vector3.ZERO, Vector3.ZERO]
 var _from_turn: Array[Quaternion] = [Quaternion(), Quaternion()]
+var _ankle_spin: Array[Vector3] = [Vector3.ZERO, Vector3.ZERO]
+var _from_spin: Array[Vector3] = [Vector3.ZERO, Vector3.ZERO]
 var _step: Array[float] = [1.0, 1.0]
 var _down: Array[bool] = [true, true]
 var _step_seconds := STEP_SECONDS
+## Her last step: the foot that closes it.
+var _closes := -1
 ## Her first step: the foot that stays on the ground, and how firmly.
 var _stays := -1
 var _firm := 0.0
 var _carried := Vector3.ZERO
+var _moved := Vector3.ZERO
+var _behind := Vector3.ZERO
+var _behind_speed := Vector3.ZERO
+var _behind_push := Vector3.ZERO
 var _lean := Vector3.ZERO
 var _lean_speed := Vector3.ZERO
 var _look := Vector3.ZERO
@@ -130,11 +156,12 @@ func _init(of: Skeleton3D, player: AnimationPlayer) -> void:
 		_slack.append(1.0 if bone_name.contains("Arm") or bone_name.begins_with("Hand") else (0.5 if bone_name in ["Spine", "Chest", "Neck", "Head"] else 0.0))
 	_turn = _rest_turn.duplicate()
 	_whole = _rest_whole.duplicate()
-	for list: PackedVector3Array in [_speed, _left, _left_speed, _at]:
-		list.resize(_count)
+	_was = _turn.duplicate()
 	_speed.resize(_count)
+	_push.resize(_count)
 	_left.resize(_count)
 	_left_speed.resize(_count)
+	_left_push.resize(_count)
 	_at.resize(_count)
 	for name: StringName in player.get_animation_list():
 		var clip := player.get_animation(name)
@@ -161,6 +188,11 @@ func join(half_life: float, loose := 1.0) -> void:
 	_loose = loose
 
 
+## The game holds her where she is: she has no speed to lose.
+func halt() -> void:
+	_moved = Vector3.ZERO
+
+
 ## Forgets what she did: the next pose is there at once.
 func forget() -> void:
 	_known = false
@@ -168,11 +200,19 @@ func forget() -> void:
 	_standing = false
 	_step = [1.0, 1.0]
 	_stays = -1
-	_left.fill(Vector3.ZERO)
-	_left_speed.fill(Vector3.ZERO)
+	_closes = -1
+	for list: PackedVector3Array in [_speed, _push, _left, _left_speed, _left_push]:
+		list.fill(Vector3.ZERO)
+	_hips_speed = Vector3.ZERO
+	_hips_push = Vector3.ZERO
 	_hips_left = Vector3.ZERO
 	_hips_left_speed = Vector3.ZERO
+	_hips_left_push = Vector3.ZERO
 	_carried = Vector3.ZERO
+	halt()
+	_behind = Vector3.ZERO
+	_behind_speed = Vector3.ZERO
+	_behind_push = Vector3.ZERO
 	_lean = Vector3.ZERO
 	_lean_speed = Vector3.ZERO
 	_look = Vector3.ZERO
@@ -213,9 +253,12 @@ func finish(name: String, time: float, delta: float, stands: bool, movement: Vec
 	_feet_first(delta, stands, place)
 	_stack(delta, turning, place)
 	if stands:
-		_plant(delta, place)
+		_plant(place)
+	elif _closes >= 0:
+		_close(place)
 	elif _stays >= 0:
 		_hold_foot(delta, place)
+	_remember_turns(delta)
 	_remember_feet(delta, place)
 	_standing = stands
 	_hang(delta, place)
@@ -227,48 +270,77 @@ func finish(name: String, time: float, delta: float, stands: bool, movement: Vec
 	skeleton.set_bone_pose_position(_id["Hips"], _at[_id["Hips"]] - (_at[_parent[_id["Hips"]]] if _parent[_id["Hips"]] >= 0 else Vector3.ZERO))
 
 
-## The motion's pose and what is left of the motion before.
+## The motion's pose and what is left of the motion before. What is left is
+## measured one frame back, where both motions are known, so that her place, her
+## speed and her push all go on.
 func _pose(name: String, time: float, delta: float) -> void:
 	var clip: Animation = _clips[name]["clip"]
-	var before := time - delta
-	if before < 0.0:
-		before = before + clip.length if clip.loop_mode != Animation.LOOP_NONE else 0.0
+	var before := _clip_time(clip, time - delta)
 	var hips := _clip_hips(name, time)
 	if _joins:
 		# From a crouch it takes longer.
 		_half_life += minf(maxf((_hips - hips).length() - 0.02, 0.0) * 0.7, 0.07)
 	for bone: int in _count:
-		var y := 2.0 * LN2 / (_half_life * (1.0 + (_loose - 1.0) * _slack[bone]))
-		var fade := exp(-y * delta)
+		var y := HALF / (_half_life * (1.0 + (_loose - 1.0) * _slack[bone]))
 		var goal := _clip_turn(name, bone, time)
 		if _joins:
-			var own := _way(goal * _clip_turn(name, bone, before).inverse()) / delta if time > 0.0 else Vector3.ZERO
-			_left[bone] = _way(_turn[bone] * goal.inverse())
+			var last := _clip_turn(name, bone, before)
+			var own := _way(goal * last.inverse()) / delta
+			var own_push := (_way(_clip_turn(name, bone, _clip_time(clip, time + delta)) * goal.inverse()) / delta - own) / delta
+			_left[bone] = _way(_turn[bone] * last.inverse())
 			_left_speed[bone] = (_speed[bone] - own).limit_length(22.0)
+			_left_push[bone] = (_push[bone] - own_push).limit_length(160.0)
 		if _left[bone] != Vector3.ZERO or _left_speed[bone] != Vector3.ZERO:
-			var j := _left_speed[bone] + _left[bone] * y
-			_left[bone] = (_left[bone] + j * delta) * fade
-			_left_speed[bone] = (_left_speed[bone] - j * y * delta) * fade
+			var next := _fade(_left[bone], _left_speed[bone], _left_push[bone], y, delta)
+			_left[bone] = next[0]
+			_left_speed[bone] = next[1]
+			_left_push[bone] = next[2]
 			if _left[bone].length_squared() < 1e-9 and _left_speed[bone].length_squared() < 1e-7:
 				_left[bone] = Vector3.ZERO
 				_left_speed[bone] = Vector3.ZERO
+				_left_push[bone] = Vector3.ZERO
 			goal = (_turned(_left[bone]) * goal).normalized()
-		_speed[bone] = _way(goal * _turn[bone].inverse()) / delta if _known else Vector3.ZERO
+		_was[bone] = _turn[bone]
 		_turn[bone] = goal
-	var y := 2.0 * LN2 / _half_life
-	var fade := exp(-y * delta)
 	if _joins:
-		var own := (hips - _clip_hips(name, before)) / delta if time > 0.0 else Vector3.ZERO
-		_hips_left = _hips - hips
+		var last := _clip_hips(name, before)
+		var own := (hips - last) / delta
+		_hips_left = _hips - last
 		_hips_left_speed = (_hips_speed - own).limit_length(1.5)
-	var k := _hips_left_speed + _hips_left * y
-	_hips_left = (_hips_left + k * delta) * fade
-	_hips_left_speed = (_hips_left_speed - k * y * delta) * fade
+		_hips_left_push = (_hips_push - ((_clip_hips(name, _clip_time(clip, time + delta)) - hips) / delta - own) / delta).limit_length(12.0)
+	var next := _fade(_hips_left, _hips_left_speed, _hips_left_push, HALF / _half_life, delta)
+	_hips_left = next[0]
+	_hips_left_speed = next[1]
+	_hips_left_push = next[2]
 	hips += _hips_left
-	_hips_speed = (hips - _hips) / delta if _known else Vector3.ZERO
+	var speed := (hips - _hips) / delta if _known else Vector3.ZERO
+	_hips_push = (speed - _hips_speed) / delta if _known else Vector3.ZERO
+	_hips_speed = speed
 	_hips = hips
 	_joins = false
+
+
+## How fast each bone turns, after her feet have had their say.
+func _remember_turns(delta: float) -> void:
+	for bone: int in _count:
+		var speed := _way(_turn[bone] * _was[bone].inverse()) / delta if _known else Vector3.ZERO
+		_push[bone] = (speed - _speed[bone]) / delta if _known else Vector3.ZERO
+		_speed[bone] = speed
 	_known = true
+
+
+func _clip_time(clip: Animation, time: float) -> float:
+	return fposmod(time, clip.length) if clip.loop_mode != Animation.LOOP_NONE else clampf(time, 0.0, clip.length)
+
+
+## One frame of what is left: its value, its speed and its push die together.
+static func _fade(value: Vector3, speed: Vector3, push: Vector3, y: float, delta: float) -> Array[Vector3]:
+	var b := speed + value * y
+	var c := (push + speed * 2.0 * y + value * y * y) * 0.5
+	var e := exp(-y * delta)
+	var now := (value + b * delta + c * delta * delta) * e
+	var fast := (b + c * 2.0 * delta) * e - now * y
+	return [now, fast, (c * 2.0) * e - (b + c * 2.0 * delta) * y * e - fast * y]
 
 
 func _clip_turn(name: String, bone: int, time: float) -> Quaternion:
@@ -285,6 +357,12 @@ func _clip_hips(name: String, time: float) -> Vector3:
 ## leans into a turn.
 func _set_lean(delta: float, movement: Vector3, place: Transform3D) -> void:
 	movement.y = 0.0
+	_behind_speed -= movement - _moved
+	_moved = movement
+	var next := _fade(_behind, _behind_speed, _behind_push, HALF / FOLLOWS, delta)
+	_behind = next[0]
+	_behind_speed = next[1]
+	_behind_push = next[2]
 	_carried = _carried.lerp(movement, 1.0 - exp(-LN2 * delta / 0.13))
 	var push := movement - _carried if movement.length_squared() > 0.0025 else _carried * 0.75
 	var goal := (place.basis.inverse() * push) * deg_to_rad(LEAN)
@@ -296,12 +374,16 @@ func _set_lean(delta: float, movement: Vector3, place: Transform3D) -> void:
 ## Starts the steps, so that her weight can go over the foot that stays.
 func _feet_first(delta: float, stands: bool, place: Transform3D) -> void:
 	if not stands:
-		if _standing and first_foot >= 0:
-			_stays = first_foot
-			_firm = 1.0
-		_step = [1.0, 1.0]
+		if _standing:
+			_closes = -1
+			_step = [1.0, 1.0]
+			if first_foot >= 0:
+				_stays = first_foot
+				_firm = 1.0
+		_begin_to_close(delta, place)
 		return
 	_stays = -1
+	_closes = -1
 	var flat := _flat(place)
 	var need: Array[float] = [0.0, 0.0]
 	for side: int in 2:
@@ -319,19 +401,50 @@ func _feet_first(delta: float, stands: bool, place: Transform3D) -> void:
 		# She comes down on both.
 		_step_seconds = LAND_SECONDS
 		for foot: int in 2:
-			_lift_foot(foot, fresh)
+			_lift_foot(foot, fresh, delta)
 		return
 	if need[side] > (0.012 if fresh else STEP_FROM) and _step[1 - side] >= 0.62:
 		if not fresh and _step[1 - side] >= 1.0:
 			_step_seconds = STEP_SECONDS
-		_lift_foot(side, fresh)
+		_lift_foot(side, fresh, delta)
 
 
-func _lift_foot(side: int, moving: bool) -> void:
-	_step[side] = 0.0
+## Just before she stops, the foot in the air goes to where she will stand.
+func _begin_to_close(delta: float, place: Transform3D) -> void:
+	if _closes >= 0:
+		if stops_in >= 0.0:
+			_step[_closes] = minf(_step[_closes] + delta / _step_seconds, 1.0)
+			return
+		# She walks on after all, from the pose that she has.
+		_closes = -1
+		_step = [1.0, 1.0]
+		join(0.08)
+	if stops_in < 0.0 or stops_in > CLOSE_SECONDS or not _known:
+		return
+	var goal := _flat(stops_at)
+	var flat := _flat(place)
+	var best := 0.012
+	for side: int in 2:
+		var rest := _foot_rest(side, goal).origin
+		var off := _ankle[side] - rest
+		# The foot that carries her moves with the ground.
+		var much := Vector2(off.x, off.z).length() + maxf(_ankle[side].y - _foot_rest(side, flat).origin.y, 0.0) * 3.0
+		if much > best:
+			best = much
+			_closes = side
+	if _closes >= 0:
+		_stays = -1
+		_step_seconds = stops_in + CLOSE_AFTER
+		_lift_foot(_closes, true, delta)
+
+
+## The foot leaves the pose of the last frame, so it has moved in this one.
+func _lift_foot(side: int, moving: bool, delta: float) -> void:
+	_step[side] = minf(delta / _step_seconds, 1.0)
 	_from[side] = _ankle[side]
 	_from_turn[side] = _ankle_turn[side]
-	_from_speed[side] = _ankle_speed[side].limit_length(2.0) if moving else Vector3.ZERO
+	_from_speed[side] = _ankle_speed[side].limit_length(3.5) if moving else Vector3.ZERO
+	_from_spin[side] = _ankle_spin[side].limit_length(9.0) if moving else Vector3.ZERO
 
 
 ## The bones from her hips out, with her lean and her look on top.
@@ -340,8 +453,9 @@ func _stack(delta: float, turning: float, place: Transform3D) -> void:
 	for side: int in 2:
 		if _step[side] < 1.0:
 			# Her weight is on the other foot.
-			var rise := sin(PI * _step[side])
+			var rise := pow(sin(PI * _step[side]), 2.0)
 			shift += Vector3(-0.009 if side == 0 else 0.009, -0.004, 0.0) * rise
+	shift += place.basis.inverse() * _behind
 	var lean := Vector3(_lean.z, 0.0, -_lean.x)
 	var goal := Vector3(clampf(turning * 0.65, -0.75, 0.75), 0.0, 0.0)
 	var head: int = _id["Head"]
@@ -375,7 +489,7 @@ func _stack(delta: float, turning: float, place: Transform3D) -> void:
 
 
 ## Puts each foot on its place on the ground and bends the leg to it.
-func _plant(delta: float, place: Transform3D) -> void:
+func _plant(place: Transform3D) -> void:
 	var flat := _flat(place)
 	var back := flat.affine_inverse()
 	var back_turn := back.basis.get_rotation_quaternion()
@@ -383,28 +497,46 @@ func _plant(delta: float, place: Transform3D) -> void:
 		var at := _ankle[side]
 		var turn := _ankle_turn[side]
 		if _step[side] < 1.0:
-			var rest := _foot_rest(side, flat)
-			var t := _step[side]
-			var way := rest.origin - _from[side]
-			var far := Vector2(way.x, way.z).length()
-			# From where it was and as fast as it was, to rest.
-			var s := t * t * (3.0 - 2.0 * t)
-			at = _from[side].lerp(rest.origin, s) + _from_speed[side] * _step_seconds * t * (1.0 - t) * (1.0 - t)
-			at.y += (0.013 + minf(far * 0.12, 0.022)) * sin(PI * t) * clampf(1.0 - (_from[side].y - rest.origin.y) / 0.04, 0.0, 1.0)
-			at.y = maxf(at.y, rest.origin.y)
-			turn = _from_turn[side].slerp(rest.basis.get_rotation_quaternion(), s)
-			var tip := flat.basis * Vector3.RIGHT
-			turn = Quaternion(tip.normalized(), 0.20 * sin(TAU * minf(t * 1.1, 1.0)) * minf(far * 14.0, 1.0)) * turn
+			var on := _stepping(side, flat)
+			at = on.origin
+			turn = on.basis.get_rotation_quaternion()
 		elif not _standing:
 			at.y = _rest_ankle(side).y
 		_bend(side, back * at, (back_turn * turn).normalized())
-	if delta > 0.0:
-		for side: int in 2:
-			for bone_name: String in LEGS[side]:
-				var bone: int = _id[bone_name]
-				# The next motion joins the leg as it is.
-				var turn := (_whole[_parent[bone]].inverse() * _whole[bone]).normalized()
-				_turn[bone] = turn
+		_keep_leg(side)
+
+
+## Her last step, while she still walks.
+func _close(place: Transform3D) -> void:
+	var on := _flat(place).affine_inverse() * _stepping(_closes, _flat(stops_at))
+	_bend(_closes, on.origin, on.basis.get_rotation_quaternion())
+	_keep_leg(_closes)
+
+
+## A foot on its way to where it stands when she is at `flat`: from where it was
+## and as fast as it was, to rest.
+func _stepping(side: int, flat: Transform3D) -> Transform3D:
+	var rest := _foot_rest(side, flat)
+	var t := _step[side]
+	var way := rest.origin - _from[side]
+	var far := Vector2(way.x, way.z).length()
+	var s := t * t * t * (10.0 - 15.0 * t + 6.0 * t * t)
+	var runs := _step_seconds * (t - t * t * t * (6.0 - 8.0 * t + 3.0 * t * t))
+	var soft := sin(PI * t)
+	var at := _from[side].lerp(rest.origin, s) + _from_speed[side] * runs
+	at.y += (0.013 + minf(far * 0.12, 0.022)) * soft * soft * clampf(1.0 - (_from[side].y - rest.origin.y) / 0.04, 0.0, 1.0)
+	at.y = maxf(at.y, rest.origin.y)
+	var turn := _turned(_from_spin[side] * runs) * _from_turn[side].slerp(rest.basis.get_rotation_quaternion(), s)
+	var tip := (flat.basis * Vector3.RIGHT).normalized()
+	turn = Quaternion(tip, 0.20 * sin(TAU * t) * soft * minf(far * 14.0, 1.0)) * turn
+	return Transform3D(Basis(turn.normalized()), at)
+
+
+## The next motion joins the leg as it is.
+func _keep_leg(side: int) -> void:
+	for bone_name: String in LEGS[side]:
+		var bone: int = _id[bone_name]
+		_turn[bone] = (_whole[_parent[bone]].inverse() * _whole[bone]).normalized()
 
 
 ## When she starts to walk, the foot under her does not slip.
@@ -450,7 +582,9 @@ func _remember_feet(delta: float, place: Transform3D) -> void:
 		var at := flat * _at[foot]
 		_ankle_speed[side] = (at - _ankle[side]) / delta
 		_ankle[side] = at
-		_ankle_turn[side] = (turn * _whole[foot]).normalized()
+		var now := (turn * _whole[foot]).normalized()
+		_ankle_spin[side] = _way(now * _ankle_turn[side].inverse()) / delta
+		_ankle_turn[side] = now
 		var high := _at[foot].y - _rest_ankle(side).y
 		if high > 0.012:
 			_down[side] = false

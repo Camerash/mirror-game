@@ -186,6 +186,10 @@ change, with a soft breath of sound. An icon, not a word.
 Motion: for under a second her sister appears in the glass only, waving with
 her right hand; the music thins; then only snow.
 
+OPEN (owner, 2026-12-29): on the bridge, "I still haven't decided whether
+completing the ring is the goal". It belongs to the puzzle work that follows
+the look. Do not build on it.
+
 **Reaching the goal.** Feeling: a small homecoming. The goal is where her
 sister was a moment ago. Motion: the light warms, she pauses, a held note,
 one to two seconds of stillness before anything moves. Today: a ring, 1.2 s

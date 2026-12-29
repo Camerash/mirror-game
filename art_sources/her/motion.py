@@ -63,9 +63,12 @@ def soft(x, k=4.0):
 
 
 def two_bone(root, l1, l2, target, pole):
+    """A limb never comes to its full length: near it, it gives way softly, or
+    the knee and the elbow would snap straight in one frame."""
     d = target - root
     reach = d.length / (l1 + l2)
-    dist = min(d.length, (l1 + l2) * 0.9992)
+    most, room = (l1 + l2) * 0.9985, (l1 + l2) * 0.018
+    dist = d.length if d.length < most - room else most - room * math.exp(-(d.length - most + room) / room)
     dn = d.normalized()
     k = max(-1.0, min(1.0, (l1 * l1 + dist * dist - l2 * l2) / (2 * l1 * dist)))
     p = (pole - dn * pole.dot(dn)).normalized()
@@ -415,7 +418,9 @@ def wave(t):
     loc = loc + Vector((-0.004 * up, 0, 0.0015 * up))
     wrist = Vector((0.150 + 0.026 * wag, -0.075, 0.520 - 0.004 * abs(wag)))
     path = Vector(hanging()).lerp(wrist, up) + Vector((0.040, -0.030, 0)) * math.sin(math.pi * min(max(up, 0), 1))
-    way = Vector(rest_dir('Hand.L')).lerp(Vector((0.05 + 0.55 * late, -0.10, 1.0)), min(max(up, 0), 1))
+    turned = min(max(up, 0), 1)
+    # The hand turns over in front of her, not through its own wrist.
+    way = Vector(rest_dir('Hand.L')).lerp(Vector((0.05 + 0.55 * late, -0.10, 1.0)), turned) + Vector((0.25, -0.75, 0)) * math.sin(math.pi * turned)
     return solve(loc, rel, hands={'L': (path, way, smooth(0, 10, t) * (1 - smooth(98, WAVE, t)), (0.9, 0.3, -0.5))})
 
 
@@ -483,6 +488,35 @@ def wake(t, k):
 
 
 # ---- keying --------------------------------------------------------------
+# How far in frames a turn is spread, so that no joint jumps in one frame.
+SPREAD = {'Upper': 1.2, 'Lower': 1.2, 'Foot': 1.0, 'Hand': 1.6, 'Hem': 1.6}
+ARM_SPREAD = 1.8
+
+
+def even(poses, loop):
+    """Takes the corners out of each bone's turn. The ends of a motion that does
+    not loop stay as they are: it is at rest there."""
+    n = len(poses)
+    for b in poses[0]['rel']:
+        wide = ARM_SPREAD if 'Arm' in b else SPREAD.get(b.split('.')[0].replace('Leg', ''), 0.0)
+        if wide <= 0.0:
+            continue
+        turns = [p['rel'][b].copy() for p in poses]
+        for i in range(1, n):
+            if turns[i].dot(turns[i - 1]) < 0:
+                turns[i].negate()
+        far = math.ceil(wide * 3)
+        for i in range(n):
+            room = far if loop else min(far, i, n - 1 - i)
+            total = Quaternion((0, 0, 0, 0))
+            for k in range(-room, room + 1):
+                q = turns[(i + k) % n]
+                q = q if q.dot(turns[i]) >= 0 else -q
+                w = math.exp(-0.5 * (k / wide) ** 2)
+                total = Quaternion([a + w * c for a, c in zip(total, q)])
+            poses[i]['rel'][b] = total.normalized()
+
+
 def write(name, frames, pose_at, loop=False, ground=None):
     rig = bpy.data.objects['Girl']
     old = bpy.data.actions.get(name)
@@ -494,8 +528,10 @@ def write(name, frames, pose_at, loop=False, ground=None):
     rig.animation_data.action = act
     rest = {b.name: b.matrix_local.to_3x3().to_quaternion() for b in rig.data.bones}
     prev, worst = {}, 0.0
+    poses = [pose_at(f) for f in range(frames if loop else frames + 1)]
+    even(poses, loop)
     for f in range(frames + 1):
-        pose = pose_at(f % frames if loop else f)
+        pose = dict(poses[f % len(poses)])
         worst = max(worst, pose['reach'])
         def put():
             for b, q in pose['rel'].items():

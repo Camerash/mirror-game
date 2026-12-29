@@ -640,7 +640,7 @@ func _face_stage() -> void:
 		return
 	var turn := visual.rotation.y + angle_difference(visual.rotation.y, atan2(way.x, way.z))
 	if _loading_via_sweep:
-		create_tween().tween_property(visual, "rotation:y", turn, 0.3)
+		create_tween().tween_property(visual, "rotation:y", turn, 0.3).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
 	else:
 		visual.rotation.y = turn
 
@@ -1756,10 +1756,12 @@ func _prediction_ready(result: Dictionary) -> void:
 func _route_finished() -> void:
 	if meeting.active and walker.position.distance_to(meeting.spot()) < 0.35:
 		# At the half ring she looks to where her sister would be.
+		# A set turns her itself (`TwoLights.follow`).
 		var visual := walker.character_visual
-		if visual != null:
+		if visual != null and not two_lights.active:
 			create_tween().tween_property(visual, "rotation:y",
-				visual.rotation.y + angle_difference(visual.rotation.y, atan2(meeting.face.x, meeting.face.z)), 0.3)
+				visual.rotation.y + angle_difference(visual.rotation.y, atan2(meeting.face.x, meeting.face.z)), 0.3) \
+				.set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
 	if phase == "play":
 		world.draw_route(PackedVector3Array())
 		status = "Arrived. Choose the next path."

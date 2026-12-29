@@ -42,6 +42,11 @@ python strip.py DIR/her.blend Walk OUT.jpg      # a motion, frame by frame
 
 ## Her motions
 
+No joint may jump in one frame. In `motion.py` a limb gives way softly before
+it is straight, and `even` takes the corners out. `her.glb` must be imported at
+60 frames a second (`animation/fps` in its `.import` file; Godot's default is
+30, which puts a corner on every second frame).
+
 `motion.py` keys them; a foot on the ground and a hand that holds are solved, so
 they stay where they are. Stand, walk (1.1 u/s), raise the mirror and hold it,
 give it away, reach for her sister, lower, fall, land, lift the hand mirror from
@@ -50,9 +55,15 @@ the ice, wave, wake.
 How one motion becomes the next is not in the clips. `world/her_motion.gd` does
 it at run time, in every state in the same way:
 
-- **No cut and no cross-fade.** She keeps the pose and the speed that she has,
-  and what is left of them dies away inside the new motion. The arms take
-  longer than the legs. A motion can be broken off at any moment.
+- **No cut and no cross-fade.** She keeps the pose, the speed and the push that
+  she has, and what is left of them dies away inside the new motion. What is
+  left is measured one frame back, where both motions are known: measured in
+  the new frame, her whole body went back for one frame at every join (the
+  owner saw it, 2026-12-29). The arms take longer than the legs. A motion can
+  be broken off at any moment.
+- **Her last step** begins 0.16 seconds before she stops and ends where she
+  will stand, just after. Her pace over the ground still changes at once; her
+  body follows her feet within two centimetres (`FOLLOWS`).
 - **Feet.** While she stands, a foot stays where it is until she has turned or
   moved away from it; then it takes a step. A walk begins with the foot that is
   free.
