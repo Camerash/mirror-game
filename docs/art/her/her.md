@@ -59,7 +59,8 @@ wing. `Arm` in `motion.py` says it as an arm moves: the way of the upper arm, ho
 far the elbow is bent, where the elbow points, and the hand. In `lowering` she
 lowers it herself: shoulder, elbow and hand in one move that stops where the arm
 rests, with no swing past and none back (owner, 2026-12-29: "controlled", no
-"inertia swinging"). `rising` folds the elbow near her side first. The elbow points back when the
+"inertia swinging"). It takes 0.57 seconds: "Speed is right" (owner, the same
+day). `rising` folds the elbow near her side first. The elbow points back when the
 arm hangs and down when it reaches forward (`elbow_way`); up to 32 degrees from
 there to her side while the hand is up. Hanging, it is bent 5 degrees.
 
