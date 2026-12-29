@@ -56,6 +56,22 @@ func _worst_jump(character: CharacterVisual) -> float:
 	character.reset_motion()
 	return worst
 
+## How far her left elbow stands out to her side, from the line between her
+## shoulder and her wrist, while her hand comes down past her waist, in millimetres.
+func _elbow_aside(character: CharacterVisual, action: String) -> float:
+	character.reset_motion()
+	var skeleton: Skeleton3D = character.motion.skeleton
+	var most := 0.0
+	for tick: int in 210:
+		if tick in [5, 80]:
+			character.play_action("Raise" if tick == 5 else action)
+		character.update_motion(1.0 / 60.0, Vector3.ZERO, true, false)
+		var joints: Array = ["UpperArm.L", "LowerArm.L", "Hand.L"].map(func(name: String) -> Vector3: return skeleton.get_bone_global_pose(skeleton.find_bone(name)).origin)
+		if tick > 80 and joints[2].y < 0.30:
+			most = maxf(most, joints[1].x - Geometry3D.get_closest_point_to_segment_uncapped(joints[1], joints[0], joints[2]).x)
+	character.reset_motion()
+	return most * 1000.0
+
 func _run() -> void:
 	var game := Game.new()
 	root.add_child(game)
@@ -90,6 +106,8 @@ func _run() -> void:
 		character.update_motion(0.016, Vector3.ZERO, true, false)
 	check(character.player.current_animation == "Idle", "Standing plays the idle")
 	check(_worst_jump(character) < 3.0, "No motion that joins another moves her for a single frame (%.1f degrees)" % _worst_jump(character))
+	for action: String in ["Give", "Lower"]:
+		check(_elbow_aside(character, action) < 20.0, "Her elbow does not stand out when her arm comes down in %s (%.0f mm)" % [action, _elbow_aside(character, action)])
 	var bounds := AABB(Vector3(-0.5,-0.5,-0.5), Vector3.ONE)
 	var faces := Display.clip(Display.box_faces(bounds), Plane(Vector3(1,1,0).normalized(), 0.1))
 	var solid := {"source_bounds": bounds, "material_to_world":Transform3D.IDENTITY}

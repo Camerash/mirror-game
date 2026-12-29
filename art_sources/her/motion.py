@@ -79,16 +79,30 @@ def aim(world, bone, way):
     return (world @ rest_dir(bone)).rotation_difference(way) @ world
 
 
+SIDE = Vector((1, 0, 0))
+
+
+def elbow_way(d, out):
+    """The way her left elbow points, seen from her chest, when her wrist lies
+    the way `d` from the shoulder: back when the arm hangs, down when it reaches
+    forward, and `out` degrees from there to her side."""
+    d = d.normalized()
+    back, aside = SIDE.cross(d).normalized(), (SIDE - d * d.x).normalized()
+    a = math.radians(out)
+    return back * math.cos(a) + aside * math.sin(a)
+
+
 def foot(side, x=0.0, y=0.0, z=0.0, pitch=0.0, turn=0.0):
     s = 1 if side == 'L' else -1
     a = Vector(shape.ANKLE) * 1.0
     return Vector((s * a.x + x, a.y + y, a.z + z)), E(pitch, 0, turn)
 
 
-def solve(loc=(0, 0, 0), rel=None, feet=None, hands=None, free=0.0, legs=None):
+def solve(loc=(0, 0, 0), rel=None, feet=None, hands=None, free=0.0, arm=None):
     """The turn of every bone. `feet`: side -> (ankle, turn). `hands`: side ->
-    (wrist, way of the hand, how much, way of the elbow). `free` lets the legs
-    go from their feet to the turns in `rel`."""
+    (wrist, way of the hand, how much, way of the elbow or degrees for
+    `elbow_way`). `arm`: her left arm as `Arm` has it, and how much. `free` lets
+    the legs go from their feet to the turns in `rel`."""
     rel = dict(rel or {})
     feet = feet or {'L': foot('L'), 'R': foot('R')}
     hands = hands or {}
@@ -131,6 +145,8 @@ def solve(loc=(0, 0, 0), rel=None, feet=None, hands=None, free=0.0, legs=None):
             continue
         up, low, end = 'UpperArm.' + s, 'LowerArm.' + s, 'Hand.' + s
         target = head[end].lerp(Vector(wrist), much)
+        if isinstance(pole, (int, float)):
+            pole = elbow_way(world['Chest'].inverted() @ (target - head[up]), pole)
         elbow, at, r = two_bone(head[up], length(up, low), length(low, end), target, world['Chest'] @ Vector(pole))
         fk = [world[b].copy() for b in (up, low, end)]
         wu = aim(world['Chest'], up, (elbow - head[up]).normalized())
@@ -139,6 +155,13 @@ def solve(loc=(0, 0, 0), rel=None, feet=None, hands=None, free=0.0, legs=None):
         place(up, fk[0].slerp(wu, much))
         place(low, fk[1].slerp(wl, much))
         place(end, fk[2].slerp(we, much))
+    if arm and arm[1] > 0.0:
+        ways, much = arm[0].ways(), arm[1]
+        bones = ('UpperArm.L', 'LowerArm.L', 'Hand.L')
+        was, w = [world[b].copy() for b in bones], world['Chest']
+        for b, q, way in zip(bones, was, ways):
+            w = aim(w, b, world['Chest'] @ way)
+            place(b, q.slerp(w, much))
     # Her coat gives way to her knees.
     lean = {}
     for s in 'LR':
@@ -164,6 +187,55 @@ def mixed(a, b, k):
     return {'rel': {n: a['rel'][n] @ part(a['rel'][n].inverted() @ b['rel'][n], k) for n in a['rel']}, 'loc': a['loc'].lerp(b['loc'], k), 'reach': 0.0}
 
 
+class Arm:
+    """Her left arm, as an arm moves, seen from her chest: the way of the upper
+    arm, how far the elbow is bent, to which side it points (0 is back or down,
+    90 out), and the hand from the forearm. An arm that comes down is made from
+    this and not from a path of the wrist: that pushes the elbow out like a wing."""
+
+    def __init__(self, up, bend, out, hand):
+        self.up, self.bend, self.out, self.hand = up, bend, out, hand
+
+    @classmethod
+    def of(cls, pose):
+        q, w = pose['rel'], []
+        turn = I
+        for b in ('UpperArm.L', 'LowerArm.L', 'Hand.L'):
+            turn = turn @ q[b]
+            w.append(turn @ rest_dir(b))
+        up, low, hand = w
+        fore, inward = cls.axes(up)
+        out = math.degrees(math.atan2(low.dot(inward), low.dot(fore)))
+        a = cls(up, math.degrees(up.angle(low)), out, None)
+        a.hand = Vector([hand.dot(k) for k in a.frame()])
+        return a
+
+    @staticmethod
+    def axes(up):
+        """The way the forearm folds while the elbow points back or down, and
+        the way it folds while the elbow points out."""
+        fore = up.cross(SIDE).normalized()
+        return fore, up.cross(fore).normalized()
+
+    def frame(self):
+        fore, inward = self.axes(self.up)
+        o, b = math.radians(self.out), math.radians(self.bend)
+        fold = fore * math.cos(o) + inward * math.sin(o)
+        low = self.up * math.cos(b) + fold * math.sin(b)
+        over = fold * math.cos(b) - self.up * math.sin(b)
+        return low, over, low.cross(over)
+
+    def ways(self):
+        low, over, across = self.frame()
+        h = self.hand.normalized()
+        return self.up, low, low * h.x + over * h.y + across * h.z
+
+    def to(self, other, up, bend, out, hand):
+        """On the way to another pose, each part in its own time."""
+        return Arm(self.up.lerp(other.up, up).normalized(), max(2.5, self.bend + (other.bend - self.bend) * bend),
+                   self.out + (other.out - self.out) * out, self.hand.lerp(other.hand, hand))
+
+
 # ---- standing ------------------------------------------------------------
 IDLE = 360
 
@@ -181,8 +253,8 @@ def stand(t, shift=1.0):
         'Chest': E(0.6 - 1.3 * b, -0.6 * sway, -0.6 * slow),
         'Neck': E(1.0 + 0.7 * late, 0.3 * sway), 'Head': E(-1.5 + 0.7 * late, 0.9 * math.sin(w - 1.1) * shift, 1.5 * math.sin(w - 1.5) * shift),
         'UpperArm.L': E(1.5, 4.5 + 1.0 * b), 'UpperArm.R': E(1.5, -4.5 - 1.0 * b),
-        'LowerArm.L': E(-9 - 0.8 * late, -2), 'LowerArm.R': E(-10 - 0.8 * late, 2),
-        'Hand.L': E(-5 - 1.2 * late), 'Hand.R': E(-6 - 1.2 * late),
+        'LowerArm.L': E(-5 - 0.8 * late, -2), 'LowerArm.R': E(-6 - 0.8 * late, 2),
+        'Hand.L': E(-4 - 1.2 * late), 'Hand.R': E(-5 - 1.2 * late),
     }
     loc = Vector((0.0045 * sway, 0.0010 * slow, -0.0050 + 0.0011 * b))
     return loc, rel
@@ -260,7 +332,8 @@ HELD, HELD_WAY = (0.058, -0.168, 0.478), (0.05, -0.30, 1.0)
 GIVEN, GIVEN_WAY = (0.066, -0.176, 0.408), (0.0, -0.95, 0.50)
 LAID, LAID_WAY = (0.052, -0.150, 0.440), (0.02, -0.22, 1.0)
 CLOSE, CLOSE_WAY = (0.030, -0.128, 0.402), (-0.10, -0.42, 1.0)
-ELBOW_OUT = (0.75, 0.35, -0.70)
+# How far to her side the elbow points while the hand is up.
+ELBOW_OUT = 32
 
 
 def curve3(*points):
@@ -271,6 +344,33 @@ def curve3(*points):
 def hanging():
     """Where the wrist is when the arm hangs."""
     return tuple(idle(0)['head']['Hand.L'])
+
+
+def resting():
+    return Arm.of(idle(0))
+
+
+def falling(a, t, end):
+    """An arm let go: the shoulder drops it, the elbow comes in and opens on the
+    way, the forearm swings through until the arm is almost straight, and the
+    hand comes last. Then it hangs."""
+    k = end / 54
+    up = keys((0, 0), (25 * k, 1.05), (38 * k, 0.99), (end, 1))(t)
+    bend = keys((0, 0), (29 * k, 1.03), (41 * k, 0.985), (end, 1))(t)
+    hand = keys((0, 0), (32 * k, 1.12), (45 * k, 0.97), (end, 1))(t)
+    return a.to(resting(), up, bend, smooth(0, 16 * k, t), hand)
+
+
+def rising(a, t, end, fold):
+    """The other way: the elbow folds first, near her side, then the upper arm
+    lifts it; `fold` is how much more it is bent on the way."""
+    k = end / 44
+    up = keys((0, 0), (7 * k, -0.03), (30 * k, 1.03), (end, 1))(t)
+    bend = keys((0, 0), (26 * k, 1.0), (end, 1))(t)
+    hand = keys((0, 0), (8 * k, -0.06), (31 * k, 1.05), (end, 1))(t)
+    arm = resting().to(a, up, bend, smooth(6 * k, 36 * k, t), hand)
+    arm.bend += fold * math.sin(math.pi * min(1.0, t / (40 * k))) ** 2
+    return arm
 
 
 def held(t, frames, wrist, way, lean):
@@ -313,13 +413,11 @@ def raise_(t):
         lean[b] = scaled({b: HOLD_LEAN[b]}, head)[b]
     add(rel, lean)
     loc = loc + Vector((0, 0, keys((0, 0), (8, -0.0065), (24, 0.0025), (RAISE, 0))(t)))
-    wrist = curve3((0, hanging()), (7, Vector(hanging()) + Vector((0.004, 0.006, -0.004))), (19, (0.104, -0.128, 0.345)), (31, (0.056, -0.170, 0.489)), (RAISE, HELD))(t)
-    way = curve3((0, rest_dir('Hand.L')), (18, (0.10, -0.80, -0.35)), (32, (0.04, -0.22, 1.0)), (RAISE, HELD_WAY))(t)
-    much = smooth(0, 9, t)
-    return solve(loc, rel, hands={'L': (wrist, way, much, ELBOW_OUT)})
+    return solve(loc, rel, arm=(rising(Arm.of(held(0, HOLD, HELD, HELD_WAY, HOLD_LEAN)), t, RAISE, 26), smooth(0, 9, t)))
 
 
 GIVE = 96
+LETS_GO = 42                                           # here the hand falls
 
 
 def give(t):
@@ -332,12 +430,13 @@ def give(t):
     add(rel, lean)
     add(rel, scaled(REACH_LEAN, k))
     loc = loc + Vector((0, -0.012 * k, -0.003 * k))
-    drop = Vector(hanging())
-    wrist = curve3((0, HELD), (5, Vector(HELD) + Vector((0.002, 0.012, 0.010))), (16, Vector(GIVEN) + Vector((0, -0.014, 0.012))), (27, Vector(GIVEN) + Vector((0.001, -0.004, -0.003))), (44, GIVEN),
-                   (58, (0.100, -0.120, 0.320)), (70, drop + Vector((0.004, 0.018, 0.005))), (82, drop + Vector((0.0, -0.005, 0.001))), (GIVE, drop))(t)
-    way = curve3((0, HELD_WAY), (5, (0.05, -0.15, 1.0)), (16, (0.02, -0.90, 0.80)), (28, GIVEN_WAY), (44, (0.02, -1.0, 0.30)),
-                 (58, (0.20, -0.80, -0.50)), (70, (0.25, 0.10, -1.0)), (82, rest_dir('Hand.L') + Vector((0, -0.10, 0))), (GIVE, rest_dir('Hand.L')))(t)
-    return solve(loc, rel, hands={'L': (wrist, way, 1 - smooth(76, GIVE, t), ELBOW_OUT)})
+    at = min(t, LETS_GO)
+    wrist = curve3((0, HELD), (5, Vector(HELD) + Vector((0.002, 0.012, 0.010))), (16, Vector(GIVEN) + Vector((0, -0.014, 0.012))), (27, Vector(GIVEN) + Vector((0.001, -0.004, -0.003))), (LETS_GO, GIVEN))(at)
+    way = curve3((0, HELD_WAY), (5, (0.05, -0.15, 1.0)), (16, (0.02, -0.90, 0.80)), (28, GIVEN_WAY), (LETS_GO, (0.02, -1.0, 0.30)))(at)
+    hands = {'L': (wrist, way, 1.0, ELBOW_OUT)}
+    if t <= LETS_GO:
+        return solve(loc, rel, hands=hands)
+    return solve(loc, rel, arm=(falling(Arm.of(give(LETS_GO)), t - LETS_GO, GIVE - LETS_GO), 1 - smooth(GIVE - 16, GIVE, t)))
 
 
 REACH = 60
@@ -349,10 +448,7 @@ def reach(t):
     k = keys((0, 0), (8, -0.12), (38, 1.05), (REACH, 1.0))(t)
     add(rel, scaled(REACH_LEAN, k))
     loc = loc + Vector((0, -0.012 * k, 0))
-    drop = Vector(hanging())
-    wrist = curve3((0, drop), (8, drop + Vector((0.003, 0.005, -0.003))), (22, (0.098, -0.105, 0.330)), (38, (0.058, -0.138, 0.436)), (REACH, LAID))(t)
-    way = curve3((0, rest_dir('Hand.L')), (22, (0.10, -0.90, -0.10)), (38, (0.03, -0.45, 1.0)), (REACH, LAID_WAY))(t)
-    return solve(loc, rel, hands={'L': (wrist, way, smooth(0, 10, t), ELBOW_OUT)})
+    return solve(loc, rel, arm=(rising(Arm.of(reach_hold(0)), t, REACH, 12), smooth(0, 10, t)))
 
 
 # ---- off the ground ------------------------------------------------------
@@ -397,11 +493,8 @@ def lower(t):
     loc, rel = stand(0, 0.0)
     k = keys((0, 1), (24, -0.10), (LOWER, 0))(t)
     add(rel, scaled(HOLD_LEAN, k * 0.6))
-    drop = Vector(hanging())
-    wrist = curve3((0, HELD), (12, (0.088, -0.160, 0.375)), (25, drop + Vector((0.006, 0.020, 0.006))), (36, drop + Vector((0.0, -0.006, 0.001))), (LOWER, drop))(t)
-    way = curve3((0, HELD_WAY), (12, (0.10, -0.95, 0.10)), (25, (0.25, 0.10, -1.0)), (36, rest_dir('Hand.L') + Vector((0, -0.12, 0))), (LOWER, rest_dir('Hand.L')))(t)
     loc = loc + Vector((0, 0, keys((0, 0), (22, -0.005), (34, 0.001), (LOWER, 0))(t)))
-    return solve(loc, rel, hands={'L': (wrist, way, 1 - smooth(30, LOWER, t), ELBOW_OUT)})
+    return solve(loc, rel, arm=(falling(Arm.of(held(0, HOLD, HELD, HELD_WAY, HOLD_LEAN)), t, LOWER), 1 - smooth(LOWER - 14, LOWER, t)))
 
 
 WAVE = 112
@@ -417,11 +510,9 @@ def wave(t):
               'Head': E(-1.0 * up, 5 * up - 0.9 * late, 3 * up)})
     loc = loc + Vector((-0.004 * up, 0, 0.0015 * up))
     wrist = Vector((0.150 + 0.026 * wag, -0.075, 0.520 - 0.004 * abs(wag)))
-    path = Vector(hanging()).lerp(wrist, up) + Vector((0.040, -0.030, 0)) * math.sin(math.pi * min(max(up, 0), 1))
-    turned = min(max(up, 0), 1)
-    # The hand turns over in front of her, not through its own wrist.
-    way = Vector(rest_dir('Hand.L')).lerp(Vector((0.05 + 0.55 * late, -0.10, 1.0)), turned) + Vector((0.25, -0.75, 0)) * math.sin(math.pi * turned)
-    return solve(loc, rel, hands={'L': (path, way, smooth(0, 10, t) * (1 - smooth(98, WAVE, t)), (0.9, 0.3, -0.5))})
+    a = Arm.of(solve(loc, rel, hands={'L': (wrist, (0.05 + 0.55 * late, -0.10, 1.0), 1.0, (0.50, 0.25, -1.0))}))
+    a = rising(a, t, 32, 16) if t < 50 else falling(a, max(t - 74, 0), WAVE - 74)
+    return solve(loc, rel, arm=(a, smooth(0, 10, t) * (1 - smooth(98, WAVE, t))))
 
 
 # ---- picking the mirror up ----------------------------------------------
@@ -443,7 +534,7 @@ def lift(t):
     ground = (0.088, -0.118, 0.066)
     wrist = curve3((0, hanging()), (18, (0.128, -0.070, 0.235)), (36, ground), (TAKEN, ground), (64, (0.090, -0.150, 0.210)), (86, (0.034, -0.134, 0.398)), (LIFT, CLOSE))(t)
     way = curve3((0, rest_dir('Hand.L')), (34, (0.02, -0.45, -1.0)), (TAKEN, (0.02, -0.45, -1.0)), (70, (0.0, -1.0, 0.25)), (LIFT, CLOSE_WAY))(t)
-    return solve(loc, rel, hands={'L': (wrist, way, smooth(0, 12, t), (0.8, 0.5, -0.3))})
+    return solve(loc, rel, hands={'L': (wrist, way, smooth(0, 12, t), ELBOW_OUT * 0.7)})
 
 
 # ---- waking --------------------------------------------------------------

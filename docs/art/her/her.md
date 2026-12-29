@@ -53,6 +53,16 @@ they stay where they are. Stand, walk (1.1 u/s), raise the mirror and hold it,
 give it away, reach for her sister, lower, fall, land, lift the hand mirror from
 the ice, wave, wake.
 
+**Her arm** (owner, 2026-12-29: the elbow was "not natural" when it came down).
+An arm is not led by its wrist: a path of the wrist pushes the elbow out like a
+wing. `Arm` in `motion.py` says it as an arm moves: the way of the upper arm, how
+far the elbow is bent, where the elbow points, and the hand. In `falling` the
+shoulder drops it, the elbow comes in and opens on the way, the forearm swings
+through until the arm is almost straight, the hand comes last. `rising` is the
+other way: the elbow folds near her side first. The elbow points back when the
+arm hangs and down when it reaches forward (`elbow_way`); up to 32 degrees from
+there to her side while the hand is up. Hanging, it is bent 5 degrees.
+
 How one motion becomes the next is not in the clips. `world/her_motion.gd` does
 it at run time, in every state in the same way:
 
