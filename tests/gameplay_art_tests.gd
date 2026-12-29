@@ -30,6 +30,28 @@ func check(value: bool, message: String) -> void:
 		failures += 1
 		push_error(message)
 
+## The largest change of a joint's turning speed from one frame to the next, in
+## degrees, while she stands, lifts the mirror, gives it away, walks and stops.
+func _worst_jump(character: CharacterVisual) -> float:
+	character.reset_motion()
+	var skeleton: Skeleton3D = character.motion.skeleton
+	var worst := 0.0
+	var turns := {}
+	var speeds := {}
+	for tick: int in 260:
+		if tick in [30, 110]:
+			character.play_action("Raise" if tick == 30 else "Give")
+		character.update_motion(1.0 / 60.0, Vector3(0, 0, 1.1) if tick in range(200, 235) else Vector3.ZERO, true, false)
+		for name: String in ["Chest", "Head", "UpperArm.L", "LowerArm.L", "LowerArm.R", "Hand.L"]:
+			var turn := skeleton.get_bone_global_pose(skeleton.find_bone(name)).basis.get_rotation_quaternion()
+			var speed := HerMotion._way(turn * (turns[name] as Quaternion).inverse()) if turns.has(name) else Vector3.ZERO
+			if tick > 2:
+				worst = maxf(worst, rad_to_deg((speed - speeds[name]).length()))
+			turns[name] = turn
+			speeds[name] = speed
+	character.reset_motion()
+	return worst
+
 func _run() -> void:
 	var game := Game.new()
 	root.add_child(game)
@@ -63,6 +85,7 @@ func _run() -> void:
 	for tick: int in 30:
 		character.update_motion(0.016, Vector3.ZERO, true, false)
 	check(character.player.current_animation == "Idle", "Standing plays the idle")
+	check(_worst_jump(character) < 3.0, "No motion that joins another moves her for a single frame (%.1f degrees)" % _worst_jump(character))
 	var bounds := AABB(Vector3(-0.5,-0.5,-0.5), Vector3.ONE)
 	var faces := Display.clip(Display.box_faces(bounds), Plane(Vector3(1,1,0).normalized(), 0.1))
 	var solid := {"source_bounds": bounds, "material_to_world":Transform3D.IDENTITY}

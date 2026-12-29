@@ -1,7 +1,16 @@
 Entries before commit `b1d2b6d` name studies that were removed. Git history
 keeps them; this log is not rewritten to match.
 
-# Latest check: no stop at a reflection, her face, and the snow — 2026-12-28
+# Latest check: no twitch between two motions — 2026-12-29
+
+- The owner saw in the film, frame by frame: her legs twitch for a frame when she arrives, her head and body when the mirror is placed, and a cut when she walks into the reflection.
+- Found by logging every bone in every frame (headless, 60 a second), worst change of speed in one frame, before and after: feet at the arrival 53 mm, now 11; knees 51, now 9; head while she turns to the glass 2.8 degrees, now 0.4; arms at the first step 7.6 degrees, now 1.4. A planted foot stays within 1 mm.
+- Causes: every join of two motions put her back by one frame of the new motion's speed; her clips were imported at 30 frames a second; limbs snapped straight at their full length (18 degrees at the knee in the walk, 20 at the elbow in the wave); a second script turned her at a constant rate at the ring; her last step stopped for a frame.
+- The cut was not in the game. The film was made in two runs, and the first of them ran at half speed. A new film in one run, with her place logged for each picture, shows 18.3 mm in every frame through the glass.
+- `gameplay_art_tests` 120 checks (one is new: with the old joins it gives 6.5 degrees and fails, now 1.7 against a limit of 3), `meeting_tests` 19, `direct_controls_tests` 117: 0 failures.
+- Not checked: the Mac, a phone, and play by hand.
+
+# Earlier check: no stop at a reflection, her face, and the snow — 2026-12-28
 
 - Why: the owner: "I did saw quite a bit hiccups in Godot during reflection generations", "particularly about the detail in her face", and a reference for snow.
 - The stop, cause 1: the graph of walking routes was made in the frame of the press. Worst frame of a raise on the cloud CPU, no drawing, before and after it went to a worker: "The broken bridge" 38.5 and 12.4 ms, "Halfway" 12 and 4.4, "The turn" 14.3 and 4.9, the new bridge 13 and 2.6. The reflected shapes themselves take 0.1 to 0.8 ms.
