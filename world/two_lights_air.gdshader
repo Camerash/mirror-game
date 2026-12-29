@@ -45,7 +45,8 @@ void fragment() {
 		vec3 to_her = her_now + vec3(0.0, 0.42, 0.0) - at_pane(eye);
 		float to_there = dot(to_her, ahead);
 		float miss = length((to_her - ahead * to_there) * vec3(1.0, 0.6, 1.0));
-		float clear = mix(0.18, 1.0, smoothstep(0.10, 0.62, miss));
+		// Far beyond the glass she stands in the haze herself.
+		float clear = mix(mix(0.18, 0.72, smoothstep(0.8, 2.4, her_now.z)), 1.0, smoothstep(0.10, 0.62, miss));
 		for (int i = 0; i < STEPS; i++) {
 			vec3 at = a + b * s;
 			float high = eye.y + ray.y * s;

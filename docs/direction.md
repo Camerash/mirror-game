@@ -64,6 +64,57 @@ three follow each other and are not in the play order or the saved progress.
 Not built: the flat mirror, two mirrors. Not known: how it feels in the hand,
 and whether a player finds "lower, then raise again" alone.
 
+## On trial: the landings (2026-12-29)
+
+The owner: "Can we build one stage around this to try it out? Need to figure out
+how the puzzle element would work". `levels/25_landings.json`, drawn in the Two
+lights look; start with `godot --path . -- --meet=25_landings`. All of this is the
+agent's proposal. That the ring is the goal is still open; here it is only the
+place where the trial ends.
+
+**One rule that can be seen: the mirror divides the whole place.** What is past it
+is what lies before it, and it has no edge. So the light and the rule say the
+same, and there is no small mirror that shows a world without end.
+
+**It stands only on the landings.** The finger slides it, the far side changes
+while it slides, and it glides to the nearest landing when it is let go. It always
+looks up the picture. There are no knobs: one button raises it and takes it down.
+
+Five small landings stand in the water. Two of the bridges between them stand, the
+others have fallen. One landing, at the top, is not there at all.
+
+```text
+  (top)      far
+              |         a line is a bridge that stands
+  ring      middle
+
+            first --- start
+```
+
+| Mirror at | What it makes |
+| --- | --- |
+| first | first to middle: the first bridge, seen in the mirror |
+| far | the landing at the top, and the bridge to it |
+| middle | top to ring: the first bridge again, swung round |
+| ring, or far | the ring is whole |
+
+- The way: raise at the first landing and cross; slide the mirror far and walk to
+  the top, where there is no way on; slide it back, and the bridge that she crossed
+  first now leads to the ring; slide the mirror to her.
+- What the puzzle is: the last bridge she needs is the first one she crossed. She
+  has to move the mirror while she stands in what it makes.
+- The mirror at the ring opens nothing from the start. A search through every
+  order of moves finds no end with fewer than four changes of the mirror
+  (`tests/meeting_tests.gd`).
+- She keeps her place in the world when the mirror slides (owner, 2026-11-19). If
+  no ground is left under her she falls, and the move is taken back.
+- The mirror at the far landing and at the ring make the same place, because the
+  two lie on one line. So if she waits at the ring and the glass stops at the far
+  landing, it goes on along that line to her.
+
+Not known: whether a new player thinks of sliding the mirror while she stands
+beyond it, and whether the still picture at the start says enough.
+
 ## What makes a puzzle here
 
 The owner saw (2026-12-28) that "Look back" had none: the mirror could go to

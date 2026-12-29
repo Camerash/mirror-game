@@ -198,6 +198,30 @@ against 104 ms for "Halfway" (`20_halfway`); that is not a phone.
 Not known: how fast it runs on a phone (two 4096 textures, about 21 MB each;
 the place is drawn up to four times), and how it plays by hand.
 
+## The second place: the landings (on trial)
+
+`levels/25_landings.json`, `SETS["landings"]`. What it is as a puzzle is in
+`docs/direction.md`.
+
+- `art_sources/landings/` holds only what is new: the shapes (`sculpt.py`) and the
+  scene. `make.py` runs the bridge's own scripts on them, so the stone, the snow,
+  the lamps and both lights are the same. The bridge's files are not changed.
+- **One sun.** The baked half of a place has the sun where its reflection puts it
+  right: beyond this mirror it comes from where it comes from beyond the bridge's.
+- She is smaller here (about 50 of 844 points high), so that the whole puzzle is in
+  the picture. The mirror is 0.8 of the bridge's (`mirror_size`).
+- The far side is more real than on the bridge (`firm`), because she walks all over
+  it. While the mirror slides it is only a memory again (`unsettled`): the ground
+  goes and comes under her in mist.
+- Her reflection is always there. It also shows where ground is that is not there
+  without the mirror.
+- The half ring has a little light of its own (`ring_shines`). Where the mirror
+  hides it, a thin gold line stays (`two_lights_trace.gdshader`).
+- No words. A tap that leads nowhere has only the ring of light on the snow; then a
+  finger shows the slide on the glass.
+- From one drawn place to the next the morning fills the picture
+  (`_pass_through_light` in `game.gd`).
+
 ## Rules for the next places (proposal, not decided)
 
 From the final review, for the time when the owner asks for the next place:
