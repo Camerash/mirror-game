@@ -1342,6 +1342,7 @@ func _update_bar() -> void:
 		return
 	# The bar stays through a fall: the dark covers it and it is back at once.
 	bar.shown = direct_controls and _mirror_available() and phase != "transition"
+	bar.rests = MirrorRules.has_stands(level["mirror"]) and mirror.get("enabled", false) and walker.route.is_empty() and meeting.at_ring(walker.position)
 	bar.centre = hud.get_bar_centre()
 	if bar.shown:
 		var half := Vector2(Bar.BUTTON + 6.0, Bar.HALF_HEIGHT)
@@ -2592,7 +2593,9 @@ func _find_sure_ground() -> void:
 				# At 45 degrees its length and its width change places.
 				found.append(Rect2(there.x - box.size.z * 0.5, there.z - box.size.x * 0.5, box.size.z, box.size.x).grow(SURE_ROUND))
 	two_lights.sure_ground = found
-	two_lights.ring_lies = Geometry.walkable(meeting.goal, solids)
+	# Where the mirror cuts the ring in two, half of it is hers.
+	two_lights.ring_lies = Geometry.walkable(meeting.goal, solids) \
+			or mirror.has("pivot") and absf(MirrorRules.normal(mirror).normalized().dot(meeting.goal - (mirror["pivot"] as Vector3))) < 0.1
 const SURE_ROUND := 0.26
 
 func _glide_to(stand: Vector3, seconds := 0.0, ease_ := Tween.EASE_OUT) -> void:

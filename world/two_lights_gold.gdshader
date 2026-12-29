@@ -11,15 +11,18 @@ uniform float shines = 0.0;
 varying vec3 world;
 varying vec3 way;
 
+varying vec3 here;
+
 void vertex() {
 	world = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
+	here = VERTEX;
 	way = normalize((MODEL_MATRIX * vec4(NORMAL, 0.0)).xyz);
 }
 
 void fragment() {
 	vec3 at = at_pane(world);
 	int morning = reflection ? in_morning(world, CAMERA_POSITION_WORLD, FRAGCOORD.xy) : 0;
-	if (reflection ? morning == 0 : taken(world, CAMERA_POSITION_WORLD, FRAGCOORD.xy)) {
+	if ((reflection ? morning == 0 : taken(world, CAMERA_POSITION_WORLD, FRAGCOORD.xy)) || still_there(here.xz) <= grain_at(FRAGCOORD.xy)) {
 		discard;
 	}
 	float worn = 0.55 + 0.75 * smoothstep(0.15, 0.85, noise31(world * vec3(17.0, 3.0, 17.0))) * (0.6 + 0.4 * noise31(world * 60.0));

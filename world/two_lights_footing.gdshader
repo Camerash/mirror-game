@@ -4,6 +4,8 @@ render_mode unshaded, blend_mix, cull_disabled, depth_draw_never, shadows_disabl
 #include "res://world/two_lights.gdshaderinc"
 
 uniform float much = 0.0;
+// How much of it is snow, and not only mist.
+uniform float firm_part = 1.0;
 uniform float ice_time = 0.0;
 varying vec3 world;
 varying vec2 at;
@@ -24,5 +26,5 @@ void fragment() {
 	vec3 seen = mix(morning_color * vec3(0.72, 0.64, 0.62), vec3(0.97, 0.84, 0.71), snow) * (0.90 + 0.20 * drift);
 	seen *= 1.0 - contact(world) * 0.85;
 	ALBEDO = film(seen);
-	ALPHA = much * mix(edge * 0.62, 0.96, snow);
+	ALPHA = much * mix(edge * 0.62, 0.96, snow * firm_part);
 }

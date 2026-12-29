@@ -221,10 +221,15 @@ the place is drawn up to four times), and how it plays by hand.
 - Her reflection is always there. It also shows where ground is that is not there
   without the mirror.
 - The half ring has a little light of its own (`ring_shines`). Where the mirror
-  hides it, a thin gold line stays (`two_lights_trace.gdshader`); it is softer where
-  no ground lies. The reflected half stays pale until the two meet.
+  hides it, a gold line stays (`two_lights_trace.gdshader`): deep, with a dark edge,
+  on the morning's snow; pale on a little mist (`_cradle`) where no ground lies.
+- What the sliding mirror has nearly passed is gone before only a post or a slab of
+  it is left in the air (`still_there` in `two_lights.gdshaderinc`).
+- The foot of each pier is wet and goes down into dark water. The bridge hides its
+  own below the picture.
 - At the meeting the light gathers at the glass (`met`) and the view comes closer
-  along its own line (`StageCamera.closer`); it does not turn.
+  along its own line (`StageCamera.closer`); it does not turn. She stands square to
+  the glass, so that her sister looks at us, and the buttons are gone (`rests`).
 - No words. At a tap that leads nowhere she looks to the place and stays; later a
   finger shows the slide on the glass.
 - From one drawn place to the next the morning fills the picture

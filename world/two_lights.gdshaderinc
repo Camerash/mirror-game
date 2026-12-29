@@ -130,6 +130,24 @@ float sure_at(vec3 world) {
 	return sure * (1.0 - smoothstep(-0.02, 0.10, out_of));
 }
 
+// Where the parts of a place have their middles, from above (x, z), for a mirror
+// that slides through them. Of a part that is nearly past the glass only a post
+// or a slab would be left, which hangs in the air: it is gone before that.
+uniform vec2 lands[8];
+uniform int land_parts = 0;
+float still_there(vec2 from) {
+	if (land_parts == 0 || front < pane_reach.z * 1.2) {
+		return 1.0;
+	}
+	float all = 0.0, sum = 0.0;
+	for (int i = 0; i < land_parts; i++) {
+		float near = exp(-8.0 * distance(from, lands[i]));
+		all += near;
+		sum += near * (1.0 - smoothstep(0.05, 0.42, at_pane(vec3(lands[i].x, 0.0, lands[i].y)).z));
+	}
+	return smoothstep(0.06, 0.94, sum / all) * 1.02;
+}
+
 // How far the light has gathered at the glass where the two meet.
 uniform float met = 0.0;
 

@@ -56,6 +56,7 @@ const SPRING_REST_SPEED := 0.03
 ## The seconds for a press to grow and to go back, and for the hold amount to
 ## rise and to fall.
 const PRESS_IN_SECONDS := 0.12
+const REST_SECONDS := 0.35
 const PRESS_OUT_SECONDS := 0.2
 const HOLD_IN_SECONDS := 0.18
 const HOLD_OUT_SECONDS := 0.25
@@ -137,6 +138,9 @@ void fragment() {
 ## Set by the game each frame: whether the bar shows, where its centre is,
 ## and whether the mirror can go up or down now.
 var shown := false
+## At the ring there is nothing left to do with it: it goes, softly.
+var rests := false
+var _rests := 0.0
 ## The control that the prompt names (one of `LevelLoader.PROMPT_CONTROLS`,
 ## or ""). Rings leave it, as ripples on the water, and for a knob a finger
 ## mark shows the slide. "move" names the mirror's glass.
@@ -489,6 +493,9 @@ func _process(delta: float) -> void:
 	_glass.visible = drawn
 	if not drawn:
 		return
+	_rests = move_toward(_rests, 1.0 if rests else 0.0, delta / REST_SECONDS)
+	_overlay.modulate.a = 1.0 - smoothstep(0.0, 1.0, _rests)
+	_glass.modulate.a = _overlay.modulate.a
 	var before := _open
 	var spring := _spring(_open, _open_velocity, 1.0 if _available else 0.0, delta)
 	_open = spring.x

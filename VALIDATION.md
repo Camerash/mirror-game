@@ -1,7 +1,18 @@
 Entries before commit `b1d2b6d` name studies that were removed. Git history
 keeps them; this log is not rewritten to match.
 
-# Latest check: her eyes close with lids — 2026-12-29
+# Latest check: the landings, a first puzzle in the new look (on trial) — 2026-12-29
+
+- Why: the owner: "Can we build one stage around this to try it out? Need to figure out how the puzzle element would work".
+- Change: `levels/25_landings.json` with its own set (`art_sources/landings/`, `assets/sets/landings/`); a mirror that divides the whole place (`whole`) and stands only on places made for it (`stands`, `ways`). What it is and why: "On trial: the landings" in `docs/direction.md`.
+- The rule, by search over every order of moves: no way to the ring with fewer than three changes of the mirror; the ring's own place opens nothing from the start.
+- Three reviews by agents that did not make it. One played it by touches and was told nothing: at the ring after 18 touches; "mixed", best moment the slide while she stands beyond the glass. One judged the pictures: "change", ten points, seven worked on. A third judged that beside the bridge: "keep after small repairs", eight points. After it: no loose pieces in a slide, a ring that is seen when it is the goal, buttons that go and a sister who looks at us at the end, darker steps in the image, piers that go down into the water, paler memory at the end, a dimmer image of the frame. No one has reviewed those repairs. Left: a post hides her feet on the top landing; the growing morning has a grainy edge at a low resolution, as on the bridge.
+- Tests, on the final code: `meeting_tests` 38, `direct_controls_tests` 117, `app_flow_tests` 88, `prompt_tests` 106, `mirror_bar_tests` 93: 0 failures. `display_geometry_tests` 5230 and `level_solvability_tests` 71 passed before the last changes to the light, the camera and the glass that comes; they were not run again.
+- The approved bridge: the same two moments drawn by the code from before this work and by the code now, at 624x1350: no difference before the mirror, 0.01 of 255 on average with it up.
+- Seen in the engine at 390x844: each state on the way and the frames of the whole solution; earlier, one wide picture (1280x720).
+- Not checked: the Mac (not connected), a phone, the speed on either, play by hand.
+
+# Earlier check: her eyes close with lids — 2026-12-29
 
 - Why: the owner, with a picture: "Her eyes closing looks weird". The eye was pressed flat to a slit with its white spot, and the shade of the open eye stayed on her skin as a dark patch.
 - Change: lids in `two_lights_figure.gdshaderinc` (`shut_eye`). The upper lid comes down over the eye, the lower one rises a little, they meet in one bowed stroke of lashes, and the shade goes. The eye sinks into her skin behind them (`_sunk`). A blink takes 0.32 seconds, not 0.17: quick down, slower up. Her reflection copies it.

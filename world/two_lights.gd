@@ -42,6 +42,7 @@ const MirrorScene := "res://assets/sets/hand_mirror.glb"
 ## `ring_shines` is how much of its own light the half ring has where it is small.
 ## `steps_stay` is how many seconds her steps lie open.
 ## `snow_by_map`: where the snow takes a step is read from the picture `deep.png`.
+## `in_water` is how bright the frame's image in the water is.
 ## `mirror_size` is the size of the mirror that stands, beside the bridge's.
 const SETS := {
 	"bridge": {"path": "res://assets/sets/bridge/", "drop": 0.9, "length": 4.6, "water": -1.7,
@@ -49,7 +50,7 @@ const SETS := {
 		"stands": [Rect2(-0.95, 0.0, 1.9, 10.0)]},
 	"landings": {"path": "res://assets/sets/landings/", "drop": 0.0, "length": 1.0, "water": -1.10,
 		"walk": Rect2(-6.0, -6.0, 7.0, 7.0), "dots": 140.0, "dusk": 0.75, "morning": 3.0, "sun": Vector3(0.62, 0.47, -0.80),
-		"morning_reach": Vector3(5.2, 4.0, 7.5), "mirror_size": 0.80, "firm": 0.26, "ring_shines": 0.75, "steps_stay": 1200.0, "snow_by_map": true,
+		"morning_reach": Vector3(5.2, 4.0, 7.5), "mirror_size": 0.80, "firm": 0.26, "ring_shines": 0.75, "steps_stay": 1200.0, "snow_by_map": true, "in_water": 0.35,
 		"stands": [Rect2(-0.65, -0.65, 1.3, 1.3), Rect2(-3.15, -0.65, 1.3, 1.3), Rect2(-3.15, -3.15, 1.3, 1.3), Rect2(-3.15, -5.65, 1.3, 1.3),
 			Rect2(-5.65, -3.15, 1.3, 1.3), Rect2(-2.5, -0.45, 2.5, 0.9), Rect2(-2.95, -5.0, 0.9, 2.5)]},
 }
@@ -145,6 +146,9 @@ var _sure := 0.0
 var ring_lies := true
 ## Snow and mist under her while the place under her changes.
 var _footing: MeshInstance3D
+## Mist that holds the ring where the mirror leaves no ground under it.
+var _cradle: MeshInstance3D
+var _lies := 1.0
 var _kept := 0.0
 const FOOTING := 1.15
 ## The two have met: the light gathers at the glass.
@@ -256,6 +260,8 @@ func show_place(level: Dictionary, ice: Ice) -> void:
 	_unsettled = 0.0
 	_kept = 0.0
 	_footing = null
+	_cradle = null
+	_lies = 1.0
 	_met = 0.0
 	_wants_left = 0.0
 	sure_ground = []
@@ -313,6 +319,8 @@ func show_place(level: Dictionary, ice: Ice) -> void:
 	for part: MeshInstance3D in _mirror.find_children("*", "MeshInstance3D", true, false):
 		var glass := part.name.begins_with("Pane")
 		part.material_override = _material(PaneShader if glass else SilverShader)
+		if not glass:
+			part.material_override.set_shader_parameter("in_water", float(_set.get("in_water", 1.0)))
 		part.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		part.layers = 1 if glass else 1 | Ice.MIRRORED_LAYER
 		if glass:
@@ -347,6 +355,23 @@ func show_place(level: Dictionary, ice: Ice) -> void:
 		_footing.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		_footing.visible = false
 		_place.add_child(_footing)
+		_cradle = _footing.duplicate()
+		_cradle.material_override = _material(FootingShader)
+		_cradle.material_override.set_shader_parameter("firm_part", 0.0)
+		_cradle.scale = Vector3(1.9, 1.0, 1.9)
+		_cradle.position = Geometry.vector(level["goal"]) + Vector3.UP * 0.01
+		_place.add_child(_cradle)
+		for trace: MeshInstance3D in _traces:
+			trace.material_override.render_priority = 1
+		var middles := PackedVector2Array()
+		for solid: Dictionary in level["originals"]:
+			var ground_part := Geometry.box(solid)
+			# A bridge goes with the landings at its ends.
+			if is_equal_approx(ground_part.size.x, ground_part.size.z):
+				middles.append(Vector2(ground_part.get_center().x, ground_part.get_center().z))
+		for material: ShaderMaterial in _all:
+			material.set_shader_parameter("lands", middles)
+			material.set_shader_parameter("land_parts", middles.size())
 	_water = ice.material
 	var stands := PackedVector4Array()
 	for part: Rect2 in _set["stands"]:
@@ -459,6 +484,8 @@ func follow(shown: Dictionary, her: CharacterVisual, meeting: Meeting, whole: bo
 		if there or enabled and her.action in ["Raise", "Give", "Reach"]:
 			# She turns as she gives it, so that she stands still once it stands.
 			var look := face + (get_viewport().get_camera_3d().global_basis.x * (0.8 if enabled else 2.2))
+			if her.action == "Reach" and Rules.has_stands(_state):
+				look = face    # so that her sister looks at us with both eyes
 			her.turn_to(atan2(look.x, look.z), delta, 0.10)
 		elif _wants_left > 0.0:
 			_wants_left -= delta
@@ -480,6 +507,7 @@ func follow(shown: Dictionary, her: CharacterVisual, meeting: Meeting, whole: bo
 		slides = smoothstep(0.05, 0.40, (_state["pivot"] as Vector3).distance_to(Rules.nearest_stand(_state, _state["pivot"])))
 	_unsettled = move_toward(_unsettled, slides, delta / UNSETTLED_SECONDS)
 	_sure = move_toward(_sure, 1.0 if enabled and _out >= 0.9 and slides <= 0.0 else 0.0, delta / (SURE_SECONDS if slides <= 0.0 else UNSETTLED_SECONDS))
+	_lies = move_toward(_lies, 1.0 if ring_lies else 0.0, delta / SURE_SECONDS)
 	_met = move_toward(_met, 1.0 if whole and _whole >= 1.0 else 0.0, delta * Motion.speed / MET_SECONDS)
 	# Past the glass the ground under her is the mirror's, so it goes with it.
 	var past := her != null and enabled and Rules.has_stands(_state) and Rules.normal(_state).dot(her.global_position - (_state["pivot"] as Vector3)) > -0.05
@@ -506,7 +534,7 @@ func _welcome(her: CharacterVisual) -> void:
 ## What is not in sight when the place opens, for `FirstLook`.
 func comes_later(her: CharacterVisual) -> Array:
 	_welcome(her)
-	return [_mirror, _puff, _cloud, _kicks[0], _air, her] + _there + _traces + ([_footing] if _footing != null else [])
+	return [_mirror, _puff, _cloud, _kicks[0], _air, her] + _there + _traces + ([_footing, _cradle] if _footing != null else [])
 
 func _place_mirror(her: CharacterVisual, enabled: bool) -> void:
 	_mirror.visible = _held > 0.0 and (her != null or _open > 0.0)
@@ -655,8 +683,11 @@ func _tell(her: CharacterVisual, meeting: Meeting, whole: bool) -> void:
 	if _footing != null:
 		_footing.material_override.set_shader_parameter("figure", feet)
 		_footing.material_override.set_shader_parameter("much", smoothstep(0.0, 1.0, _kept))
+		var holds := (1.0 - _lies) * smoothstep(0.6, 1.0, _sure) * (1.0 - _unsettled)
+		_cradle.visible = holds > 0.0
+		_cradle.material_override.set_shader_parameter("much", 0.34 * holds)
 	for trace: MeshInstance3D in _traces:
-		(trace.material_override as ShaderMaterial).set_shader_parameter("lies", 1.0 if ring_lies else 0.0)
+		(trace.material_override as ShaderMaterial).set_shader_parameter("lies", smoothstep(0.0, 1.0, _lies))
 	for cloth: Array in _thins:
 		(cloth[0] as MeshInstance3D).set_surface_override_material(cloth[1], cloth[2] if seen >= 1.0 else cloth[3])
 	for material: ShaderMaterial in _sisters:

@@ -94,6 +94,9 @@ void fragment() {
 	} else if (world.y < water - 0.02 || taken(world, CAMERA_POSITION_WORLD, FRAGCOORD.xy)) {
 		discard;
 	}
+	if (land_parts > 0 && still_there(here.xz) <= grain_at(FRAGCOORD.xy)) {
+		discard;
+	}
 	vec3 seen = texture(light, UV).rgb * scale;
 	// Where a little snow lies on the stone it looked like dirt: it is thicker.
 	float covers = smoothstep(0.04, 0.68, white.x);
@@ -172,7 +175,7 @@ void fragment() {
 		seen *= mix(vec3(1.0), by_map ? sunk * sunk * 1.15 : sunk, (by_map ? max(shaded, step_.r * 0.85) : shaded) * snow);
 		vec3 through = reflection ? vec3(0.85, 0.44, 0.24) * dawn : vec3(0.06, 0.10, 0.17);
 		float behind = clamp(0.55 - 0.55 * dot(n, sun), 0.0, 1.0);
-		seen += through * snow * (white.y * (0.10 + 0.34 * behind) + step_.g * 0.04);
+		seen += through * snow * (white.y * (0.10 + 0.34 * behind) * (by_map ? 1.0 - 0.85 * step_.r : 1.0) + step_.g * 0.04);
 		float sparkle = glints(here, n, normalize(sun + eye), snow * (1.0 - step_.r));
 		seen += (reflection ? vec3(2.6, 2.0, 1.35) * lit * dawn : vec3(0.75, 0.92, 1.25)) * sparkle;
 		// Loose snow runs over it with the wind, in gusts.
@@ -194,6 +197,9 @@ void fragment() {
 	float low = in_glass && reflection ? 0.0 : 1.0 - smoothstep(water, water + 0.75, world.y + (noise31(world * 2.5 + vec3(TIME * 0.05, 0.0, 0.0)) - 0.5) * 0.35);
 	vec3 air = reflection ? mix(mist, morning_color * vec3(0.62, 0.50, 0.46), 0.75) : mist;
 	seen = mix(seen, air, low * (morning == 2 ? 0.25 : 0.62));
+	// Where its foot is in the picture it is wet and goes down into dark water.
+	float wet = by_map ? 1.0 - smoothstep(water + 0.02, water + 0.27, world.y) : 0.0;
+	seen = mix(seen, reflection ? vec3(0.085, 0.062, 0.056) : vec3(0.018, 0.029, 0.048), wet * 0.92);
 	if (morning == 2) {
 		// The memory is thin: the dusk behind it shows through, less near the
 		// glass, where its light still warms the stone.
@@ -206,7 +212,7 @@ void fragment() {
 			seen = seen * vec3(0.62, 0.56, 0.56) * (1.0 - smoothstep(0.2, 1.3, at.z)) + vec3(0.020, 0.028, 0.045);
 		} else {
 			// Where the two meet, all the rest goes back into the light.
-			seen = mix(thin, seen, max(made_real(at), sure_at(world)) * (1.0 - 0.75 * met * smoothstep(0.6, 2.4, length(at - her_now))));
+			seen = mix(thin, seen, max(made_real(at), sure_at(world)) * (1.0 - (by_map ? 0.92 : 0.75) * met * smoothstep(0.6, by_map ? 1.7 : 2.4, length(at - her_now))));
 			// While the place moves, what comes past her is only mist.
 			seen = mix(seen, morning_color * vec3(0.50, 0.44, 0.44), 0.72 * unsettled * (1.0 - smoothstep(0.22, 0.62, length((at - her_now) * vec3(1.0, 0.55, 1.0)))));
 			// Where the morning is still coming, it is all light.
