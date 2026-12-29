@@ -1,7 +1,6 @@
 shader_type spatial;
 render_mode unshaded, blend_add, cull_disabled, depth_draw_never, shadows_disabled, fog_disabled;
-// While she moves the mirror: a breath of light in the shape of the glass, where it
-// could stand next.
+// A breath of light in the shape of the glass, where the mirror could stand next.
 #include "res://world/two_lights.gdshaderinc"
 
 uniform float much = 0.0;

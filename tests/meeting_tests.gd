@@ -1,5 +1,5 @@
 extends SceneTree
-## The places where she meets her sister, and the landings: the way each is meant to be solved,
+## The places where she meets her sister, and the isles: the way each is meant to be solved,
 ## through the player's own controls, and the near misses that must not end it.
 
 const Game := preload("res://game.gd")
@@ -49,8 +49,8 @@ func run() -> void:
 	await _halfway()
 	await _corner()
 	await _turn()
-	await _landings()
-	_landings_search()
+	await _isles()
+	_isles_search()
 	await _hand_over()
 	_order()
 	game.queue_free()
@@ -98,79 +98,60 @@ func _turn() -> void:
 	check(game.phase == "complete", "The turn: a slide makes the ring whole and they meet")
 
 const FIRST := Vector3(-2.5, 0, 0)
+const SIDE := Vector3(0, 0, -2.5)
 const MIDDLE := Vector3(-2.5, 0, -2.5)
 const FAR := Vector3(-2.5, 0, -5)
 const TOP := Vector3(-5, 0, -5)
 const RING := Vector3(-5, 0, -2.5)
 
-## She is on the landing whose middle is `place`.
+## She is on the island whose middle is `place`.
 func on(place: Vector3) -> bool:
 	var feet: Vector3 = game.walker.position
 	return maxf(absf(feet.x - place.x), absf(feet.z - place.z)) < 0.5 and absf(feet.y) < 0.05
 
-func _landings() -> void:
-	await load_level("25_landings")
-	# A finger that lands in the water close beside the ground means the ground.
+func _isles() -> void:
+	await load_level("25_isles")
 	var beside: Variant = game._floor_point(game.camera.unproject_position(Vector3(0.95, 0, 0)))
-	check(beside != null and Game.Geometry.walkable(beside, game.solids), "The landings: a tap close beside a landing means it")
-	check(game._floor_point(game.camera.unproject_position(Vector3(2.4, 0, 0))) == null, "The landings: a tap out on the water means nothing")
-	check(not game.request_walk(MIDDLE) and not game.request_walk(RING), "The landings: the bridges on are down")
+	check(beside != null and Game.Geometry.walkable(beside, game.solids), "The isles: a tap close beside an island means it")
+	check(game._floor_point(game.camera.unproject_position(Vector3(2.4, 0, 0))) == null, "The isles: a tap out on the water means nothing")
+	check(not game.request_walk(MIDDLE) and not game.request_walk(RING), "The isles: the first bridge leads only to the first island")
+	# A finger on the bridge before her means its other end: she never stops on it.
+	check(await walk(Vector3(-1.0, 0, 0)) and on(FIRST), "The isles: a tap on a bridge takes her over it")
 	await press_mirror_button()
-	check(pivot_is(FIRST), "The landings: the mirror stands on the landing nearest to her")
-	for index: int in 900:
-		if game.two_lights._open >= 1.0:
-			break
-		await process_frame
-	var on_glass: Variant = game._floor_point(game.camera.unproject_position(FIRST + Vector3.UP * 1.2))
-	check(on_glass != null and maxf(absf(on_glass.x - FIRST.x), absf(on_glass.z - FIRST.z)) < 0.5, "The landings: a tap on the glass sends her to it: %s" % on_glass)
-	await slide(2, -5.0)
-	check(pivot_is(FAR) and game.phase == "play" and not game.request_walk(RING), "The landings: the ring closes with the mirror at the far landing, and she cannot get there")
-	await slide(2, 4.0)
-	check(pivot_is(FIRST), "The landings: a mirror let go on the way glides on to a landing")
-	check(await walk(MIDDLE) and on(MIDDLE), "The landings: the first bridge, seen in the mirror, leads on")
-	await slide(2, -5.0)
-	check(on(MIDDLE) and await walk(TOP) and on(TOP), "The landings: with the mirror far off, a landing that is not there")
-	check(not game.request_walk(RING), "The landings: from it there is no way on yet")
+	check(pivot_is(FIRST), "The isles: the mirror stands on the island nearest to her")
+	check(not game.request_walk(RING) and await walk(MIDDLE) and on(MIDDLE), "The isles: the image of the first bridge leads on")
+	await slide(2, -1.6)
+	check(pivot_is(MIDDLE) and on(MIDDLE), "The isles: a mirror let go on the way glides on to the next island, and she stays")
+	check(not game.request_walk(RING) and not game.request_walk(TOP), "The isles: the ring has its bridge now, and she cannot get to it")
+	_real_ground()
+	check(await walk(FAR) and on(FAR), "The isles: the image of the second bridge leads to the far island")
+	check(not game.request_walk(TOP), "The isles: the mirror has taken the bridge from there to the top")
 	await press_mirror_button()
-	for index: int in 600:
-		if game.phase == "play" and game.mirror.get("enabled", false):
-			break
-		await process_frame
-	await direct_settled()
-	check(on(TOP) and pivot_is(FAR), "The landings: without the mirror she falls, and the last change is taken back")
-	await slide(2, 2.5)
-	check(on(TOP) and pivot_is(MIDDLE), "The landings: she stays while the place changes round her")
-	await _real_ground()
-	check(await walk(RING) and on(RING), "The landings: the bridge that she crossed first now leads to the ring")
-	check(game.phase == "complete", "The landings: at the ring she has arrived")
+	check(on(FAR) and not game.mirror["enabled"] and await walk(TOP) and on(TOP), "The isles: with the mirror down that bridge is back")
+	check(not game.request_walk(RING), "The isles: and the one to the ring is gone")
+	await press_mirror_button()
+	check(on(TOP) and pivot_is(MIDDLE), "The isles: she raises it again from the far side, and it stands where it stood")
+	_real_ground()
+	check(await walk(RING) and on(RING), "The isles: the bridge that she crossed first now leads to the ring")
+	check(game.phase == "complete", "The isles: at the ring she has arrived")
 
-## What is drawn as solid ground beyond the mirror is what she can walk to.
+## What the picture takes for ground that hangs together is what she can walk to.
 func _real_ground() -> void:
-	for index: int in 120:
-		if not game.two_lights._turns:
-			break
-		await process_frame
-	var copy: RefCounted = game.two_lights._copies[game.two_lights._now]
-	check(copy.stand.is_equal_approx(MIDDLE) and copy.holds_her and copy.holds_ring, "The landings: the picture of the new place has come")
-	var parts: Array[Dictionary] = Game.Geometry.grounds(game.level, game.mirror, game.walker.position)
-	for part: Dictionary in parts:
+	for part: Dictionary in Game.Geometry.grounds(game.level, game.mirror, game.walker.position):
 		var middle: Vector2 = part["rect"].get_center()
-		var there: Vector3 = Vector3(middle.x, 0, middle.y)
-		check(Game.Geometry.walkable(there, game.solids), "The landings: ground is drawn where the rules have it: %s" % there)
-		check(part["joined"] == not game.navigation.route(game.walker.position, there).is_empty(), "The landings: what hangs together is what she can walk to: %s" % there)
-	check(copy.sures.size() == 3, "The landings: two landings and the bridge between them are real: %d" % copy.sures.size())
+		var there := Vector3(middle.x, 0, middle.y)
+		check(Game.Geometry.walkable(there, game.solids), "The isles: ground is drawn where the rules have it: %s" % there)
+		check(part["joined"] == not game.navigation.route(game.walker.position, there).is_empty(), "The isles: what hangs together is what she can walk to: %s" % there)
 
-## Every way to play it, by the rules alone: the fewest changes of the mirror
-## that lead her to the ring.
-func _landings_search() -> void:
-	var level: Dictionary = Game.Levels.load_level("res://levels/25_landings.json")
+## Every way to play it, by the rules alone: the fewest changes of the mirror that
+## lead her to the ring, whether there is one such way only, and that no change of
+## the mirror ever takes the ground from an island.
+func _isles_search() -> void:
+	var level: Dictionary = Game.Levels.load_level("res://levels/25_isles.json")
 	var base := MirrorRules.normalized(level["mirror"])
 	var places := MirrorRules.stands(base)
-	var face: Vector3 = Vector3(-1, 0, -1).normalized() * float(level["apart"])
-	var spots: Array[Vector3] = []
-	for middle: Vector3 in [Vector3.ZERO, FIRST, MIDDLE, FAR, TOP, RING]:
-		spots.append(middle - face)
-	# For the mirror down (0) and for each place of it: which spots lie together.
+	var isles: Array[Vector3] = [Vector3.ZERO, FIRST, SIDE, MIDDLE, FAR, TOP, RING]
+	# For the mirror down (0) and for each place of it: which islands hang together.
 	var leads: Array = []
 	for index: int in places.size() + 1:
 		var state := base.duplicate(true)
@@ -181,33 +162,37 @@ func _landings_search() -> void:
 		var graph: RefCounted = Game.Navigation.new()
 		graph.rebuild(solids)
 		var rows: Array = []
-		for from: Vector3 in spots:
-			var row: Array[int] = []
-			for to: int in spots.size():
-				if Game.Geometry.walkable(from, solids) and Game.Geometry.walkable(spots[to], solids) and not graph.route(from, spots[to]).is_empty():
-					row.append(to)
-			rows.append(row)
+		for from: Vector3 in isles:
+			check(Game.Geometry.walkable(from, solids), "The isles: every island stays, whatever the mirror does")
+			rows.append(range(isles.size()).filter(func(to: int) -> bool: return not graph.route(from, isles[to]).is_empty()))
 		leads.append(rows)
-	var ring := 5
-	var seen := {Vector2i(0, 0): 0}
-	var line: Array[Vector2i] = [Vector2i(0, 0)]
-	var fewest := -1
-	while not line.is_empty() and fewest < 0:
-		var now: Vector2i = line.pop_front()
-		for spot: int in leads[now.x][now.y]:
-			if spot == ring and now.x > 0:
-				fewest = seen[now]
-				break
-			for next: int in leads.size():
-				# Down it can only be raised where she is nearest.
-				if now.x == 0 and next > 0 and not places[next - 1].is_equal_approx(MirrorRules.nearest_stand(base, spots[spot])):
-					continue
-				var then := Vector2i(next, spot)
-				if (leads[next][spot] as Array).is_empty() or seen.has(then):
-					continue
-				seen[then] = seen[now] + 1
-				line.append(then)
-	check(fewest == 3, "The landings: three changes of the mirror lead to the ring, and no fewer: %d" % fewest)
+	# A state is where the mirror is and the first of the islands that she can walk to.
+	var ring := isles.size() - 1
+	var start := Vector2i(0, leads[0][0].min())
+	var ways := {start: 1}
+	var line: Array[Vector2i] = [start]
+	var changes := 0
+	var solved := 0
+	while not line.is_empty() and solved == 0:
+		var then := {}
+		for now: Vector2i in line:
+			var next := {}
+			for isle: int in leads[now.x][now.y]:
+				for to: int in leads.size():
+					# Down it can only be raised where she is nearest.
+					if to == now.x or now.x == 0 and not places[to - 1].is_equal_approx(MirrorRules.nearest_stand(base, isles[isle])):
+						continue
+					next[Vector2i(to, leads[to][isle].min())] = true
+			for state: Vector2i in next:
+				if not ways.has(state):
+					then[state] = then.get(state, 0) + ways[now]
+		ways.merge(then)
+		line.assign(then.keys())
+		changes += 1
+		for state: Vector2i in line:
+			if leads[state.x][state.y].has(ring):
+				solved += then[state]
+	check(changes == 4 and solved == 1, "The isles: four changes of the mirror lead to the ring, no fewer, and in one way: %d, %d" % [changes, solved])
 
 ## From a drawn place the picture fills with light, and the next place is behind it.
 func _hand_over() -> void:
@@ -215,10 +200,10 @@ func _hand_over() -> void:
 	game._begin_sweep()
 	check(not game.can_edit(), "The hand-over: nothing can be changed while the light comes")
 	for index: int in 400:
-		if game.level_index == Game.LEVEL_PATHS.find("res://levels/25_landings.json") and is_zero_approx(game.dark_veil.color.a):
+		if game.level_index == Game.LEVEL_PATHS.find("res://levels/25_isles.json") and is_zero_approx(game.dark_veil.color.a):
 			break
 		await process_frame
-	check(game.level_index == Game.LEVEL_PATHS.find("res://levels/25_landings.json") and game.phase == "play" and is_zero_approx(game.dark_veil.color.a), "The hand-over: the light goes and she can play on")
+	check(game.level_index == Game.LEVEL_PATHS.find("res://levels/25_isles.json") and game.phase == "play" and is_zero_approx(game.dark_veil.color.a), "The hand-over: the light goes and she can play on")
 
 func _order() -> void:
 	for index: int in Game.DRAWN_PATHS.size():

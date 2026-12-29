@@ -198,11 +198,12 @@ Proposal, not yet agreed: a few characters stand in some stage areas. Walking up
 
 ## On trial: the mirror divides the place
 
-Proposal by the agent, not agreed (2026-12-29). The owner asked for one stage in the Two lights look to find out how the puzzle would work: `levels/25_landings.json`; the reasons and the solution are in [the direction](docs/direction.md). Only this stage plays by these rules.
+Proposal by the agent, not agreed (2026-12-29). The owner asked for one stage in the Two lights look to find out how the puzzle would work, and then for absolutes to anchor it: `levels/25_isles.json`; the reasons and the solution are in [the direction](docs/direction.md). Only this stage plays by these rules.
 
-- The mirror has no edge as a rule: everything past its plane is the reflection of everything before it. Elsewhere it copies a bounded column.
+- Land is absolute: the mirror never changes it. Built things, here the bridges, are what it reflects. She has no reflection (owner, 2026-12-29: "Maybe we should not have her reflection").
+- The mirror has no edge as a rule: past its plane there are the land and the reflections of the built things before it. Elsewhere it copies a bounded column.
 - It stands only on places made for it (`stands`, joined by `ways`), at 45 degrees, and does not turn, lift or change its size. The finger slides it along the ways, and it glides to the nearest place when it is let go.
-- While it slides, nothing past it carries her, and she does not fall. When it stands, the usual rules hold.
+- She stops only on land, and the mirror moves only while she stands still. So no ground ever goes from under her, and there is no fall in this stage.
 - One button raises it and takes it down. Undo stays.
 - The stage ends when she stands at the ring and the glass comes to her. That is only an end for the trial: whether the ring is the goal is open (owner, 2026-12-29).
 

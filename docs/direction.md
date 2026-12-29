@@ -64,68 +64,72 @@ three follow each other and are not in the play order or the saved progress.
 Not built: the flat mirror, two mirrors. Not known: how it feels in the hand,
 and whether a player finds "lower, then raise again" alone.
 
-## On trial: the landings (2026-12-29)
+## On trial: the isles (2026-12-29)
 
 The owner: "Can we build one stage around this to try it out? Need to figure out
-how the puzzle element would work". `levels/25_landings.json`, drawn in the Two
-lights look; start with `godot --path . -- --meet=25_landings`. All of this is the
-agent's proposal. That the ring is the goal is still open; here it is only the
-place where the trial ends.
+how the puzzle element would work". `levels/25_isles.json`, drawn in the Two lights
+look; start with `godot --path . -- --meet=25_isles`. All of this is the agent's
+proposal. That the ring is the goal is still open; here it is only the place where
+the trial ends.
 
-**One rule that can be seen: the mirror divides the whole place.** What is past it
-is what lies before it, and it has no edge. So the light and the rule say the
-same, and there is no small mirror that shows a world without end.
+It replaces the first try, "the landings" (Git history). The owner on that one:
 
-**It stands only on the landings.** The finger slides it, the far side changes
-while it slides, and it glides to the nearest landing when it is let go. It always
-looks up the picture. There are no knobs: one button raises it and takes it down.
+- "The puzzle looks weird now": while the mirror moved she hung over empty water,
+  and her reflection walked to her and vanished when she passed the glass. "Maybe we
+  should not have her reflection. And we will need better visual and translation to
+  visually explain the stage to the players."
+- "We don't have absolutes to anchor the stage around." There everything past the
+  mirror could change, the ground under her too; only the ring stayed.
 
-Five small landings stand in the water. Two of the bridges between them stand, the
-others have fallen. One landing, at the top, is not there at all.
+**One rule that can be seen: land stays, bridges are reflected.** Islands of rock
+with snow and pines are absolute. No mirror changes them; past the mirror they only
+stand in the morning's light. What people built, the three stone bridges, is what the
+mirror changes: past it the real bridges are gone and the images of the others are
+there. The mirror divides the whole place and has no edge.
+
+**She stands only on land.** A tap on a bridge takes her to its other end, and the
+mirror moves only while she stands still. So nothing goes from under her, she never
+falls here, and the bridges in the mirror can follow the finger while she and the
+land hold still. She has no reflection.
+
+**The mirror stands only on two islands,** first and middle. The finger slides it
+between them, and it glides to the nearer one when it is let go. It always looks up
+the picture. There are no knobs: one button raises it, on the one of the two that is
+nearest to her, and takes it down.
 
 ```text
-  (top)      far
-              |         a line is a bridge that stands
-  ring      middle
+   top  ---  far
+                       --- a bridge that stands. All three lie the same way.
+   ring    middle  ---  side
 
-            first --- start
+           first  ---  start
 ```
 
-| Mirror at | What it makes |
+| Mirror | Where she can go |
 | --- | --- |
-| first | first to middle: the first bridge, seen in the mirror |
-| far | the landing at the top, and the bridge to it |
-| middle | top to ring: the first bridge again, swung round |
-| ring, or far | the ring is whole (the two lie on one line) |
+| down | start and first; middle and side; far and top |
+| on first | start, first and middle: the image of the first bridge |
+| on middle | middle, side and far: the image of the second; top and ring: the image of the first |
 
-- The way: raise at the first landing and cross; slide the mirror far and walk to
-  the top, where there is no way on; slide it back, and the bridge that she crossed
-  first now leads to the ring. When she stands there, the glass comes to her by
-  itself and the two meet.
-- What the puzzle is: the last bridge she needs is the first one she crossed. She
-  has to move the mirror while she stands in what it makes.
-- The mirror at the ring opens nothing from the start. A search through every
-  order of moves finds no way to the ring with fewer than three changes of the mirror
-  (`tests/meeting_tests.gd`).
-- She keeps her place in the world when the mirror slides (owner, 2026-11-19). If
-  no ground is left under her she falls, and the move is taken back.
-- What helps to see it, without words: her steps stay in the snow of the first
-  bridge, and the middle of its rails is gone, so its image can be known again.
-  Beyond the mirror, ground she can walk to is solid and the rest is pale. She turns
-  her head to a place she cannot reach.
+- The way: walk to first; raise, and cross to middle; slide to middle, and cross to
+  far. The ring has a bridge now, but from top, and the mirror has taken the bridge
+  between far and top. So take the mirror down, walk to top, and raise it again.
+  The bridge to the ring is the one that she crossed first.
+- What the puzzle is: a real bridge is there only while the mirror does not reach
+  it. She has to give up what the mirror makes to get past, and then ask for it
+  again from the other side.
+- By the rules it takes four changes of the mirror, no fewer, and there is one way
+  with four. Trying without a plan takes about 23 on average
+  (`tests/meeting_tests.gd` holds the four and the one).
+- What helps to see it, without words: the view starts close at the ring and draws back to her; her steps
+  stay in the snow of the first bridge and are in its image too; it has the only lamp
+  and the middle of its rails is gone. When the mirror stops, a ring of light runs
+  out over the bridges that lead on and over what they are images of. What she can
+  walk to is solid, the rest pale. A faint arch of light stands where the mirror
+  would go if it were raised now, and, while a finger holds it, where else it can go.
 
-An agent that had not seen the stage before played it by touches (it knew only that
-a mirror can move). It got to the ring at its touch 18. What it said:
-
-- The best moment was the slide while she stands beyond the glass: a new bridge
-  comes in under her feet. "Must not be lost."
-- The harmless fall taught it that the ground there hangs on the mirror.
-- The end was weak: it stood at the ring and nothing happened. So the glass now
-  comes by itself, and a tap on the glass means the place where it stands.
-- "Mixed": more trying than thinking at the two moments that matter.
-
-Not known: whether a person thinks of the slide back, or finds it by trying. No one
-has played it by hand yet, and no one has played it since those changes.
+Not known: whether a person sees by themselves that land stays and bridges do not,
+and thinks of taking the mirror down at far. No one has played it by hand yet.
 
 ## What makes a puzzle here
 

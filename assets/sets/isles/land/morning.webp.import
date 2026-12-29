@@ -2,9 +2,9 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://cly6vudvfi4p"
-path.bptc="res://.godot/imported/dusk.webp-1b337e3c8e4792088a68c146c5abf74d.bptc.ctex"
-path.astc="res://.godot/imported/dusk.webp-1b337e3c8e4792088a68c146c5abf74d.astc.ctex"
+uid="uid://te784cj5tutm"
+path.bptc="res://.godot/imported/morning.webp-03a68f34265f310939c20b48bed8720d.bptc.ctex"
+path.astc="res://.godot/imported/morning.webp-03a68f34265f310939c20b48bed8720d.astc.ctex"
 metadata={
 "imported_formats": ["s3tc_bptc", "etc2_astc"],
 "vram_texture": true
@@ -12,8 +12,8 @@ metadata={
 
 [deps]
 
-source_file="res://assets/sets/landings/dusk.webp"
-dest_files=["res://.godot/imported/dusk.webp-1b337e3c8e4792088a68c146c5abf74d.bptc.ctex", "res://.godot/imported/dusk.webp-1b337e3c8e4792088a68c146c5abf74d.astc.ctex"]
+source_file="res://assets/sets/isles/land/morning.webp"
+dest_files=["res://.godot/imported/morning.webp-03a68f34265f310939c20b48bed8720d.bptc.ctex", "res://.godot/imported/morning.webp-03a68f34265f310939c20b48bed8720d.astc.ctex"]
 
 [params]
 

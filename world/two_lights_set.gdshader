@@ -11,6 +11,9 @@ uniform float scale = 1.0;
 uniform sampler2D dusk_light : source_color, filter_linear_mipmap_anisotropic, repeat_disable;
 uniform float dusk_scale = 1.0;
 uniform bool reflection = false;
+// 0 what the mirror changes, 1 ground that no mirror changes, and 2 the first again,
+// in the morning that comes at the end of a place.
+uniform int stays = 0;
 uniform float water = -1.7;
 uniform vec3 mist : source_color = vec3(0.2, 0.26, 0.36);
 // The way to the brightest part of the evening sky.
@@ -42,8 +45,7 @@ uniform bool by_map = false;
 // as a reflection does, and those that were made over there.
 vec4 steps_at(vec2 q) {
 	vec4 step_ = texture(prints, vec2(q.x * 0.5, q.y));
-	// Nobody has walked yet on what only comes.
-	if (reflection && !(turns && is_now >= 2)) {
+	if (reflection) {
 		step_ = max(step_, texture(prints, vec2(q.x * 0.5 + 0.5, q.y)));
 	}
 	return step_;
@@ -87,8 +89,25 @@ void vertex() {
 void fragment() {
 	vec3 at = at_pane(world);
 	int morning = 0;
+	// How far the sun is up here.
+	float risen = dawn;
 	if (reflection) {
 		morning = in_morning(world, CAMERA_POSITION_WORLD, FRAGCOORD.xy);
+		if (stays == 0 && land_parts > 0 && off_land(world.xz) < -0.10) {
+			// The ground that stays has the place.
+			discard;
+		}
+		if (stays > 0) {
+			// Only the light changes on what stays, so it goes softly over it.
+			float inside = come_at(at, world);
+			bool comes = inside * EDGE > grain_at(FRAGCOORD.xy);
+			if (morning == 0) {
+				risen *= smoothstep(0.0, 1.5, inside);
+			} else if (morning == 2) {
+				risen *= smoothstep(0.0, 1.2, behind_edge(at, world));
+			}
+			morning = stays == 1 ? (morning > 0 || comes ? max(morning, 1) : 0) : (morning == 0 && comes ? 1 : 0);
+		}
 		if (morning == 0 || !in_glass && world.y < water - 0.02) {
 			discard;
 		}
@@ -111,9 +130,9 @@ void fragment() {
 		seen *= mix(vec3(0.74, 0.65, 0.56), vec3(0.98, 0.95, 0.92), clamp(white.x * 1.4 - 0.2, 0.0, 1.0));
 		// Iron is dark, with one warm side.
 		seen = mix(seen, seen * 0.34 + morning_color * vec3(1.0, 0.86, 0.70) * smoothstep(0.35, 0.95, dot(up, normalize(sun_way * vec3(1.0, 0.3, 1.0)))) * 0.42, iron);
-		if (dawn < 1.0) {
+		if (risen < 1.0) {
 			vec3 before = texture(dusk_light, UV).rgb * dusk_scale * vec3(1.14, 1.12, 1.10) * (1.0 - contact(world) * 0.92);
-			seen = mix(before, seen, dawn);
+			seen = mix(before, seen, risen);
 		}
 	} else {
 		seen *= vec3(1.04, 1.05, 1.07) * (1.0 - contact(world) * 0.92);
@@ -165,23 +184,23 @@ void fragment() {
 		vec3 change = vec3(mix(1.0, (0.35 + now) / (0.35 + was), 0.25 + 0.75 * lit));
 		seen *= clamp(change, 0.35, 1.7);
 		if (reflection) {
-			seen = mix(seen, bright * vec3(0.70, 0.92, 1.50), snow * (1.0 - lit) * 0.88 * dawn);
+			seen = mix(seen, bright * vec3(0.70, 0.92, 1.50), snow * (1.0 - lit) * 0.88 * risen);
 		}
 		// In a step it is darker and bluer; its rim is thin and lets light through.
 		vec3 sunk = reflection ? vec3(0.34, 0.38, 0.58) : vec3(0.40, 0.48, 0.62);
 		// Where the place is small in the picture they are darker, to be seen at all.
 		seen *= mix(vec3(1.0), by_map ? sunk * sunk * 1.15 : sunk, (by_map ? max(shaded, step_.r * 0.85) : shaded) * snow);
-		vec3 through = reflection ? vec3(0.85, 0.44, 0.24) * dawn : vec3(0.06, 0.10, 0.17);
+		vec3 through = reflection ? vec3(0.85, 0.44, 0.24) * risen : vec3(0.06, 0.10, 0.17);
 		float behind = clamp(0.55 - 0.55 * dot(n, sun), 0.0, 1.0);
 		seen += through * snow * (white.y * (0.10 + 0.34 * behind) * (by_map ? 1.0 - 0.85 * step_.r : 1.0) + step_.g * 0.04);
 		float sparkle = glints(here, n, normalize(sun + eye), snow * (1.0 - step_.r));
-		seen += (reflection ? vec3(2.6, 2.0, 1.35) * lit * dawn : vec3(0.75, 0.92, 1.25)) * sparkle;
+		seen += (reflection ? vec3(2.6, 2.0, 1.35) * lit * risen : vec3(0.75, 0.92, 1.25)) * sparkle;
 		// Loose snow runs over it with the wind, in gusts.
 		vec2 wind = vec2(here.x * 0.92 + here.z * 0.38, here.z * 0.92 - here.x * 0.38);
 		// Its wisps bend, as the wind does.
 		wind.y += (texture(noises, vec2(wind.x * 0.30 - TIME * 0.05, wind.y * 0.22)).r - 0.5) * 0.34;
 		float runs = texture(noises, vec2(wind.x * 0.34 - TIME * 0.075, wind.y * 0.95)).r * texture(noises, vec2(wind.x * 0.75 - TIME * 0.17, wind.y * 2.3 + 0.4)).g;
-		seen += (reflection ? vec3(0.95, 0.72, 0.50) * dawn : vec3(0.42, 0.52, 0.70)) * smoothstep(0.12, 0.80, runs) * takes * (0.06 + 0.18 * gust) * (reflection ? 0.25 + 0.75 * lit : 1.0);
+		seen += (reflection ? vec3(0.95, 0.72, 0.50) * risen : vec3(0.42, 0.52, 0.70)) * smoothstep(0.12, 0.80, runs) * takes * (0.06 + 0.18 * gust) * (reflection ? 0.25 + 0.75 * lit : 1.0);
 	}
 	seen += morning_color * 0.35 * tap.w * exp(-pow((distance(world, tap.xyz) - (1.0 - tap.w) * 0.32) * 26.0, 2.0));
 	// Where the mirror cuts through stone, the inside of the far wall is seen: it
@@ -193,11 +212,12 @@ void fragment() {
 	}
 	// The foot of the place goes into the mist on the water.
 	float low = in_glass && reflection ? 0.0 : 1.0 - smoothstep(water, water + 0.75, world.y + (noise31(world * 2.5 + vec3(TIME * 0.05, 0.0, 0.0)) - 0.5) * 0.35);
-	vec3 air = reflection ? mix(mist, morning_color * vec3(0.62, 0.50, 0.46), 0.75) : mist;
+	float warmth = stays > 0 ? risen : 1.0;
+	vec3 air = reflection ? mix(mist, morning_color * vec3(0.62, 0.50, 0.46), 0.75 * warmth) : mist;
 	seen = mix(seen, air, low * (morning == 2 ? 0.25 : 0.62));
 	// Where its foot is in the picture it is wet and goes down into dark water.
 	float wet = by_map ? 1.0 - smoothstep(water + 0.02, water + 0.27, world.y) : 0.0;
-	seen = mix(seen, reflection ? vec3(0.085, 0.062, 0.056) : vec3(0.018, 0.029, 0.048), wet * 0.92);
+	seen = mix(seen, mix(vec3(0.018, 0.029, 0.048), vec3(0.085, 0.062, 0.056), reflection ? warmth : 0.0), wet * 0.92);
 	if (morning == 2) {
 		// The memory is thin: the dusk behind it shows through, less near the
 		// glass, where its light still warms the stone.
@@ -209,12 +229,16 @@ void fragment() {
 			// The water keeps less of it, and stays dark.
 			seen = seen * vec3(0.62, 0.56, 0.56) * (1.0 - smoothstep(0.2, 1.3, at.z)) + vec3(0.020, 0.028, 0.045);
 		} else {
-			seen = mix(thin, seen, max(made_real(at), sure_at(world)));
+			seen = mix(thin, seen, stays == 1 ? 1.0 : max(made_real(at), sure_at(world)));
 			// Where the morning is still coming, it is all light.
-			seen += morning_color * 1.3 * exp(-(turns ? (is_now == 2 ? come_at(at, world) : 9.0) : behind_edge(at, world)) * 6.0);
+			seen += morning_color * (stays == 1 ? 0.0 : 1.3) * exp(-behind_edge(at, world) * 6.0);
 		}
 	}
-	float lights = echo_at(world, reflection);
+	if (reflection && stays > 0 && risen < dawn) {
+		// The light is brightest where it comes to.
+		seen += seen * morning_color * 0.9 * risen * (dawn - risen) * 4.0;
+	}
+	float lights = stays == 0 ? echo_at(world, reflection) : 0.0;
 	seen = mix(seen, (seen * 0.7 + 0.42) * vec3(1.45, 0.86, 0.36), lights * 0.72);
 	ALBEDO = film(seen);
 }

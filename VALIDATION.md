@@ -1,7 +1,18 @@
 Entries before commit `b1d2b6d` name studies that were removed. Git history
 keeps them; this log is not rewritten to match.
 
-# Latest check: the landings, a first puzzle in the new look (on trial) — 2026-12-29
+# Latest check: the isles, a stage anchored on ground that never changes (on trial) — 2026-12-29
+
+- Why: the owner on the landings: "The puzzle looks weird now", with her hanging over empty water while the mirror moves and a reflection of her that vanishes; "we will need better visual and translation to visually explain the stage"; then "we don't have absolutes to anchor the stage around". And: build here, not on the Mac.
+- Change: `levels/25_isles.json` in the place of `25_landings.json`, with a new set in two halves (`art_sources/isles/`, `assets/sets/isles/`). Land never changes, bridges are reflected, she stops only on land and has no reflection, and the images follow the mirror while it slides. What it is and why: "On trial: the isles" in `docs/direction.md`. The code that hid the old slide is gone.
+- The walking routes are found about ten times faster (`core/walk_graph.gd`, `core/solid_queries.gd`): the slowest route of the landings took 179 ms and now takes 19 ms, and all 78 routes of that stage are the same as before. This was the long stop on the owner's Mac at the first tap.
+- Review: open.
+- Tests, on the final code: `meeting_tests` 103, `level_solvability_tests` 71, `direct_controls_tests` 117, `app_flow_tests` 88, `prompt_tests` 106: 0 failures.
+- The rule, by search over every order of moves: four changes of the mirror, no fewer, one way with four; every island stays whatever the mirror does.
+- The approved bridge: four moments drawn by the code from before this work and by the code now, at 624x1350: none before the mirror, at most 0.09 of 255 on average with it up.
+- Not checked: the speed on a real graphics chip, a phone, play by hand.
+
+# Earlier check: the landings, a first puzzle in the new look (on trial) — 2026-12-29
 
 - Why: the owner: "Can we build one stage around this to try it out? Need to figure out how the puzzle element would work".
 - Change: `levels/25_landings.json` with its own set (`art_sources/landings/`, `assets/sets/landings/`); a mirror that divides the whole place (`whole`) and stands only on places made for it (`stands`, `ways`). What it is and why: "On trial: the landings" in `docs/direction.md`.

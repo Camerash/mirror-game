@@ -149,54 +149,23 @@ float sure_at(vec3 world) {
 	return sure * (1.0 - smoothstep(-0.02, 0.10, out_of));
 }
 
-// A mirror that slides from one landing to the next. Nothing that it makes moves
-// with it: what it made where it stood last stays there until the next has come out
-// of the glass, as the first came. Only in the glass itself the reflection is the
-// true one, and moves. `turns` is true for the time between two landings.
-uniform bool turns = false;
-// What a thing is then: 0 this side, 1 the image that was, 2 the one that comes, 3
-// the true one in the glass.
-uniform int is_now = 0;
-// The two places of the mirror, as planes: the way out of the far side, and how far.
-uniform vec4 plane_was = vec4(0.0, 0.0, 1.0, 0.0);
-uniform vec4 plane_comes = vec4(0.0, 0.0, 1.0, 0.0);
-// How far the new one has come out of the glass.
+// The end of a place: how far the morning has come from `light_from`.
 uniform float come = 0.0;
-// The ground under her: its middle from above and its half size (x, z). It never
-// moves, and `under_her_stays` while the new place has no ground there.
-uniform vec4 under_her = vec4(0.0, 0.0, -1.0, -1.0);
-uniform float under_her_stays = 0.0;
-
-float past(vec4 plane, vec3 world) {
-	return dot(plane.xyz, world) - plane.w;
-}
-
-// How far inside the new place a point is.
 float come_at(vec3 at, vec3 world) {
-	return come <= 0.0 ? -9.0 : come - from_glass(at, world, come);
+	return light_from.w <= 0.0 || come <= 0.0 ? -9.0 : come - from_glass(at, world, come);
 }
 
-// Which of the four is at a point now.
-int seen_now(vec3 at, vec3 world, vec3 eye, vec2 pixel) {
-	bool ends = light_from.w > 0.0;
-	if (!ends && behind_edge(at, world) * EDGE <= grain_at(pixel)) {
-		return 0;
+// Ground that no mirror changes, from above: its middles, and how far its shore is
+// (x, z). The mirror's images are not seen inside it.
+uniform vec4 lands[8];
+uniform int land_parts = 0;
+float off_land(vec2 p) {
+	float out_of = 99.0;
+	for (int i = 0; i < land_parts; i++) {
+		vec2 to = abs(p - lands[i].xy);
+		out_of = min(out_of, pow(pow(to.x, 2.7) + pow(to.y, 2.7), 0.37037) - lands[i].z);
 	}
-	vec2 off = under_her.zw - abs(world.xz - under_her.xy);
-	float inside = min(off.x, off.y);
-	if (at.z > 0.0 && inside < 0.0 && !ends && through_glass(world, eye) > 0.0) {
-		return 3;
-	}
-	bool has_come = (inside < 0.0 || under_her_stays * 1.3 - noise31(world * 6.0) * 0.3 <= grain_at(pixel)) && come_at(at, world) * EDGE > grain_at(pixel);
-	if (has_come) {
-		return past(plane_comes, world) > 0.0 ? 2 : 0;
-	}
-	return past(plane_was, world) > 0.0 ? 1 : 0;
-}
-
-// The same point on the other side of the mirror that stands.
-vec3 mirrored(vec4 plane, vec3 world) {
-	return world - 2.0 * plane.xyz * past(plane, world);
+	return out_of;
 }
 
 // Once a place has settled, a wave of light runs out from the foot of the glass (x,
@@ -208,7 +177,9 @@ float echo_at(vec3 world, bool image) {
 		return 0.0;
 	}
 	float off = distance(world.xz, echo.xy) - echo.z;
-	return echo.w * exp(-off * off * (off > 0.0 ? 60.0 : 7.0)) * sure_at(image ? world : mirrored(plane_comes, world));
+	vec3 at = at_pane(world);
+	vec3 other = (inverse(to_pane) * vec4(at.xy, -at.z, 1.0)).xyz;
+	return echo.w * exp(-off * off * (off > 0.0 ? 60.0 : 7.0)) * sure_at(image ? world : other);
 }
 
 // The memory thins out toward the end of the mirror's reach.
@@ -224,9 +195,6 @@ int in_morning(vec3 world, vec3 eye, vec2 pixel) {
 		return window ? 1 : 0;
 	}
 	vec3 at = at_pane(world);
-	if (turns) {
-		return seen_now(at, world, eye, pixel) != is_now ? 0 : (is_now == 3 ? 1 : 2);
-	}
 	if (front <= 0.0 || at.z <= 0.0 || at.z > pane_reach.z || !beside(at)) {
 		return 0;
 	}
@@ -243,8 +211,8 @@ bool taken(vec3 world, vec3 eye, vec2 pixel) {
 		return through_glass(world, eye) > 0.0;
 	}
 	vec3 at = at_pane(world);
-	if (turns) {
-		return seen_now(at, world, eye, pixel) != 0;
+	if (come_at(at, world) * EDGE > grain_at(pixel)) {
+		return true;
 	}
 	return front > 0.0 && at.z > 0.0 && at.z <= pane_reach.z && beside(at)
 		&& (through_glass(world, eye) > 0.0 || behind_edge(at, world) * EDGE > grain_at(pixel));

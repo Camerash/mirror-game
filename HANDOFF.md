@@ -40,14 +40,18 @@ is in `VALIDATION.md`. The still-water rules for the surface still stand.
   small mirror and its button glow together instead.
   The memory idea still waits for the owner's word.
 - Since 2026-12-29: "Can we build one stage around this to try it out? Need to
-  figure out how the puzzle element would work" (owner). Built and on trial: the
-  landings, `levels/25_landings.json`, start with `-- --meet=25_landings`; the
-  bridge leads to it. The mirror divides the whole place and stands only on the
-  landings; the bridge she crossed first becomes the last one she needs. Rule and
-  solution: "On trial: the landings" in `docs/direction.md`; the set:
-  "The second place" in `docs/art/two-lights.md`; make it again with
-  `art_sources/landings/make.py`. All of it is a proposal. The end at the ring is
+  figure out how the puzzle element would work" (owner). On trial: the isles,
+  `levels/25_isles.json`, start with `-- --meet=25_isles`; the bridge leads to it.
+  It replaces the landings, where she hung over empty water while the mirror moved
+  and where "we don't have absolutes to anchor the stage around" (owner). Now land
+  never changes and only bridges are reflected; she stands only on land and has no
+  reflection. Rule and solution: "On trial: the isles" in `docs/direction.md`; the
+  set: "The second place" in `docs/art/two-lights.md`; make it again with
+  `art_sources/isles/make.py`. All of it is a proposal. The end at the ring is
   only an end for the trial.
+- Build and test in the container, not on the owner's Mac (owner, 2026-12-29: the
+  permission prompts got out of hand). Speed on a real graphics chip cannot be
+  measured there.
 - TO REVIEW with the owner, later: all the words in the game. "Most of the
   copywriting in the game is either too dramatic or doesn't make sense. So we
   will review it later" (owner, 2026-12-29). Until then do not rewrite them, do

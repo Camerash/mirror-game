@@ -141,7 +141,7 @@ static func stop_range(axis: int, stop: Vector2, limits: Dictionary) -> Vector2:
 		floorf((float(limits["max"][axis]) - stop.y) / stop.x + 0.001) * stop.x + stop.y)
 
 ## In a place that is drawn as a whole the mirror can stand only at chosen points
-## (`"stands"` in the level's `mirror`), such as the landings of a crossing. Then
+## (`"stands"` in the level's `mirror`), such as two islands of a crossing. Then
 ## each place where it stands makes a whole shape.
 static func has_stands(state: Dictionary) -> bool:
 	return not (state.get("stands", []) as Array).is_empty()

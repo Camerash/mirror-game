@@ -26,7 +26,6 @@ const AuraShader := preload("res://world/two_lights_aura.gdshader")
 const PaneShader := preload("res://world/two_lights_pane.gdshader")
 const BeyondShader := preload("res://world/two_lights_beyond.gdshader")
 const GoldShader := preload("res://world/two_lights_gold.gdshader")
-const CradleShader := preload("res://world/two_lights_cradle.gdshader")
 const StandShader := preload("res://world/two_lights_stand.gdshader")
 const FlakeShader := preload("res://world/two_lights_flake.gdshader")
 const Snowfall := preload("res://world/snowfall.gd")
@@ -40,22 +39,27 @@ const MirrorScene := "res://assets/sets/hand_mirror.glb"
 ## the mirror divides the whole place (`"whole"` in the level's mirror).
 ## `firm` is how real its other side is far from her, where she walks all over it.
 ## `ring_shines` is how much of its own light the ring has where it is small.
+## `haze` is how much of the morning hangs in the air, beside the bridge's.
 ## `steps_stay` is how many seconds her steps lie open.
 ## `snow_by_map`: where the snow takes a step is read from the picture `deep.png`.
 ## `in_water` is how bright the frame's image in the water is.
 ## `mirror_size` is the size of the mirror that stands, beside the bridge's.
+## `land` is where the files are of the ground that no mirror changes (`absolutes` in
+## the level), with a middle and the way to the shore for each piece (`lands`: x, z).
 const SETS := {
 	"bridge": {"path": "res://assets/sets/bridge/", "drop": 0.9, "length": 4.6, "water": -1.7,
 		"walk": Rect2(-0.8, -0.2, 1.6, 4.8), "dusk": 0.75, "morning": 3.0, "sun": Vector3(0.80, 0.47, 0.62),
 		"stands": [Rect2(-0.95, 0.0, 1.9, 10.0)]},
-	"landings": {"path": "res://assets/sets/landings/", "drop": 0.0, "length": 1.0, "water": -1.10,
-		"walk": Rect2(-6.0, -6.0, 7.0, 7.0), "dots": 140.0, "dusk": 0.75, "morning": 3.0, "sun": Vector3(0.62, 0.47, -0.80),
-		"morning_reach": Vector3(5.2, 4.0, 7.5), "mirror_size": 0.80, "firm": 0.26, "ring_shines": 0.75, "steps_stay": 1200.0, "snow_by_map": true, "in_water": 0.35,
-		"stands": [Rect2(-0.65, -0.65, 1.3, 1.3), Rect2(-3.15, -0.65, 1.3, 1.3), Rect2(-3.15, -3.15, 1.3, 1.3), Rect2(-3.15, -5.65, 1.3, 1.3),
-			Rect2(-5.65, -3.15, 1.3, 1.3), Rect2(-2.5, -0.45, 2.5, 0.9), Rect2(-2.95, -5.0, 0.9, 2.5)]},
+	"isles": {"path": "res://assets/sets/isles/", "land": "res://assets/sets/isles/land/", "drop": 0.0, "length": 1.0, "water": -0.66,
+		"walk": Rect2(-6.0, -6.0, 7.0, 7.0), "dots": 140.0, "dusk": 0.75, "morning": 3.0, "sun": Vector3(0.714, 0.47, -0.714),
+		"morning_reach": Vector3(5.2, 4.0, 7.5), "mirror_size": 0.80, "firm": 0.30, "haze": 0.55, "ring_shines": 1.0, "steps_stay": 1200.0, "snow_by_map": true, "in_water": 0.35,
+		"stands": [Rect2(-2.0, -0.45, 1.5, 0.9), Rect2(-2.0, -2.95, 1.5, 0.9), Rect2(-4.5, -5.45, 1.5, 0.9)],
+		"lands": [Vector2(0.0, 0.0), Vector2(-2.5, 0.0), Vector2(0.0, -2.5), Vector2(-2.5, -2.5), Vector2(-2.5, -5.0), Vector2(-5.0, -2.5), Vector2(-5.0, -5.0)]},
 }
 ## The most parts that the water knows (`stands`).
 const MOST_STANDS := 8
+## The way from the middle of an island to its shore.
+const SHORE := 0.67
 ## The glass above the mirror's foot: half its width, and its height.
 const GLASS := Vector2(0.6, 1.86)
 ## One breath: the mirror leaves her hand and grows, and before it has grown the
@@ -127,57 +131,33 @@ var _beyond: MeshInstance3D
 var _clear := 0.0
 var _dawn := 0.0
 var _landed := false
-## Where the mirror stands only on landings (`"stands"`), what it makes at each of
-## them is a picture of its own that never moves (`two_lights.gdshaderinc`). Two
-## copies of the place take turns: the one that is there, and the one that comes out
-## of the glass while the mirror slides on. A third is the true reflection, which
-## only the glass itself shows on its way.
-class Copy:
-	var parts: Array[MeshInstance3D] = []
-	var stand := Vector3.INF
-	var image := Transform3D.IDENTITY
-	var plane := Vector4(0.0, 0.0, 1.0, 0.0)
-	## The ground there that she can walk to, from above (x, z), and how solid it is.
-	## The rest stays a memory.
-	var sures := PackedVector4Array()
-	var sure := 0.0
-	## Whether there is ground under her, and under the ring.
-	var holds_her := true
-	var holds_ring := true
-var _copies: Array[Copy] = []
-var _now := 0
-var _turn := 0.0
-var _turns := false
-const TRUE_ONE := 2
-## The part of the way to the next landing in which the new place comes.
-const TURN_FROM := 0.30
-const TURN_TO := 0.97
-const TURN_SECONDS := 1.0
-## Nothing new comes while the mirror goes faster than this (units per second).
-const RUSHES := 3.2
-var _speed := 0.0
-var _was_at := Vector3.INF
-## How far it comes, in units of the ground.
-const TURN_FAR := 9.5
+## Every part in the morning (`_there`) is one of three things: an image that the
+## mirror makes, ground that no mirror changes, or, at the end of a place, what the
+## mirror did not reach.
+var _images: Array[MeshInstance3D] = []
+var _lands: Array[MeshInstance3D] = []
+var _ends: Array[MeshInstance3D] = []
+## The images that she can walk to, from above (x, z), and how solid they are. The
+## rest stays a memory, and while the mirror moves all of them are.
+var _sures := PackedVector4Array()
+var _sure := 0.0
+var _found := false
 const MOST_SURE := 6
 const SURE := 0.94
 const SURE_SECONDS := 0.7
+const UNSURE_SECONDS := 0.3
 ## Posts and snow stand out this far round the ground of the rules.
 const ROUND := 0.26
 var _level := {}
-## The ground under her, and how much of it stays where the new place has none.
-var _under_her := Rect2()
-var _stays := 0.0
-const CRUMBLE_SECONDS := 0.45
-## True while the change is not made yet, so that nothing falls. The game sets it.
+## True while she still moves the mirror. The game sets it.
 var held := false
-## Mist that holds the ring where the mirror leaves no ground under it.
-var _cradle: MeshInstance3D
-var _lies := 1.0
 ## Breaths of light where the mirror could stand, while she moves it.
 var _stands: Array[MeshInstance3D] = []
-var _offers := 0.0
+## How much each of them shows, and where she was a frame ago.
+var _offers: Array[float] = []
+var _her_place := Vector3.INF
 const OFFER_SECONDS := 0.35
+const OFFER_BY_DUSK := 0.6
 ## Once a place is there, a wave of light runs over what the glass shows and over
 ## its image at once, and again after a while.
 var _echo := INF
@@ -188,6 +168,7 @@ const ECHO_AGAIN := 26.0
 var _fills := 0.0
 var _fills_from := Vector3.INF
 const FILL_SECONDS := 3.4
+const FILL_FAR := 11.0
 ## Where she looks for a moment, because she cannot go there.
 var _wants := Vector3.INF
 var _wants_left := 0.0
@@ -198,6 +179,7 @@ var _prints := SnowPrints.new()
 var _stood: Array[Vector3] = [Vector3.INF, Vector3.INF]
 ## Where the snow is deep, seen from above (`art_sources/bridge/snow.py`).
 var _deep: Image
+var _deep_land: Image
 ## The snow that falls: far and small, near and larger, and a few flakes right
 ## before the eye. And the cloud that the mirror's foot throws up.
 var _falls: Array[GPUParticles3D] = [GPUParticles3D.new(), GPUParticles3D.new(), GPUParticles3D.new()]
@@ -281,7 +263,9 @@ func show_place(level: Dictionary, ice: Ice) -> void:
 	_all.clear()
 	_here.clear()
 	_there.clear()
-	_copies.clear()
+	_images.clear()
+	_lands.clear()
+	_ends.clear()
 	_stands.clear()
 	_hers.clear()
 	_sisters.clear()
@@ -292,14 +276,11 @@ func show_place(level: Dictionary, ice: Ice) -> void:
 	_front = 0.0
 	_out = 0.0
 	_landed = false
-	_cradle = null
-	_lies = 1.0
-	_now = 0
-	_turn = 0.0
-	_turns = false
-	_stays = 0.0
-	_was_at = Vector3.INF
-	_offers = 0.0
+	_sures.clear()
+	_sure = 0.0
+	_found = false
+	_offers.clear()
+	_her_place = Vector3.INF
 	_echo = INF
 	_fills = 0.0
 	_fills_from = Vector3.INF
@@ -322,43 +303,9 @@ func show_place(level: Dictionary, ice: Ice) -> void:
 	height = _set["water"]
 	var path: String = _set["path"]
 	var slides: bool = level["mirror"].has("stands")
-	for index: int in 3 if slides else 1:
-		_copies.append(Copy.new())
-	var model := (load(path + "set.glb") as PackedScene).instantiate()
-	for part: MeshInstance3D in model.find_children("*", "MeshInstance3D", true, false):
-		var gold := part.name.begins_with("Ring")
-		for side: int in 1 + _copies.size():
-			var copy := MeshInstance3D.new()
-			copy.mesh = part.mesh
-			copy.layers = 1 | Ice.MIRRORED_LAYER
-			copy.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-			var material := _material(GoldShader if gold else SetShader)
-			material.set_shader_parameter("reflection", side > 0)
-			if gold:
-				material.set_shader_parameter("lone", slides)
-				material.set_shader_parameter("shines", float(_set.get("ring_shines", 0.0)))
-			if not gold:
-				var name := "morning" if side > 0 else "dusk"
-				material.set_shader_parameter("light", load(path + name + ".webp"))
-				material.set_shader_parameter("scale", _set[name])
-				material.set_shader_parameter("by_map", _set.has("snow_by_map"))
-				material.set_shader_parameter("deep_map", load(path + "deep.png"))
-				if side > 0:
-					material.set_shader_parameter("dusk_light", load(path + "dusk.webp"))
-					material.set_shader_parameter("dusk_scale", _set["dusk"])
-				material.set_shader_parameter("water", height)
-			copy.material_override = material
-			_place.add_child(copy)
-			(_there if side > 0 else _here).append(copy)
-			if side > 0:
-				_copies[side - 1].parts.append(copy)
-			elif gold and slides:
-				# The set has the half ring of the bridge. Here it is whole.
-				var other := copy.duplicate() as MeshInstance3D
-				other.transform = Meeting.reflection_by(Geometry.vector(level["meet"]), Geometry.vector(level["goal"]))
-				_place.add_child(other)
-				_here.append(other)
-	model.free()
+	_add_model(path, false, slides)
+	if _set.has("land"):
+		_add_model(_set["land"], true, slides)
 	_mirror = (load(MirrorScene) as PackedScene).instantiate() as Node3D
 	for part: MeshInstance3D in _mirror.find_children("*", "MeshInstance3D", true, false):
 		var glass := part.name.begins_with("Pane")
@@ -390,15 +337,8 @@ func show_place(level: Dictionary, ice: Ice) -> void:
 	_air.mesh = box
 	_air.position = Vector3(0.0, 2.0, 0.0)
 	_air.material_override = _material(AirShader)
+	_air.material_override.set_shader_parameter("strength", float(_set.get("haze", 1.0)))
 	if slides:
-		_cradle = MeshInstance3D.new()
-		var mist := PlaneMesh.new()
-		mist.size = Vector2.ONE * CRADLE
-		_cradle.mesh = mist
-		_cradle.material_override = _material(CradleShader)
-		_cradle.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		_cradle.position = Geometry.vector(level["goal"]) + Vector3.UP * 0.01
-		_place.add_child(_cradle)
 		for at: Vector3 in Rules.stands(level["mirror"]):
 			var offer := _aura.duplicate() as MeshInstance3D
 			offer.material_override = _material(StandShader)
@@ -414,9 +354,15 @@ func show_place(level: Dictionary, ice: Ice) -> void:
 	_water.set_shader_parameter("parts", stands.size())
 	stands.resize(MOST_STANDS)
 	_water.set_shader_parameter("stands", stands)
+	var lands := PackedVector4Array()
+	for middle: Vector2 in _set.get("lands", []):
+		lands.append(Vector4(middle.x, middle.y, SHORE, 0.0))
+	var land_parts := lands.size()
+	lands.resize(MOST_STANDS)
 	_all.append(_water)
 	_prints.show_place(_set["walk"], _set.get("dots", SnowPrints.DOTS), _set.get("steps_stay", SnowPrints.OPEN_SECONDS))
 	_deep = (load(path + "deep.png") as Texture2D).get_image()
+	_deep_land = (load(_set["land"] + "deep.png") as Texture2D).get_image() if _set.has("land") else null
 	_stood = [Vector3.INF, Vector3.INF]
 	for index: int in 3:
 		var flake := _material(FlakeShader)
@@ -431,8 +377,56 @@ func show_place(level: Dictionary, ice: Ice) -> void:
 		material.set_shader_parameter("glass", GLASS)
 		material.set_shader_parameter("noises", load(NOISES))
 		material.set_shader_parameter("curtain", slides)
+		material.set_shader_parameter("lands", lands)
+		material.set_shader_parameter("land_parts", land_parts)
+		# The water is the same all through the game: it forgets the last place.
+		material.set_shader_parameter("light_from", Vector4.ZERO)
+		material.set_shader_parameter("echo", Vector4.ZERO)
 		material.set_shader_parameter("open", 0.0)
 		material.set_shader_parameter("front", 0.0)
+
+## Adds the parts of a model, each in the dusk and in the morning. `stays` is ground
+## that no mirror changes. Where there is such ground the ring lies on it, whole.
+func _add_model(path: String, stays: bool, slides: bool) -> void:
+	var model := (load(path + "set.glb") as PackedScene).instantiate()
+	for part: MeshInstance3D in model.find_children("*", "MeshInstance3D", true, false):
+		var gold := part.name.begins_with("Ring")
+		if gold and slides and not stays:
+			continue
+		# 0 as it is, 1 its image, 2 the place itself in the morning.
+		for kind: int in ([0] if gold else [0, 2]) if stays else ([0, 1, 2] if slides else [0, 1]):
+			var copy := MeshInstance3D.new()
+			copy.mesh = part.mesh
+			copy.layers = 1 | Ice.MIRRORED_LAYER
+			copy.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			var material := _material(GoldShader if gold else SetShader)
+			material.set_shader_parameter("reflection", kind > 0)
+			if gold:
+				material.set_shader_parameter("lone", slides)
+				material.set_shader_parameter("shines", float(_set.get("ring_shines", 0.0)))
+			else:
+				var name := "morning" if kind > 0 else "dusk"
+				material.set_shader_parameter("light", load(path + name + ".webp"))
+				material.set_shader_parameter("scale", _set[name])
+				material.set_shader_parameter("by_map", _set.has("snow_by_map"))
+				material.set_shader_parameter("deep_map", load(path + "deep.png"))
+				material.set_shader_parameter("stays", 1 if stays else (2 if kind == 2 else 0))
+				if kind > 0:
+					material.set_shader_parameter("dusk_light", load(path + "dusk.webp"))
+					material.set_shader_parameter("dusk_scale", _set["dusk"])
+				material.set_shader_parameter("water", height)
+			copy.material_override = material
+			_place.add_child(copy)
+			(_there if kind > 0 else _here).append(copy)
+			if kind > 0:
+				(_images if kind == 1 else (_lands if stays else _ends)).append(copy)
+			elif gold and slides:
+				# The set has the half ring of the bridge. Here it is whole.
+				var other := copy.duplicate() as MeshInstance3D
+				other.transform = Meeting.reflection_by(Geometry.vector(_level["meet"]), Geometry.vector(_level["goal"]))
+				_place.add_child(other)
+				_here.append(other)
+	model.free()
 
 func _material(shader: Shader) -> ShaderMaterial:
 	var material := ShaderMaterial.new()
@@ -441,7 +435,6 @@ func _material(shader: Shader) -> ShaderMaterial:
 	return material
 
 const LOOK_SECONDS := 0.9
-const CRADLE := 2.2
 
 ## How far the drawn ground is from the flat ground of the rules, at `point`.
 func lift(point: Vector3) -> float:
@@ -537,8 +530,8 @@ func follow(shown: Dictionary, her: CharacterVisual, meeting: Meeting, whole: bo
 		elif _lifted and not there and not enabled and _open <= 0.0 and her.action == "Raise":
 			her.play_action("Lower")
 	_lifted = there
-	if _copies.size() > 1:
-		_slide(her, enabled, delta)
+	if not _lands.is_empty():
+		_join(her, enabled, delta)
 	_held = move_toward(_held, 1.0 if there or _open > 0.0 else 0.0, delta * Motion.speed / LIFT_SECONDS)
 	_tap.w = maxf(_tap.w - delta / TAP_SECONDS, 0.0)
 	_let_it_snow()
@@ -557,145 +550,63 @@ func _welcome(her: CharacterVisual) -> void:
 ## What is not in sight when the place opens, for `FirstLook`.
 func comes_later(her: CharacterVisual) -> Array:
 	_welcome(her)
-	return [_mirror, _puff, _cloud, _kicks[0], _air, her] + _there + _stands + ([_cradle] if _cradle != null else [])
+	return [_mirror, _puff, _cloud, _kicks[0], _air, her] + _there + _stands
 
-## The mirror slides from landing to landing, and the place that it makes changes
-## with it, to and fro as the finger goes.
-func _slide(her: CharacterVisual, enabled: bool, delta: float) -> void:
+## The bridges in the mirror go with it while it slides. Where it stops, those that
+## she can walk to become solid, and a wave of light runs over them and over what
+## they are images of.
+func _join(her: CharacterVisual, enabled: bool, delta: float) -> void:
 	delta *= Motion.speed
-	var now := _copies[_now]
-	var next := _copies[1 - _now]
-	_offers = move_toward(_offers, 1.0 if enabled and held and _out >= 1.0 and _fills_from == Vector3.INF else 0.0, delta / OFFER_SECONDS)
-	if _echo < ECHO_AGAIN:
-		_echo += delta * ECHO_SPEED
-	if her == null or not _state.has("pivot"):
-		return
-	var feet := her.global_position * Vector3(1, 0, 1)
 	if _fills_from != Vector3.INF:
 		_fills = move_toward(_fills, 1.0, delta / FILL_SECONDS)
+	if _echo < ECHO_AGAIN:
+		_echo += delta * ECHO_SPEED
+	if her == null:
 		return
-	var at: Vector3 = _state["pivot"]
-	_speed = lerpf(_speed, at.distance_to(_was_at) / maxf(delta, 0.001) if _was_at != Vector3.INF else 0.0, 1.0 - exp(-delta * 18.0))
-	_was_at = at
-	if _open <= 0.0 or now.stand == Vector3.INF:
-		_make(now, Rules.nearest_stand(_state, at), feet)
-		_turns = false
-		_turn = 0.0
-	var goes := now.stand
-	if enabled:
-		goes = _goes_to(at, now.stand, next.stand if _turns else now.stand)
-	if not _turns and goes != now.stand:
-		_make(next, goes, feet)
-		_under_her = _ground_at(now, feet)
-		_stays = 0.0 if next.holds_her else 1.0
-		_turns = true
-	if _turns:
-		var to := 0.0
-		var quick := 1.0
-		if goes == next.stand:
-			to = smoothstep(TURN_FROM, TURN_TO, 1.0 - at.distance_to(next.stand) / minf(now.stand.distance_to(next.stand), _step_of(now.stand)))
-			if to > _turn and _speed > RUSHES:
-				# It only runs past here, or is still on its way.
-				to = _turn
-		else:
-			# The finger is on the way to another one already.
-			to = roundf(_turn)
-			quick = 2.5
-		_turn = move_toward(_turn, to, delta * quick / TURN_SECONDS)
-		if not held:
-			_stays = move_toward(_stays, 0.0, delta / CRUMBLE_SECONDS)
-		if _turn >= 1.0 and _stays <= 0.0:
-			_settle()
-		elif _turn <= 0.0 and (goes != next.stand or at.distance_to(now.stand) < 0.001):
-			_turns = false
-		now = _copies[_now]
-		next = _copies[1 - _now]
-	elif not _ground_at(now, feet).has_area():
-		# She is somewhere else than before, as after a fall.
-		_make(now, now.stand, feet)
-	# What is left behind pales at once, and what comes is solid where she can go.
-	var there := enabled and _out >= 0.9
-	now.sure = move_toward(now.sure, (1.0 - _turn if _turns else 1.0) if there else 0.0, delta / SURE_SECONDS)
-	next.sure = _turn if _turns else 0.0
-	_lies = lerpf(1.0 if now.holds_ring or not there else 0.0, 1.0 if next.holds_ring else 0.0, _turn) if _turns else move_toward(_lies, 1.0 if now.holds_ring or not there else 0.0, delta / SURE_SECONDS)
-	if there and now.sure >= 1.0 and not _turns and _echo == INF or _echo >= ECHO_AGAIN and there and not held:
+	_offer(her.global_position * Vector3(1, 0, 1), enabled, delta)
+	if not _state.has("pivot"):
+		return
+	var still := enabled and _out >= 0.9 and not held
+	if not still:
+		_found = false
+		_sure = move_toward(_sure, 0.0, delta / UNSURE_SECONDS)
+		return
+	if not _found and _sure <= 0.0:
+		_found = true
+		_sures.clear()
+		for ground: Dictionary in Geometry.grounds(_level, _state, her.global_position * Vector3(1, 0, 1)):
+			if ground["image"] and ground["joined"] and _sures.size() < MOST_SURE:
+				var rect: Rect2 = (ground["rect"] as Rect2).grow(ROUND)
+				_sures.append(Vector4(rect.get_center().x, rect.get_center().y, rect.size.x * 0.5, rect.size.y * 0.5))
 		_echo = 0.0
+	elif _echo >= ECHO_AGAIN:
+		_echo = 0.0
+	_sure = move_toward(_sure, 1.0 if _found else 0.0, delta / (SURE_SECONDS if _found else UNSURE_SECONDS))
 
-## The new place is there, all of it.
-func _settle() -> void:
-	_copies[1 - _now].sure = 1.0
-	_now = 1 - _now
-	_turn = 0.0
-	_turns = false
-	_echo = 0.0
-	_prints.forget_beyond()
-
-## The stand that the mirror goes to: `going`, while it is on the way there.
-func _goes_to(at: Vector3, from: Vector3, going: Vector3) -> Vector3:
-	var near := Rules.nearest_stand(_state, at)
-	if at.distance_to(near) < 0.001:
-		return going if near == from else near
-	var least := INF
-	for way: PackedVector3Array in Rules.ways(_state):
-		var off := Geometry3D.get_closest_point_to_segment(at, way[0], way[1]).distance_to(at)
-		if off < least - 0.001:
-			least = off
-			going = way[0] if way[0].distance_to(from) > way[1].distance_to(from) else way[1]
-	return going
-
-func _step_of(from: Vector3) -> float:
-	var step := INF
-	for at: Vector3 in Rules.stands(_state):
-		if at != from:
-			step = minf(step, at.distance_to(from))
-	return step
-
-## `copy` becomes what the mirror makes at `stand`, for her at `feet`.
-func _make(copy: Copy, stand: Vector3, feet: Vector3) -> void:
-	var n := Rules.normal(_state).normalized()
-	copy.stand = stand
-	copy.image = Meeting.reflection_by(n, stand)
-	copy.plane = Vector4(n.x, n.y, n.z, n.dot(stand))
-	copy.sure = 0.0
-	copy.sures.clear()
-	copy.holds_her = false
-	copy.holds_ring = false
-	var goal := Geometry.vector(_level["goal"])
-	var state := _state.duplicate()
-	state["pivot"] = stand
-	for ground: Dictionary in Geometry.grounds(_level, state, feet):
-		var rect: Rect2 = ground["rect"]
-		copy.holds_her = copy.holds_her or rect.has_point(Vector2(feet.x, feet.z))
-		copy.holds_ring = copy.holds_ring or rect.has_point(Vector2(goal.x, goal.z))
-		if ground["image"] and ground["joined"] and copy.sures.size() < MOST_SURE:
-			copy.sures.append(_as_vector(rect.grow(ROUND)))
-
-func _as_vector(rect: Rect2) -> Vector4:
-	return Vector4(rect.get_center().x, rect.get_center().y, rect.size.x * 0.5, rect.size.y * 0.5)
-
-## The piece of ground under `feet` in a place, with its posts.
-func _ground_at(copy: Copy, feet: Vector3) -> Rect2:
-	var state := _state.duplicate()
-	state["pivot"] = copy.stand
-	for ground: Dictionary in Geometry.grounds(_level, state, feet):
-		if (ground["rect"] as Rect2).grow(0.03).has_point(Vector2(feet.x, feet.z)):
-			return (ground["rect"] as Rect2).grow(ROUND)
-	return Rect2()
+## Light in the shape of the glass, where the mirror could go: while she moves it, at
+## the places that are free; while she has it with her and stands still, at the one
+## where it would stand now, also when that is not where she is.
+func _offer(feet: Vector3, enabled: bool, delta: float) -> void:
+	var rests := feet.distance_to(_her_place) < 0.001 and _open <= 0.0
+	_her_place = feet
+	var next := Rules.nearest_stand(_level["mirror"], feet)
+	for index: int in _stands.size():
+		var at := Rules.stands(_level["mirror"])[index]
+		var much := 0.0
+		if enabled:
+			much = smoothstep(0.5, 1.6, at.distance_to(_state["pivot"])) if held and _out >= 1.0 else 0.0
+		elif rests:
+			much = OFFER_BY_DUSK if at.is_equal_approx(next) else 0.0
+		if _offers.size() <= index:
+			_offers.append(0.0)
+		_offers[index] = move_toward(_offers[index], much, delta / OFFER_SECONDS)
 
 ## She has reached the ring: from it the morning comes over everything, and the
 ## place is what it was in the mirror.
 func fill(from: Vector3) -> void:
-	if _copies.size() < 2 or _fills_from != Vector3.INF:
+	if _lands.is_empty() or _fills_from != Vector3.INF:
 		return
-	if _turns:
-		_settle()
 	_fills_from = from
-	var all := _copies[1 - _now]
-	all.image = Transform3D.IDENTITY
-	all.plane = Vector4(0.0, 0.0, 0.0, -1.0)
-	all.sures.clear()
-	all.sure = 0.0
-	_turns = true
 	# She turns round to us, and to where she came from.
 	look_to(get_viewport().get_camera_3d().global_position)
 	_wants_left = FILL_SECONDS + 2.0
@@ -790,15 +701,12 @@ func _tell(her: CharacterVisual, meeting: Meeting, whole: bool) -> void:
 		_dress(sister, _sisters, true)
 	var reach := _reach()
 	var sun: Vector3 = turned * (_set["sun"] as Vector3).normalized()
-	var turns := _turns and not in_glass
-	if _copies.size() > 1 and not in_glass and _copies[_now].stand != Vector3.INF:
-		_image = _copies[_now].image
-	for index: int in _copies.size():
-		var copy := _copies[index]
-		var there := (_front > 0.0 or in_glass) and (index == _now or turns and (index == TRUE_ONE and _fills_from == Vector3.INF or index != TRUE_ONE and _turn + _fills > 0.0))
-		for part: MeshInstance3D in copy.parts:
-			part.visible = there
-			part.global_transform = _image if index == _now else (image if index == TRUE_ONE else copy.image)
+	for part: MeshInstance3D in _there:
+		part.visible = _front > 0.0 or in_glass or _fills > 0.0 and not part in _images
+	for part: MeshInstance3D in _images:
+		part.global_transform = image
+	for part: MeshInstance3D in _ends:
+		part.visible = _fills > 0.0
 	_air.visible = _front > 0.05
 	var glint := Vector4(0.0, -100.0, 0.0, 0.0)
 	if _mirror.visible:
@@ -827,8 +735,8 @@ func _tell(her: CharacterVisual, meeting: Meeting, whole: bool) -> void:
 		material.set_shader_parameter("ice_time", _time)
 		material.set_shader_parameter("whole", _whole)
 		material.set_shader_parameter("tap", _tap)
-	if _copies.size() > 1:
-		_tell_copies(turns)
+	if not _lands.is_empty():
+		_tell_join()
 	var feet := Vector4(0.0, -100.0, 0.0, 0.8)
 	if her != null:
 		feet = Vector4(her.global_position.x, her.global_position.y, her.global_position.z, 0.8)
@@ -837,7 +745,7 @@ func _tell(her: CharacterVisual, meeting: Meeting, whole: bool) -> void:
 	for material: ShaderMaterial in _hers:
 		material.set_shader_parameter("figure", feet)
 	var theirs := Vector4(0.0, -100.0, 0.0, 0.8)
-	if her != null and _front > 0.0 and (pane * her.global_position).z > 0.0:
+	if her != null and (_fills > 0.0 or _front > 0.0 and (pane * her.global_position).z > 0.0):
 		theirs = feet
 	elif sister != null and sister.visible:
 		theirs = Vector4(sister.global_position.x, sister.global_position.y, sister.global_position.z, 0.8)
@@ -853,52 +761,23 @@ func _tell(her: CharacterVisual, meeting: Meeting, whole: bool) -> void:
 		_beyond.material_override.set_shader_parameter("facing", _facing)
 		_beyond.material_override.set_shader_parameter("cover", lerpf(1.0, WARM, smoothstep(0.10, 0.75, _out)))
 
-## What the shaders have to know of the copies, and of the light that runs over them.
-func _tell_copies(turns: bool) -> void:
-	var now := _copies[_now]
-	var next := _copies[1 - _now]
-	var fills := _fills_from != Vector3.INF
-	var echo := Vector4(now.stand.x, now.stand.z, _echo, smoothstep(0.0, 0.4, _echo) * (1.0 - smoothstep(ECHO_FAR * 0.55, ECHO_FAR, _echo))) if _echo < ECHO_FAR and not fills else Vector4.ZERO
-	# It leaves the glass softly, and is slow in the end.
-	var come := TURN_FAR * _turn * lerpf(_turn, 1.0, 0.45)
-	if fills:
-		come = 11.0 * _fills * lerpf(_fills, 1.0, 0.25)
-	var light_from := Vector4(_fills_from.x, 0.0, _fills_from.z, 1.0) if fills else Vector4.ZERO
-	for material: ShaderMaterial in _all + _hers + _powder:
-		material.set_shader_parameter("turns", turns)
-		material.set_shader_parameter("plane_was", now.plane)
-		material.set_shader_parameter("plane_comes", next.plane if turns else now.plane)
-		material.set_shader_parameter("come", come)
-		material.set_shader_parameter("under_her", _as_vector(_under_her) if turns and not fills else Vector4(0.0, 0.0, -1.0, -1.0))
-		material.set_shader_parameter("under_her_stays", _stays)
-		material.set_shader_parameter("echo", echo)
-		material.set_shader_parameter("light_from", light_from)
-		_tell_sures(material, now)
-	for index: int in _copies.size():
-		var copy := _copies[index]
-		for part: MeshInstance3D in copy.parts:
-			var material := part.material_override as ShaderMaterial
-			material.set_shader_parameter("is_now", 3 if index == TRUE_ONE else (1 if index == _now else 2))
-			_tell_sures(material, copy)
-			if fills and index == 1 - _now:
-				# This is no memory: it is the place itself.
-				material.set_shader_parameter("firm", 1.0)
-	var holds := (1.0 - _lies) * _out * (1.0 - _fills)
-	_cradle.visible = holds > 0.0
-	_cradle.material_override.set_shader_parameter("much", 0.5 * holds)
-	for index: int in _stands.size():
-		var free := _stands[index].position.distance_to(_state["pivot"]) if _state.has("pivot") else 0.0
-		var much := smoothstep(0.0, 1.0, _offers) * smoothstep(0.5, 1.6, free)
-		_stands[index].visible = much > 0.0
-		_stands[index].material_override.set_shader_parameter("much", much)
-
-func _tell_sures(material: ShaderMaterial, copy: Copy) -> void:
-	var sures := copy.sures.duplicate()
-	var count := sures.size()
+## What the shaders have to know of what she can walk to, of the light that runs over
+## it, and of the end.
+func _tell_join() -> void:
+	var foot: Vector3 = _state.get("pivot", Vector3.ZERO)
+	var echo := Vector4(foot.x, foot.z, _echo, smoothstep(0.0, 0.4, _echo) * (1.0 - smoothstep(ECHO_FAR * 0.55, ECHO_FAR, _echo))) if _echo < ECHO_FAR and _fills <= 0.0 else Vector4.ZERO
+	var sures := _sures.duplicate()
 	sures.resize(MOST_SURE)
-	material.set_shader_parameter("sures", sures)
-	material.set_shader_parameter("sure_parts", count)
-	material.set_shader_parameter("sure", SURE * smoothstep(0.0, 1.0, copy.sure))
+	for material: ShaderMaterial in _all + _hers + _powder:
+		material.set_shader_parameter("sures", sures)
+		material.set_shader_parameter("sure_parts", _sures.size())
+		material.set_shader_parameter("sure", SURE * smoothstep(0.0, 1.0, _sure))
+		material.set_shader_parameter("echo", echo)
+		material.set_shader_parameter("light_from", Vector4(_fills_from.x, 0.0, _fills_from.z, 1.0) if _fills > 0.0 else Vector4.ZERO)
+		material.set_shader_parameter("come", FILL_FAR * _fills * lerpf(_fills, 1.0, 0.25))
+	for index: int in _offers.size():
+		_stands[index].visible = _offers[index] > 0.0
+		_stands[index].material_override.set_shader_parameter("much", smoothstep(0.0, 1.0, _offers[index]))
 
 ## Where it stands down, the snow flies up a little, and a ring runs out over the
 ## water.
@@ -930,12 +809,14 @@ func _step(side: int, at: Vector3, way: Vector3) -> void:
 	var stood := at
 	var side_of := side
 	var beyond := false
-	if _front > 0.0 and _state.has("pivot") and Rules.normal(_state).dot(at - (_state["pivot"] as Vector3)) > 0.0:
-		beyond = true
+	var on_land := _on_land(at)
+	if not on_land and _front > 0.0 and _state.has("pivot") and Rules.normal(_state).dot(at - (_state["pivot"] as Vector3)) > 0.0:
+		# Where some ground stays, a bridge and its image are one: they keep the same steps.
+		beyond = _lands.is_empty()
 		at = _image * at
 		way = _image.basis * way
 		side = 1 - side
-	var deep := _deep_at(at)
+	var deep := _deep_at(at, _deep_land if on_land else _deep)
 	if deep >= POWDER_FROM and stood.distance_to(_stood[side_of]) > STRIDE:
 		var kick := _kicks[side_of]
 		kick.global_position = Vector3(stood.x, lift(stood) + 0.006, stood.z)
@@ -945,12 +826,16 @@ func _step(side: int, at: Vector3, way: Vector3) -> void:
 	_prints.press(Vector2(at.x, at.z), Vector2(way.x, way.z), side == 0, beyond)
 
 ## How deep the snow is at a point of this side: 0 on swept stone, 1 on snow.
-func _deep_at(at: Vector3) -> float:
+func _deep_at(at: Vector3, deep: Image) -> float:
 	var walk: Rect2 = _set["walk"]
 	var on := (Vector2(at.x, at.z) - walk.position) / walk.size
-	if _deep == null or on.x < 0.0 or on.y < 0.0 or on.x >= 1.0 or on.y >= 1.0:
+	if deep == null or on.x < 0.0 or on.y < 0.0 or on.x >= 1.0 or on.y >= 1.0:
 		return 0.0
-	return _deep.get_pixel(int(on.x * _deep.get_width()), int(on.y * _deep.get_height())).r
+	return deep.get_pixel(int(on.x * deep.get_width()), int(on.y * deep.get_height())).r
+
+## Whether a point is on ground that no mirror changes.
+func _on_land(at: Vector3) -> bool:
+	return (_set.get("lands", []) as Array).any(func(middle: Vector2) -> bool: return pow(pow(absf(at.x - middle.x), 2.7) + pow(absf(at.z - middle.y), 2.7), 1.0 / 2.7) < SHORE)
 
 ## The snow that flies up along the foot of the frame.
 static func _snow_puff() -> CPUParticles3D:
@@ -1028,6 +913,7 @@ func _cloth(shader: Shader, list: Array[ShaderMaterial], reflection: bool) -> Sh
 	made.set_shader_parameter("noises", load(NOISES))
 	made.set_shader_parameter("reflection", reflection)
 	made.set_shader_parameter("glass", GLASS)
+	made.set_shader_parameter("curtain", not _lands.is_empty())
 	list.append(made)
 	return made
 

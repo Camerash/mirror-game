@@ -1,5 +1,5 @@
 """python make.py snow SET.glb DUSK.webp
-Tells the game's shader where the snow of the landings is, as
+Tells the game's shader where the snow of the isles is, as
 `../bridge/snow.py` does for the bridge: a colour for each point in `set.glb`
 (red snow, green how thin it is, blue where it takes a step, alpha 0 on the
 lanterns' iron), and `deep.png`, the deep snow seen from above. Run it after
@@ -43,7 +43,7 @@ for deep, much in ((0.035, 0.45), (0.065, 0.35), (0.100, 0.20)):
 picture = np.asarray(Image.open(dusk).convert("L"), float) / 255
 h, w = picture.shape
 bright = picture[np.clip((uv[:, 1] * h).astype(int), 0, h - 1), np.clip((uv[:, 0] * w).astype(int), 0, w - 1)]
-apart = np.minimum(np.abs(stone), np.abs(snow)) > 0.030
+apart = (np.minimum(np.abs(stone), np.abs(snow)) > 0.030) & (sculpt.PART == "bridges")
 white = np.where(apart, (bright > 0.42) & (n[:, 2] > -0.3) & (p[:, 2] > 0.95), white)
 thin = np.where(apart, 0.35, thin) * white
 near = cKDTree(p).query_ball_point(p, 0.09)

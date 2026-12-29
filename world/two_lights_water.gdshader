@@ -21,11 +21,15 @@ varying vec3 world;
 // The same point as the mirror sees it.
 varying vec3 other;
 
-// Its image: whole under it, and an edge that the ripples break.
-float darkness(vec2 at, float ripples) {
+// Its image: whole under it, and an edge that the ripples break. What the mirror
+// changes is looked for at `at`; ground that stays is always at `here`.
+float darkness(vec2 here, vec2 at, float ripples) {
 	float out_of = 99.0;
 	for (int i = 0; i < parts; i++) {
 		out_of = min(out_of, length(max(abs(at - stands[i].xy) - stands[i].zw, vec2(0.0))));
+	}
+	if (land_parts > 0) {
+		out_of = min(out_of, max(off_land(here), 0.0));
 	}
 	out_of += ripples * 0.85;
 	return 0.72 * (1.0 - smoothstep(0.42, 0.62, out_of)) + 0.28 * exp(-max(out_of, 0.0) * max(out_of, 0.0) * 0.55);
@@ -71,15 +75,10 @@ void fragment() {
 	dusk *= 1.0 + ripples * 0.42 * (1.0 - 0.45 * far);
 
 	vec3 at = at_pane(world);
-	float under = darkness(p, ripples);
-	if (turns) {
-		// The end has no image: there it is the shade of the place itself.
-		float before = past(plane_was, world) > 0.0 ? darkness(mirrored(plane_was, world).xz, ripples) : under;
-		float after = past(plane_comes, world) > 0.0 && light_from.w <= 0.0 ? darkness(mirrored(plane_comes, world).xz, ripples) : under;
-		under = mix(before, after, smoothstep(0.0, 1.2, come_at(at, world)));
-	} else if (at.z > 0.0) {
+	float under = darkness(p, p, ripples);
+	if (at.z > 0.0) {
 		// What stands there without the mirror is not there now, nor its shade.
-		under = mix(under, darkness(other.xz, ripples), smoothstep(0.0, 1.2, front - at.z));
+		under = mix(under, darkness(p, other.xz, ripples), smoothstep(0.0, 1.2, front - at.z));
 	}
 	dusk *= mix(vec3(1.0), vec3(0.40, 0.42, 0.48), under);
 

@@ -198,40 +198,42 @@ against 104 ms for "Halfway" (`20_halfway`); that is not a phone.
 Not known: how fast it runs on a phone (two 4096 textures, about 21 MB each;
 the place is drawn up to four times), and how it plays by hand.
 
-## The second place: the landings (on trial)
+## The second place: the isles (on trial)
 
-`levels/25_landings.json`, `SETS["landings"]`. What it is as a puzzle is in
+`levels/25_isles.json`, `SETS["isles"]`. What it is as a puzzle is in
 `docs/direction.md`.
 
-- `art_sources/landings/` holds only what is new: the shapes (`sculpt.py`) and the
-  scene. `make.py` runs the bridge's own scripts on them, so the stone, the snow,
-  the lamps and both lights are the same. The bridge's files are not changed.
-- **One sun.** The baked half of a place has the sun where its reflection puts it
-  right: beyond this mirror it comes from where it comes from beyond the bridge's.
+- **Two kinds of things, and they never look alike.** Land that no mirror changes:
+  round islands of rock under deep snow, with pines and boulders, nothing made by
+  hand but the ring. What the mirror changes: cut stone with posts, rails and lamps.
+  They are two models (`land/` and the bridges), each closed by itself, so a bridge
+  can go without a hole in the land.
+- `art_sources/isles/` holds only what is new: the shapes (`sculpt.py`; `PART` is
+  `land` or `bridges`) and the scene. `make.py` runs the bridge's own scripts on them, so the
+  stone, the snow, the lamps and both lights are the same. The bridge's files are not
+  changed.
+- **One sun.** It stands square to the mirror, so it comes from the same side
+  whether or not a thing is mirrored.
+- Land past the mirror is drawn where it is, in the morning's light, always solid.
+  When the morning comes, it washes softly over the land (`risen` in
+  `two_lights_set.gdshader`); bridges go and come at its edge.
+  Images of bridges are not drawn inside an island (`lands`), so while they glide
+  they go behind the land and not through it.
+- The bridges in the mirror follow it while it slides. When it stops, those she can
+  walk to become solid (`sures`) and a wave of light runs over them (`echo`); the
+  rest stay pale (`firm`).
+- Less of the morning hangs in the air than at the bridge (`haze`), or the far
+  islands would be pale too, as if they were images.
 - She is smaller here (about 50 of 844 points high), so that the whole puzzle is in
   the picture. The mirror is 0.8 of the bridge's (`mirror_size`).
-- Beyond the mirror the ground she can walk to is real (`sure_ground`), found anew
-  after each change; the rest stays a pale memory (`firm`). While the mirror slides
-  all of it is a memory (`unsettled`), and a small patch of snow and mist carries
-  her (`two_lights_footing.gdshader`), so that she never hangs in the air.
-- The first bridge can be known again in its image: it has fresh snow that keeps her
-  steps for the whole stage (`steps_stay`, larger than life and joined by a furrow,
-  or they would not be seen), and the middle of its rails is gone (`GONE` in
-  `sculpt.py`). `deep.png` says where the snow takes a step (`snow_by_map`).
-- Her reflection is always there. It also shows where ground is that is not there
-  without the mirror.
-- The half ring has a little light of its own (`ring_shines`). Where the mirror
-  hides it, a gold line stays (`two_lights_trace.gdshader`): deep, with a dark edge,
-  on the morning's snow; pale on a little mist (`_cradle`) where no ground lies.
-- What the sliding mirror has nearly passed is gone before only a post or a slab of
-  it is left in the air (`still_there` in `two_lights.gdshaderinc`).
-- The foot of each pier is wet and goes down into dark water. The bridge hides its
-  own below the picture.
-- At the meeting the light gathers at the glass (`met`) and the view comes closer
-  along its own line (`StageCamera.closer`); it does not turn. She stands square to
-  the glass, so that her sister looks at us, and the buttons are gone (`rests`).
-- No words. At a tap that leads nowhere she looks to the place and stays; later a
-  finger shows the slide on the glass.
+- The first bridge can be known again in its image: the only lamp, fresh snow that
+  keeps her steps for the whole stage (`steps_stay`; a bridge and its image share
+  them), and no rails in its middle.
+- She has no reflection. The ring is whole and lies on its own island.
+- At the ring the morning comes from it over everything (`fill`); no shape changes.
+- No words. A faint arch stands where the mirror would go now, and while a finger
+  holds it, where else it can go (`two_lights_stand.gdshader`). At a tap that leads nowhere she looks to the place
+  and stays.
 - From one drawn place to the next the morning fills the picture
   (`_pass_through_light` in `game.gd`).
 

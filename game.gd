@@ -66,7 +66,7 @@ const APPLY_STEPS := 3
 const MIN_HALF_STEP := 40.0
 ## A slide on the glass takes this long to go to a new step.
 const KNOB_FOLLOW_SECONDS := 0.18
-## Where the ground is only small landings in water (`MirrorRules.has_stands`), a
+## Where the ground is only small islands in water (`MirrorRules.has_stands`), a
 ## finger may land this far beside it and still mean it.
 const BESIDE := 0.8
 ## Where the mirror stands only on chosen points (`MirrorRules.stands`), it goes
@@ -132,7 +132,7 @@ const LEVEL_PATHS: Array[String] = PUZZLE_PATHS + ["res://levels/02_partial_cut.
 ## On trial (owner, 2026-12-28, `docs/direction.md`): the places where she meets
 ## her sister. Those drawn in the two lights go round, because they have no end
 ## yet; `--meet` starts the app at the first. The older three are rough shapes.
-const DRAWN_PATHS: Array[String] = ["res://levels/24_bridge.json", "res://levels/25_landings.json"]
+const DRAWN_PATHS: Array[String] = ["res://levels/24_bridge.json", "res://levels/25_isles.json"]
 const MEET_PATHS: Array[String] = ["res://levels/20_halfway.json", "res://levels/22_the_corner.json", "res://levels/23_the_turn.json"]
 
 var level: Dictionary = {}
@@ -817,7 +817,8 @@ var _turn_key := KEY_NONE
 func can_edit() -> bool:
 	if phase not in ["play", "complete"] or not pending.is_empty() or settle_frames > 0:
 		return false
-	return not standing_only or (walker.route.is_empty() and walker.is_on_floor() and walker.velocity.length() < 0.05)
+	# Where the mirror changes only bridges, nothing changes while she is on one.
+	return not (standing_only or meeting.alone) or (walker.route.is_empty() and walker.is_on_floor() and walker.velocity.length() < 0.05)
 
 func begin_preview() -> void:
 	# Keyboard and debug entry use fresh level defaults when no mirror exists.
@@ -2415,7 +2416,7 @@ func _floor_point(point: Vector2) -> Variant:
 		if Geometry.walkable(near, solids):
 			return near
 		# A finger on the glass means the mirror: she goes and stands before it.
-		return meeting.spot_of(mirror["pivot"]) if mirror.get("enabled", false) and two_lights.on_glass(camera.project_ray_origin(point), camera.project_ray_normal(point)) else null
+		return meeting.spot_of(mirror["pivot"], walker.position) if mirror.get("enabled", false) and two_lights.on_glass(camera.project_ray_origin(point), camera.project_ray_normal(point)) else null
 	var query := PhysicsRayQueryParameters3D.create(camera.project_ray_origin(point),
 		camera.project_ray_origin(point) + camera.project_ray_normal(point) * 100, 1)
 	var hit := get_world_3d().direct_space_state.intersect_ray(query)
@@ -2431,8 +2432,8 @@ func _floor_point(point: Vector2) -> Variant:
 func _walk_target(target: Vector3) -> Vector3:
 	var goal := Geometry.vector(level["goal"])
 	if MirrorRules.has_stands(level["mirror"]):
-		# On a landing she waits where the glass would be before her.
-		var spot := meeting.spot_of(target)
+		# On an island she waits where the glass would be before her.
+		var spot := meeting.spot_of(target, walker.position)
 		return spot if Geometry.walkable(spot, solids) else navigation.nearest_walkable(target)
 	if absf(target.x - goal.x) < 0.5 and absf(target.z - goal.z) < 0.5 and absf(target.y - goal.y) < 0.3:
 		return meeting.spot() if meeting.active else goal

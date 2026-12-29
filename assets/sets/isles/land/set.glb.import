@@ -3,13 +3,13 @@
 importer="scene"
 importer_version=1
 type="PackedScene"
-uid="uid://fwh0rubmqasf"
-path="res://.godot/imported/set.glb-a1e00beb68bee28e7c2819220869f634.scn"
+uid="uid://ckii5bdiier20"
+path="res://.godot/imported/set.glb-8e0164e910af2e4d82b52cbcb020e281.scn"
 
 [deps]
 
-source_file="res://assets/sets/landings/set.glb"
-dest_files=["res://.godot/imported/set.glb-a1e00beb68bee28e7c2819220869f634.scn"]
+source_file="res://assets/sets/isles/land/set.glb"
+dest_files=["res://.godot/imported/set.glb-8e0164e910af2e4d82b52cbcb020e281.scn"]
 
 [params]
 

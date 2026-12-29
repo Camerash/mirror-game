@@ -84,7 +84,7 @@ func _ready() -> void:
 	game.release_mode = release_mode_override if release_mode_override != null \
 		else (not OS.is_debug_build() or "--release-ui" in OS.get_cmdline_user_args())
 	game.start_stage = clampi(progress.stage, 0, Game.PUZZLE_PATHS.size() - 1)
-	# `--meet` starts at the first of the places on trial, `--meet=25_landings` at that one.
+	# `--meet` starts at the first of the places on trial, `--meet=25_isles` at that one.
 	for argument: String in OS.get_cmdline_user_args():
 		if argument.get_slice("=", 0) == "--meet":
 			var place := "res://levels/%s.json" % argument.get_slice("=", 1)

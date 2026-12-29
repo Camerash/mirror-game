@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://c50b52jvh4t2b"
-path="res://.godot/imported/deep.png-dfcc05b386f2a94e9802f4f6dc4e5cf3.ctex"
+uid="uid://bpatdf5uby4b6"
+path="res://.godot/imported/deep.png-43bdf51375f3f23014b9b0d592aafdf9.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://assets/sets/landings/deep.png"
-dest_files=["res://.godot/imported/deep.png-dfcc05b386f2a94e9802f4f6dc4e5cf3.ctex"]
+source_file="res://assets/sets/isles/land/deep.png"
+dest_files=["res://.godot/imported/deep.png-43bdf51375f3f23014b9b0d592aafdf9.ctex"]
 
 [params]
 

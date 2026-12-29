@@ -208,11 +208,14 @@ static func clear_segment(start: Vector3, finish: Vector3, solids: Array[Diction
 	return true
 
 ## The pieces of ground from above (x, z) while the mirror stands at one of its
-## landings (`MirrorRules.stands`): this side as far as the mirror, and its image
-## beyond. `joined` is true for those that hang together with the one at `feet`.
+## stands (`MirrorRules.stands`): absolutes, this side as far as the mirror, and its
+## image beyond. `joined` is true for those that hang together with the one at `feet`.
 static func grounds(level: Dictionary, mirror: Dictionary, feet: Vector3) -> Array[Dictionary]:
 	var n := MirrorRules.normal(mirror).normalized()
 	var result: Array[Dictionary] = []
+	for solid: Dictionary in level["absolutes"]:
+		var bounds := box(solid)
+		result.append({"rect": Rect2(bounds.position.x, bounds.position.z, bounds.size.x, bounds.size.z), "image": false, "joined": false})
 	for solid: Dictionary in level["originals"]:
 		var bounds := box(solid)
 		var rect := Rect2(bounds.position.x, bounds.position.z, bounds.size.x, bounds.size.z)
