@@ -49,7 +49,7 @@ const FOLLOWS := 0.05
 ## Where she is about to stop is known, so there her body slows down evenly: from
 ## this long before her place stops until as long after it.
 const SLOWS := 0.13
-const BLINK_SECONDS := 0.17
+const BLINK_SECONDS := 0.32
 ## What a motion does to her face: her eyebrows go up, her mouth smiles.
 const FACES := {
 	"Raise": [0.55, 0.15], "RaiseHold": [0.55, 0.20], "Lift": [0.50, 0.10], "LiftHold": [0.45, 0.20],
@@ -59,11 +59,18 @@ const FACES := {
 ## for each unit to the side there.
 const GAZE := Vector2(0.0036, 0.0026)
 const EYE_SLOPE := 0.46
+## Half of an eye, across and up.
+const EYE_SIZE := Vector2(0.00687, 0.01052)
+## How far an eye stands out of her face.
+const EYE_OUT := 0.0030
 
 var skeleton: Skeleton3D
 ## Where she looks, as a point in the world, and how much she does.
 var look_at := Vector3.ZERO
 var look_much := 0.0
+## What draws her where the shader has eyelids
+## (`two_lights_figure.gdshaderinc`). Elsewhere an eye that shuts gets flat.
+var lids: Array[GeometryInstance3D] = []
 ## The foot that is under her when she starts to walk: 0 left, 1 right, -1 none.
 var first_foot := -1
 ## Seconds until she stops, or -1; and where she will stand then.
@@ -140,6 +147,7 @@ var _tips := {}
 var _time := 0.0
 var _blink := 0.0
 var _eyes_open := 1.0
+var _sunk := 0.0
 var _next_blink := 2.0
 ## Her gaze (across, up) and what her face does (eyebrows, mouth), with speeds.
 var _gaze := Vector3.ZERO
@@ -699,12 +707,23 @@ func _blink_eyes(delta: float) -> void:
 		_next_blink = randf_range(2.2, 5.6) if randf() > 0.15 else 0.32
 	_blink = maxf(_blink - delta / BLINK_SECONDS, 0.0)
 	var t := 1.0 - _blink
-	var shut := smoothstep(0.0, 0.32, t) * (1.0 - smoothstep(0.50, 1.0, t)) if _blink > 0.0 else 0.0
+	# Down quickly, shut for a moment, and up more slowly.
+	var shut := smoothstep(0.0, 0.30, t) * (1.0 - smoothstep(0.42, 1.0, t)) if _blink > 0.0 else 0.0
 	_eyes_open = 1.0 - shut
+	shut = maxf(shut, asleep)
 	# A smile lifts her cheeks to her eyes.
-	shut = maxf(maxf(shut, asleep), 0.12 * maxf(_face.y, 0.0))
+	var narrow := 0.12 * maxf(_face.y, 0.0)
+	_sunk = 0.0
+	if lids.is_empty():
+		narrow = maxf(narrow, shut)
+	else:
+		# The eye sinks into her skin as the lids come, and the shader goes on with it.
+		_sunk = smoothstep(0.0, 0.55, shut)
+		var at := Vector4(shut, _gaze.x * GAZE.x / EYE_SIZE.x, _gaze.y * GAZE.y / EYE_SIZE.y, 0.0)
+		for skin: GeometryInstance3D in lids:
+			skin.set_instance_shader_parameter("lids", at)
 	for bone_name: String in ["Eye.L", "Eye.R"]:
-		skeleton.set_bone_pose_scale(_id[bone_name], Vector3(1.0 + 0.10 * shut, 1.0 - 0.90 * shut, 1.0))
+		skeleton.set_bone_pose_scale(_id[bone_name], Vector3(1.0 + 0.10 * narrow, 1.0 - 0.90 * narrow, 1.0))
 
 
 ## Her eyes, her eyebrows and her mouth. They lie in the head's own space:
@@ -728,7 +747,7 @@ func _move_face(name: String, delta: float) -> void:
 		var out := 1.0 if side == 0 else -1.0
 		var tail := ".L" if side == 0 else ".R"
 		var across := _gaze.x * GAZE.x
-		_shift("Eye" + tail, Vector3(across, _gaze.y * GAZE.y, -across * out * EYE_SLOPE))
+		_shift("Eye" + tail, Vector3(across, _gaze.y * GAZE.y, -across * out * EYE_SLOPE) - Vector3(out * EYE_SLOPE, 0.0, 1.0).normalized() * EYE_OUT * _sunk)
 		# Eyebrows that go up go up most at their inner ends.
 		_shift("Brow" + tail, Vector3(0.0, 0.0034 * up + 0.0008 * maxf(_gaze.y, 0.0), 0.0))
 		if _id.has("Brow" + tail):

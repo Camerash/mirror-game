@@ -640,6 +640,8 @@ func _dress(who: CharacterVisual, list: Array[ShaderMaterial], reflection: bool)
 	if DisplayServer.get_name() == "headless":
 		return
 	for mesh: MeshInstance3D in who.find_children("*", "MeshInstance3D", true, false):
+		if not reflection and who.motion != null:
+			who.motion.lids.append(mesh)
 		for surface: int in mesh.mesh.get_surface_count():
 			var made := _cloth(FigureShader, list, reflection)
 			mesh.set_surface_override_material(surface, made)
@@ -668,6 +670,8 @@ func undress(who: CharacterVisual) -> void:
 	if who == null:
 		return
 	who.position.y = 0.0
+	if who.motion != null:
+		who.motion.lids.clear()
 	for mesh: MeshInstance3D in who.find_children("*", "MeshInstance3D", true, false):
 		if mesh.mesh == null:
 			continue

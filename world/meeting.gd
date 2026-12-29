@@ -191,6 +191,10 @@ func _mimic(her: CharacterVisual) -> void:
 		return
 	for bone: int in (from[0] as Skeleton3D).get_bone_count():
 		(to[0] as Skeleton3D).set_bone_pose(bone, (from[0] as Skeleton3D).get_bone_pose(bone))
+	# And they blink together.
+	if her.motion != null and not her.motion.lids.is_empty():
+		for skin: MeshInstance3D in sister.find_children("*", "MeshInstance3D", true, false):
+			skin.set_instance_shader_parameter("lids", her.motion.lids[0].get_instance_shader_parameter("lids"))
 
 ## Half of a ring on her side of the cut, in world places.
 func _half_ring() -> ArrayMesh:

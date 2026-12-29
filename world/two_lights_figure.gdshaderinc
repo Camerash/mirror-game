@@ -23,12 +23,69 @@ varying vec3 across;
 // 0 cloth, 1 knitted wool, 2 hair, 3 skin, 4 eyes, 5 leather and horn.
 varying float cloth;
 
+// Her eyelids: how far they are shut, and how far her gaze has moved her eyes,
+// out to her left and up, in the measure of an eye.
+instance uniform vec4 lids = vec4(0.0);
+varying float left;
+
+// Her skin where no shade of the open eye lies on it, above and below.
+const vec3 LID = vec3(0.855, 0.631, 0.527);
+const vec3 LID_LOW = vec3(0.855, 0.578, 0.485);
+const vec3 LASH = vec3(0.034, 0.019, 0.017);
+const vec3 PUPIL = vec3(0.016, 0.012, 0.012);
+// An eye is this large, in millimetres.
+const vec2 EYE_MM = vec2(6.87, 10.52);
+
+// UV2 is the place of a point of her face from the middle of its eye, 1 at the
+// rim. Her lids come down over it, meet in a soft bow, and the shade that the
+// open eye lays on her skin goes. True where the eye is covered.
+bool shut_eye(int kind, vec2 e, inout vec3 body) {
+	if (lids.x <= 0.0 || abs(e.x) > 3.0 || abs(e.y) > 3.0) {
+		return false;
+	}
+	if (kind == 3) {
+		e -= vec2(lids.y * (left > 0.5 ? 1.0 : -1.0), lids.z);
+	}
+	float s = lids.x;
+	// Round while it is open; its corners grow pointed as it shuts.
+	float round_ = max(1.0 - e.x * e.x, 0.0);
+	float rim = mix(sqrt(round_), round_, smoothstep(0.35, 0.85, s)) * 1.06;
+	float bow = -0.44 + 0.19 * e.x * e.x;
+	float upper = mix(rim, bow, s);
+	float lower = mix(-rim, bow, smoothstep(0.25, 1.0, s));
+	if (kind == 4) {
+		// The lid lays a little shade on the eye.
+		body *= 1.0 - 0.6 * s * smoothstep(0.7, 0.0, upper - e.y);
+		// Its cut edge lies inside the edge that is drawn on her skin, which is smooth.
+		return e.y > upper - 0.08 || e.y < lower + 0.10 * smoothstep(0.0, 0.25, s) || s > 0.90;
+	}
+	if (kind != 3) {
+		return false;
+	}
+	float far = length(e);
+	vec3 skin = mix(LID_LOW, LID, smoothstep(-1.2, 0.9, e.y));
+	body = mix(body, skin, max(smoothstep(1.22, 1.08, far), smoothstep(1.95, 1.15, far) * smoothstep(0.0, 0.7, s)));
+	// Between the lids the eye goes on, so that no skin shows beside it.
+	float dot_ = 0.75 * fwidth(e.y) + 0.02;
+	body = mix(body, PUPIL, smoothstep(-dot_, dot_, upper - e.y) * smoothstep(-dot_, dot_, e.y - lower) * smoothstep(1.0 + dot_, 1.0 - dot_, abs(e.x)) * (1.0 - smoothstep(0.90, 1.0, s)));
+	// Her lashes: one stroke along the edge of the lid, thin at its ends.
+	float slope = 0.38 * e.x * EYE_MM.y / EYE_MM.x;
+	float off = abs(e.y - upper) * EYE_MM.y / sqrt(1.0 + slope * slope * s);
+	float x = clamp(abs(e.x) / 1.28, 0.0, 1.0);
+	float half_wide = 1.20 * pow(1.0 - x * x * x, 0.8) * smoothstep(0.0, 0.5, s);
+	float soft = 0.30 + 0.5 * fwidth(e.y) * EYE_MM.y;
+	float there = (1.0 - smoothstep(half_wide - soft, half_wide + soft, off)) * step(0.001, half_wide) * (abs(e.x) < 1.0 ? 1.0 : smoothstep(0.50, 0.85, s));
+	body = mix(body, LASH, there * smoothstep(0.0, 0.3, half_wide) * 0.95);
+	return false;
+}
+
 void vertex() {
 	world = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 	way = (MODEL_MATRIX * vec4(NORMAL, 0.0)).xyz;
 	along = (MODEL_MATRIX * vec4(TANGENT, 0.0)).xyz;
 	across = (MODEL_MATRIX * vec4(BINORMAL, 0.0)).xyz;
 	cloth = COLOR.r * 8.0;
+	left = COLOR.g;
 }
 
 void fragment() {
@@ -36,17 +93,24 @@ void fragment() {
 	if (reflection && in_morning(world, CAMERA_POSITION_WORLD, FRAGCOORD.xy) == 0) {
 		discard;
 	}
+	int kind = int(cloth + 0.5);
+#ifdef VEIL
+	vec3 body = vec3(0.0);
+#else
+	// The shade in the folds is painted in already (`art_sources/her/build.py`).
+	vec3 body = texture(colour, UV).rgb;
+#endif
+	if (shut_eye(kind, UV2, body)) {
+		discard;
+	}
 #ifdef VEIL
 	ALBEDO = vec3(0.0);
 	ALPHA = 0.0;
 #else
-	int kind = int(cloth + 0.5);
 	vec2 bump = texture(relief, UV).rg * 2.0 - 1.0;
 	vec3 n = normalize(normalize(way) + (normalize(along) * bump.x + normalize(across) * bump.y) * 1.15);
 	vec3 eye = normalize(CAMERA_POSITION_WORLD - world);
 	vec3 local = world - figure.xyz;
-	// The shade in the folds is painted in already (`art_sources/her/build.py`).
-	vec3 body = texture(colour, UV).rgb;
 	// Less sky comes low on her.
 	float open_sky = mix(0.76, 1.0, smoothstep(0.02, 0.45, local.y));
 	float under = kind == 3 ? 0.92 : 1.0;

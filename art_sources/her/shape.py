@@ -151,7 +151,13 @@ def ellipsoid(centre, radii, frame, cols=14, rows=9):
     return np.array(out)
 
 
-def eye(side):
+EYE_WIDE, EYE_HIGH, EYE_OUT = 0.0064, 0.0098, 0.0025
+# Where a point of her is that has nothing to do with her eyes.
+NO_EYE = (9.0, 9.0)
+
+
+def eye_frame(side):
+    """The middle of an eye, the way to her left, up, and out of her face."""
     x, z = side * EYE[0], EYE[1]
     e = 1e-3
     n = np.array([(face_y(x + e, z) - face_y(x - e, z)) / (2 * e), -1.0, (face_y(x, z + e) - face_y(x, z - e)) / (2 * e)])
@@ -159,8 +165,24 @@ def eye(side):
     up = np.array([0, 0, 1.0]) - n * n[2]
     up /= np.linalg.norm(up)
     right = np.cross(-n, up)
-    centre = np.array([x, face_y(x, z), z]) + n * 0.0002
-    rings = ellipsoid(centre, (0.0064, 0.0025, 0.0098), (right, -n, up), 16, 9)
+    return np.array([x, face_y(x, z), z]) + n * 0.0002, right, up, n
+
+
+def by_eye(p):
+    """Where a point of her face lies from the middle of the nearer eye: out to
+    her side and up, 1 at the rim. The shader shuts her lids by it."""
+    x, y, z = ungrow(p)
+    if y > -0.02 or not 0.514 < z < 0.66:
+        return NO_EYE
+    side = 1 if x >= 0 else -1
+    centre, right, up, _ = eye_frame(side)
+    d = np.array([x, y, z]) - centre
+    return float(d @ right * np.sign(right[0]) * side / EYE_WIDE), float(d @ up / EYE_HIGH)
+
+
+def eye(side):
+    centre, right, up, n = eye_frame(side)
+    rings = ellipsoid(centre, (EYE_WIDE, EYE_OUT, EYE_HIGH), (right, -n, up), 16, 9)
     bone = 'Eye.L' if side > 0 else 'Eye.R'
     return Part(bone, grow(rings), 'Eye', (96, 96), lambda p: {bone: 1.0})
 

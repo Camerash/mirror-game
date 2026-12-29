@@ -87,7 +87,10 @@ it at run time, in every state in the same way:
 - **Weight.** She leans into a start, a stop and a turn. Her head turns first.
 - **Loose things.** Hair, pompom, hood and hem hang on springs.
 - **Alive.** She breathes in every held pose, blinks, and can look at a thing
-  (`look_at`); at the bridge she looks at the mirror.
+  (`look_at`); at the bridge she looks at the mirror. Her eyes shut with lids
+  that end in one bowed stroke of lashes (`shut_eye` in the figure's shader; the
+  owner, 2026-12-29: the flat slit before it "looks weird"). `shape.by_eye`
+  tells the shader where a point lies from her eye, so a new model needs it.
 - **Her face** (`FACES`, `_move_face`). Her eyes go to a thing before her head
   does. Her brows lift when she looks into the glass. As the morning comes
   out she smiles a little (`glad`): the corners of the mouth, and the eyes too.

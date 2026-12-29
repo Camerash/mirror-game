@@ -44,15 +44,30 @@ def mesh_of(parts, boxes, name):
     me.update()
     layer = me.uv_layers.new(name='UVMap')
     layer.data.foreach_set('uv', np.array(uvs, float).ravel())
+    lids(me, [p.name in ('Head', 'Eye.L', 'Eye.R') for p in parts for _ in range(p.rings.shape[0] * p.rings.shape[1])])
     col = me.color_attributes.new('Kind', 'FLOAT_COLOR', 'POINT')
     c = np.zeros((len(verts), 4))
     c[:, 0] = np.array(kinds) / 8.0
+    # Green: her left side.
+    c[:, 1] = np.array(verts)[:, 0] > 0
     c[:, 3] = 1.0
     col.data.foreach_set('color', c.ravel())
     me.polygons.foreach_set('use_smooth', [True] * len(faces))
     obj = bpy.data.objects.new(name, me)
     bpy.context.scene.collection.objects.link(obj)
     return obj, weights
+
+
+def lids(me, face):
+    """The second layer of places on the picture: where each point of her face
+    lies from her eye (`shape.by_eye`)."""
+    layer = me.uv_layers.get('Eyes') or me.uv_layers.new(name='Eyes', do_init=False)
+    at = np.array([shape.by_eye(v.co) if face[v.index] else shape.NO_EYE for v in me.vertices])
+    index = np.empty(len(me.loops), int)
+    me.loops.foreach_get('vertex_index', index)
+    # The picture is stored from the top down in the game.
+    layer.data.foreach_set('uv', np.stack([at[index, 0], 1.0 - at[index, 1]], axis=1).ravel())
+    me.uv_layers.active = me.uv_layers['UVMap']
 
 
 def picture(name, data, colour):

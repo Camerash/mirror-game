@@ -1,7 +1,17 @@
 Entries before commit `b1d2b6d` name studies that were removed. Git history
 keeps them; this log is not rewritten to match.
 
-# Latest check: the bridge has no words — 2026-12-29
+# Latest check: her eyes close with lids — 2026-12-29
+
+- Why: the owner, with a picture: "Her eyes closing looks weird". The eye was pressed flat to a slit with its white spot, and the shade of the open eye stayed on her skin as a dark patch.
+- Change: lids in `two_lights_figure.gdshaderinc` (`shut_eye`). The upper lid comes down over the eye, the lower one rises a little, they meet in one bowed stroke of lashes, and the shade goes. The eye sinks into her skin behind them (`_sunk`). A blink takes 0.32 seconds, not 0.17: quick down, slower up. Her reflection copies it.
+- `her.glb` has a second layer of places (UV2, `shape.by_eye`) and her left side in green. Nothing else in it changed: the points were compared, and pictures and motions come from the same source.
+- Tests: `gameplay_art_tests` 124, `meeting_tests` 19: 0 failures.
+- Review: one agent that did not make it: "keep"; the weakest step, a flat, blunt shape halfway up, was made rounder with pointed corners after it.
+- Seen in the engine: every second frame of a blink from the front, her and her reflection from the side in both lights, and the game's own view.
+- Not checked: the Mac, a phone. In the older places, which have other shaders, an eye that shuts still gets flat (`HerMotion.lids` is empty there).
+
+# Earlier check: the bridge has no words — 2026-12-29
 
 - Why: the owner: "Remove the line" ("Raise your mirror"), after the reviewers and the agent advised it.
 - Change: the hint of `levels/24_bridge.json` has no `text`, only the control it names; the loader accepts that. While she holds up the small mirror, the same warm light lies round the mirror and round its button, and both breathe together, once in 2.4 seconds, with the light on her and on the snow (`TwoLights.calls`, `two_lights_aura.gdshader`, `MirrorBar.warm`, `breath()`). After the press the light goes out in 0.4 seconds and the rings round the button in 0.3; the rings used to go in one frame. The hint ends when the mirror is raised.
