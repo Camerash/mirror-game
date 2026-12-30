@@ -30,8 +30,8 @@ varying vec3 real;
 varying flat float gust;
 
 vec4 steps_at(vec2 q) {
-	vec4 step_ = texture(prints, vec2(q.x * 0.5, q.y));
-	return mirrored ? max(step_, texture(prints, vec2(q.x * 0.5 + 0.5, q.y))) : step_;
+	// She has no image, and no more have her steps: on an image are only those made there.
+	return texture(prints, vec2(q.x * 0.5 + (mirrored ? 0.5 : 0.0), q.y));
 }
 
 float pressed(vec2 q) {
@@ -93,6 +93,8 @@ void fragment() {
 		seen *= 1.0 - contact(world) * 0.90;
 		// First sun: gold, and never so bright that the snow loses its shape.
 		seen *= mix(vec3(0.80, 0.66, 0.50), vec3(0.94, 0.80, 0.62), snow);
+		// A fir is gold from its shaded side, too.
+		seen *= wide > 0.0 ? mix(vec3(2.1, 1.75, 1.30), vec3(1.0), smoothstep(0.05, 0.55, dot(seen, vec3(0.30, 0.50, 0.20)))) : vec3(1.0);
 		lit = smoothstep(0.16, 0.46, dot(seen, vec3(0.30, 0.50, 0.20)));
 	} else {
 		seen *= vec3(1.04, 1.05, 1.07) * (1.0 - contact(world) * 0.92);
@@ -101,7 +103,7 @@ void fragment() {
 		// The last of the sky along the edges that turn away.
 		seen += vec3(0.055, 0.085, 0.140) * pow(1.0 - clamp(dot(up, eye), 0.0, 1.0), 2.5);
 		// The glass shines on what it sees.
-		float warm = spill(at, normalize((to_pane * vec4(up, 0.0)).xyz)) + in_strip(at, -1.0, 0.05) * (0.05 + 0.10 * held);
+		float warm = spill(at, normalize((to_pane * vec4(up, 0.0)).xyz)) + in_strip(at, -1.0, 0.09) * (0.03 + 0.05 * held);
 		seen += body * morning_color * vec3(1.0, 0.86, 0.68) * warm * mix(7.0, 2.6, snow);
 	}
 	if (snow > 0.02) {
@@ -123,7 +125,7 @@ void fragment() {
 		float was = max(dot(up, sun), 0.0), now = max(dot(n, sun), 0.0);
 		seen *= clamp(vec3(mix(1.0, (0.35 + now) / (0.35 + was), 0.25 + 0.75 * lit)), 0.35, 1.7);
 		// In a step it is darker and bluer; its rim is thin and lets light through.
-		seen *= mix(vec3(1.0), mirrored ? vec3(0.42, 0.36, 0.40) : vec3(0.36, 0.43, 0.56), max(shaded, step_.r * 0.6) * snow);
+		seen *= mix(vec3(1.0), mirrored ? vec3(0.74, 0.62, 0.54) : vec3(0.36, 0.43, 0.56), max(shaded, step_.r * 0.6) * snow);
 		vec3 through = mirrored ? vec3(0.85, 0.44, 0.20) : vec3(0.06, 0.10, 0.17);
 		seen += through * snow * (white.y * (0.10 + 0.34 * clamp(0.55 - 0.55 * dot(n, sun), 0.0, 1.0)) * (1.0 - 0.7 * step_.r) + step_.g * 0.04);
 		seen += (mirrored ? vec3(2.6, 2.0, 1.35) * lit : vec3(0.75, 0.92, 1.25)) * glints(here, n, normalize(sun + eye), snow * (1.0 - step_.r));

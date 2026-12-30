@@ -4,7 +4,7 @@ extends RefCounted
 ## grid, in one colour. Icons replace words in the interface.
 
 const NAMES: Array[String] = ["mirror", "mirror_raised", "undo", "turn_left", "turn_right",
-	"settings", "help", "restart", "again", "title", "close"]
+	"settings", "help", "restart", "again", "title", "close", "swing_left", "swing_right"]
 ## Stroke width in grid units.
 const WEIGHT := 1.9
 
@@ -22,6 +22,28 @@ static func button(icon: String, tooltip := "", primary := false) -> Button:
 	item.draw.connect(func() -> void:
 		var side := minf(item.size.x, item.size.y) * 0.5
 		draw(item, str(item.get_meta("icon")), Rect2(item.size * 0.5 - Vector2.ONE * side * 0.5, Vector2.ONE * side), _ink(item)))
+	return item
+
+
+## The same button for a dark picture: a thin dark disc with a pale icon, so that it is
+## found when it is looked for and never brighter than the place.
+static func dim_button(icon: String, tooltip := "") -> Button:
+	var item := Button.new()
+	item.custom_minimum_size = Vector2(UiStyle.TOUCH, UiStyle.TOUCH)
+	item.tooltip_text = tooltip
+	item.focus_mode = Control.FOCUS_NONE
+	for state: String in ["normal", "hover", "pressed", "disabled"]:
+		var disc := StyleBoxFlat.new()
+		disc.set_corner_radius_all(int(UiStyle.TOUCH))
+		disc.bg_color = Color(0.16, 0.22, 0.33, {"normal": 0.62, "hover": 0.80, "pressed": 0.95, "disabled": 0.28}[state])
+		disc.set_border_width_all(1)
+		disc.border_color = Color(0.62, 0.74, 0.95, 0.10 if state == "disabled" else 0.26)
+		disc.anti_aliasing_size = 0.7
+		item.add_theme_stylebox_override(state, disc)
+	item.draw.connect(func() -> void:
+		var side := UiStyle.TOUCH * 0.54
+		# One flat colour: the strokes of an icon lie over each other.
+		draw(item, icon, Rect2(item.size * 0.5 - Vector2.ONE * side * 0.5, Vector2.ONE * side), Color(0.27, 0.33, 0.44) if item.disabled else Color(0.82, 0.87, 0.95)))
 	return item
 
 
@@ -82,6 +104,20 @@ static func draw(canvas: CanvasItem, icon: String, rect: Rect2, color: Color) ->
 			var base := orbit[orbit.size() - 1]
 			canvas.draw_colored_polygon(PackedVector2Array([base + Vector2(direction * 4.0, 0) * scale,
 				base + Vector2(0, -3.0) * scale, base + Vector2(0, 3.0) * scale]), color)
+		"swing_left", "swing_right":
+			# The mirror from the front, and the way its near side goes round.
+			var way := -1.0 if icon == "swing_left" else 1.0
+			var arch := PackedVector2Array([at.call(8.0, 15.0), at.call(8.0, 5.5)])
+			arch.append_array(_arc(at.call(12.0, 5.5), 4.0 * scale, Vector2(1, 1), 180.0, 360.0))
+			arch.append_array(PackedVector2Array([at.call(16.0, 5.5), at.call(16.0, 15.0), at.call(8.0, 15.0)]))
+			_stroke(canvas, arch, color, width)
+			var round_ := PackedVector2Array()
+			for step: int in 25:
+				var angle := deg_to_rad(lerpf(205.0, 12.0, step / 24.0))
+				round_.append(at.call(12.0 + cos(angle) * 9.8 * way, 14.5 + sin(angle) * 6.6))
+			_stroke(canvas, round_, color, width)
+			var end := round_[round_.size() - 1]
+			canvas.draw_colored_polygon(PackedVector2Array([end + Vector2(0.8 * way, -4.6) * scale, end + Vector2(-3.7, 0.4) * scale, end + Vector2(3.7, 0.4) * scale]), color)
 		"settings":
 			for row: int in 3:
 				var y := 6.0 + row * 6.0

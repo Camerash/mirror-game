@@ -198,7 +198,10 @@ against 104 ms for "Halfway" (`20_halfway`); that is not a phone.
 Not known: how fast it runs on a phone (two 4096 textures, about 21 MB each;
 the place is drawn up to four times), and how it plays by hand.
 
-## The second place: the isles (on trial)
+## The second place: the isles (refused as a puzzle)
+
+The owner refused this place (2026-12-29); it stays only as a record of how it was drawn.
+The stones (`docs/stones.md`) are the next place in this look.
 
 `levels/25_isles.json`, `SETS["isles"]`. What it is as a puzzle is in
 `docs/direction.md`.

@@ -164,6 +164,13 @@ void fragment() {
 	}
 	seen = mix(seen, sunlit, risen);
 	ALBEDO = film(seen);
+#ifdef BEHIND
+	// Not her soles in the snow, nor her image in the water, nor what is under it.
+	if (world.y < -0.16 || CAMERA_POSITION_WORLD.y < 0.0) {
+		discard;
+	}
+	ALPHA = 0.74 * smoothstep(0.02, 0.10, world.y - figure.y);
+#endif
 #ifdef THIN
 	ALPHA = shown;
 #endif

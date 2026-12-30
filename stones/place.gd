@@ -20,6 +20,7 @@ const RingShader := preload("res://stones/ring.gdshader")
 const SilverShader := preload("res://world/two_lights_silver.gdshader")
 const FlakeShader := preload("res://world/two_lights_flake.gdshader")
 const FigureShader := preload("res://stones/her.gdshader")
+const BehindShader := preload("res://stones/her_behind.gdshader")
 const FOLDER := "res://assets/sets/stones/"
 const NOISES := preload("res://assets/sets/noise.png")
 
@@ -39,11 +40,12 @@ const SUN := Vector3(0.92, 0.50, -0.10)
 const FIR_WIDE := 0.07
 const SINKS := 0.016
 const PRINT_DOTS := 150.0
-const FALLS := [[190, 0.026, 0.62, 0.55, 8.0], [90, 0.036, 0.70, 0.80, 7.0], [9, 0.052, 0.30, 1.15, 4.0]]
+const FALLS := [[100, 0.030, 0.60, 0.55, 8.0], [80, 0.038, 0.70, 0.80, 7.0], [9, 0.052, 0.30, 1.15, 4.0]]
 const WAVE_SPEED := 4.2
 const WAVE_FAR := 10.0
 const TAP_SECONDS := 0.8
 const SHAKE_SECONDS := 0.75
+const PASS_SECONDS := 1.1
 
 var eye := StoneEye.new()
 var her := CharacterVisual.new()
@@ -80,9 +82,14 @@ var _wave := Vector4.ZERO
 var _tap := Vector4.ZERO
 var _shakes := {}
 var _lit := 0.0
+## A ring on the glass where she went through it, and on which side of it she was.
+var _passes := Vector4.ZERO
+var _before := 0.0
 
 
 func _ready() -> void:
+	# The mirror is thin and always moves: its edges must not crawl.
+	get_viewport().msaa_3d = Viewport.MSAA_4X
 	_light()
 	add_child(eye)
 	eye.current = true
@@ -121,6 +128,11 @@ func _ready() -> void:
 		material.set_shader_parameter("open", 1.0)
 		material.set_shader_parameter("deep", StoneRule.DEEP)
 		material.set_shader_parameter("sun_way", SUN.normalized())
+	# From this far the silver is a thin line; as bright as at the bridge it would burn.
+	_silver.set_shader_parameter("shine", 0.74)
+	# The glass warms her less than at the bridge: before it she is on the blue side.
+	for material: ShaderMaterial in _cloth:
+		material.set_shader_parameter("open", 0.18)
 
 
 func _light() -> void:
@@ -161,7 +173,7 @@ func _make_mirror() -> void:
 			_pane = part
 			part.material_override = _glass
 			_glass.next_pass = _glass_clear
-			_glass_clear.set_shader_parameter("haze", 0.18)
+			_glass_clear.set_shader_parameter("haze", 0.03)
 		else:
 			part.material_override = _silver
 	_mirror.add_child(made)
@@ -232,7 +244,11 @@ func _dress() -> void:
 			made.set_shader_parameter("colour", CharacterVisual.Colour)
 			made.set_shader_parameter("relief", CharacterVisual.Relief)
 			mesh.set_surface_override_material(surface, made)
-			_cloth.append(made)
+			var behind := made.duplicate() as ShaderMaterial
+			behind.shader = BehindShader
+			behind.render_priority = 1
+			made.next_pass = behind
+			_cloth.append_array([made, behind] as Array[ShaderMaterial])
 	if her.motion != null:
 		her.motion.stepped.connect(_step)
 
@@ -294,6 +310,9 @@ func corners() -> PackedVector3Array:
 	# The images come and go all over the stage.
 	for corner: Vector2 in [Vector2(0, 0), Vector2(rule.size.x - 1, 0), Vector2(rule.size - Vector2i.ONE), Vector2(0, rule.size.y - 1)]:
 		points.append(Vector3(corner.x, WATER, corner.y))
+	for cell: Vector2i in rule.gold(rule.mirror):
+		for off: Vector2 in [Vector2(-0.5, -0.5), Vector2(0.5, -0.5), Vector2(0.5, 0.5), Vector2(-0.5, 0.5)]:
+			points.append(Vector3(cell.x + off.x, WATER, cell.y + off.y))
 	for side: float in [-1.1, 1.1]:
 		var post := Vector2(rule.mirror.x, rule.mirror.y) + StoneRule.along(rule.mirror.z) * side
 		points.append(Vector3(post.x, 0.0, post.y))
@@ -304,6 +323,7 @@ func corners() -> PackedVector3Array:
 ## The mirror as it stands now. `lift` is how far it hangs over the water, and `held`
 ## (0 to 1) how much the light of the glass shows where it reaches.
 func follow(glass: Vector3, lift: float, held: float, delta: float) -> void:
+	_pass(glass, delta)
 	_glass_at = glass
 	_time += delta
 	var out := Vector3(sin(glass.z), 0.0, cos(glass.z))
@@ -346,13 +366,36 @@ func follow(glass: Vector3, lift: float, held: float, delta: float) -> void:
 	_image.set_shader_parameter("over_x", sin(glass.z) * sin(glass.z))
 	_ring.set_shader_parameter("reached", reached)
 	_ring.set_shader_parameter("breath", 0.5 + 0.5 * sin(_time * 1.6))
-	_glass.set_shader_parameter("clear", clear)
-	_glass_clear.set_shader_parameter("clear", clear)
+	for material: ShaderMaterial in [_glass, _glass_clear]:
+		material.set_shader_parameter("clear", clear)
+		material.set_shader_parameter("her_on", _on_glass(feet + Vector3.UP * 0.36))
+		material.set_shader_parameter("passes", _passes)
 	_silver.set_shader_parameter("in_water", 0.22)
 	var sight := -eye.global_basis.z
 	var middle := eye.global_position + sight * (-eye.global_position.y / minf(sight.y, -0.05))
 	for index: int in _falls.size():
 		_falls[index].global_position = middle + Vector3(-0.6, 5.0, -0.2) - (sight * 4.0 if index == 2 else Vector3.ZERO)
+
+
+## Where the eye sees a point through the mirror: along the glass, and up.
+func _on_glass(at: Vector3) -> Vector2:
+	var from := _mirror.global_transform.affine_inverse() * eye.global_position
+	var to := _mirror.global_transform.affine_inverse() * at
+	if is_zero_approx(from.z - to.z):
+		return Vector2(9.0, 9.0)
+	var on := from.lerp(to, from.z / (from.z - to.z))
+	return Vector2(on.x, on.y)
+
+
+## She goes through the glass as through water, and it answers.
+func _pass(glass: Vector3, delta: float) -> void:
+	var side := StoneRule.local(glass, Vector2(her.position.x, her.position.z))
+	if glass.is_equal_approx(_glass_at) and side.y * _before < 0.0 and absf(side.x) < 1.0 and absf(side.y - _before) < 0.3:
+		_passes = Vector4(side.x, 0.42, 0.0, 1.0)
+		ice.ring(Vector3(her.position.x, WATER, her.position.z))
+	_before = side.y
+	_passes.z += delta * 1.5
+	_passes.w = maxf(_passes.w - delta / PASS_SECONDS, 0.0)
 
 
 static func cell_of(at: Vector3) -> Vector2i:

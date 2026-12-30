@@ -8,6 +8,7 @@ varying vec3 world;
 varying vec3 way;
 varying vec3 plain;
 uniform float in_water = 1.0;
+uniform float shine = 1.0;
 // How many dots of the screen the frame is wide.
 varying float wide;
 
@@ -46,5 +47,5 @@ void fragment() {
 	vec3 tarnish = mix(vec3(0.16, 0.15, 0.15), vec3(0.92, 0.93, 0.95), hollow);
 	tarnish *= 0.93 + 0.10 * noise31(world * 11.0);
 	// The water keeps less of it where the whole image is in the picture.
-	ALBEDO = film(around * tarnish * mix(1.55, 1.0, fine) * (CAMERA_POSITION_WORLD.y < -0.5 ? in_water : 1.0));
+	ALBEDO = film(around * tarnish * (shine < 1.0 ? shine : mix(1.55, 1.0, fine)) * (CAMERA_POSITION_WORLD.y < -0.5 ? in_water : 1.0));
 }

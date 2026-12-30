@@ -6,7 +6,8 @@ extends SceneTree
 
 ## For each stage: where the mirror goes (x, z, quarters) and where she walks then.
 const WAYS := [
-	[[1.5, 1.5, 0, 2, 0]],
+	[[1.5, 1.5, 0, 0, 0]],
+	[[2.5, 0.5, 1, 0, 0]],
 	[[1.5, 1.5, 1, 0, 3]],
 	[[1.5, 1.5, 0, 0, 0]],
 	[[2.5, 2.5, 1, 4, 0]],
@@ -36,6 +37,7 @@ func run() -> void:
 	await _falls()
 	await _stays()
 	await _back()
+	await _hints()
 	print("stones play: %d checks, %d failures" % [checks, failures])
 	quit(1 if failures else 0)
 
@@ -64,7 +66,7 @@ func _doors() -> void:
 	for view: int in 4:
 		for quarter: int in 4:
 			for side: float in [-1.0, 1.0]:
-				await _open(1, view)
+				await _open(2, view)
 				play._put({"cell": Vector2i(0, 0), "yaw": 0.0, "glass": Vector3(2.5, 1.5, quarter * StoneRule.QUARTER)})
 				await frames(2)
 				var along := StoneRule.along(play.glass.z) * side
@@ -78,7 +80,7 @@ func _doors() -> void:
 
 
 func _views() -> void:
-	await _open(6, 0)
+	await _open(7, 0)
 	for number: int in 4:
 		await drag(Vector2(80, 640), Vector2(300, 650))
 		await calm()
@@ -88,7 +90,7 @@ func _views() -> void:
 	check(is_equal_approx(play.place.eye.view, 4.0), "a short swipe goes back")
 	check(play.history.is_empty(), "the view is not a move")
 	# On gold she stays where she is when the view turns.
-	await _open(1, 0)
+	await _open(2, 0)
 	key(KEY_R)
 	await calm()
 	await tap(play.place.eye.shown(Vector2(0, 1)))
@@ -101,7 +103,7 @@ func _views() -> void:
 
 func _falls() -> void:
 	for turns: bool in [false, true]:
-		await _open(1, 0)
+		await _open(2, 0)
 		key(KEY_R)
 		await calm()
 		var glass := play.rests
@@ -120,7 +122,7 @@ func _falls() -> void:
 
 ## The mirror slides along itself, and the same stone is under her all the time.
 func _stays() -> void:
-	await _open(1, 0)
+	await _open(2, 0)
 	key(KEY_R)
 	await calm()
 	await tap(play.place.eye.shown(Vector2(0, 1)))
@@ -131,7 +133,7 @@ func _stays() -> void:
 
 
 func _back() -> void:
-	await _open(2, 0)
+	await _open(3, 0)
 	await slide(Vector2(-2, -2))
 	await calm()
 	await tap(play.place.eye.shown(Vector2(0, 3)))
@@ -149,6 +151,26 @@ func _back() -> void:
 	# A finger that drifts a little keeps the row.
 	await slide(Vector2(-2, 0.28))
 	check(play.rests.is_equal_approx(play.rule.mirror + Vector3(-2, 0, 0)), "a small drift does not move it to another row")
+
+
+## The light that shows what a finger can do: it comes when nothing happens, moves nothing
+## for good, and goes at the first touch.
+func _hints() -> void:
+	await _open(0, 0)
+	var moved := 0.0
+	for number: int in 100:
+		await process_frame
+		moved = maxf(moved, play._hand.nudge.length())
+	check(moved > 0.5 and play.rests.is_equal_approx(play.rule.mirror) and play.history.is_empty(), "it slides the mirror and makes no move")
+	await frames(10)
+	await slide(Vector2(0, -1))
+	check(not play._hand.seen() and play._hand.nudge.length() < 0.01, "it is gone after a touch")
+	await frames(50)
+	check(play._hand.seen(), "then it touches the ring")
+	await tap(play.place.eye.shown(Vector2(play.rule.ring)))
+	await frames(12)
+	check(not play._hand.seen() and not play._route.is_empty(), "it is gone while she walks")
+	await calm()
 
 
 func _open(index: int, view: int) -> void:

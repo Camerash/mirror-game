@@ -5,7 +5,7 @@ extends Control
 
 const SECONDS := 2.4
 const SIZE := 17.0
-const SLIDES := Vector2(0.0, -0.62)
+const SLIDES := Vector2(0.0, -0.80)
 
 ## What it adds to the mirror while it plays, and how much it holds it (0 to 1).
 var nudge := Vector3.ZERO
@@ -40,6 +40,10 @@ func stop() -> void:
 	_view = NAN
 
 
+func seen() -> bool:
+	return _alpha > 0.0
+
+
 ## True while it plays.
 func step(delta: float, place: StonePlace, glass: Vector3) -> bool:
 	if _what == "":
@@ -60,7 +64,7 @@ func step(delta: float, place: StonePlace, glass: Vector3) -> bool:
 		"slide":
 			nudge = Vector3(SLIDES.x, SLIDES.y, 0.0) * does
 			holds = _press
-			_at = place.eye.shown(middle + SLIDES * minf(does, 1.0) * 1.0, 0.75)
+			_at = place.eye.shown(middle + SLIDES * does, 1.45)
 		"turn":
 			# The side that is nearer to the eye goes away.
 			var along := StoneRule.along(glass.z)
@@ -68,7 +72,7 @@ func step(delta: float, place: StonePlace, glass: Vector3) -> bool:
 			var way := 1.0 if (-StoneRule.out_of(glass.z) * side).dot(place.eye.toward()) < 0.0 else -1.0
 			nudge = Vector3(0.0, 0.0, way * does * 0.55)
 			holds = _press
-			_at = place.eye.shown(middle + StoneRule.along(glass.z + nudge.z) * side * 0.72, 0.85)
+			_at = place.eye.shown(middle + StoneRule.along(glass.z + nudge.z) * side * 0.70, 1.35)
 		"view":
 			if is_nan(_view) or _t <= delta / SECONDS * 1.5:
 				_view = roundf(place.eye.view)
@@ -86,9 +90,9 @@ func step(delta: float, place: StonePlace, glass: Vector3) -> bool:
 func _draw() -> void:
 	if _alpha <= 0.0:
 		return
-	var warm := Color(1.0, 0.93, 0.80)
+	var white := Color(0.96, 0.98, 1.0)
 	var round_ := SIZE * (1.35 - 0.35 * _press)
 	for ring: int in 5:
-		draw_circle(_at, round_ * (1.0 + ring * 0.22), Color(warm, 0.055 * _alpha))
-	draw_circle(_at, round_, Color(warm, (0.20 + 0.34 * _press) * _alpha), true, -1.0, true)
-	draw_arc(_at, round_, 0.0, TAU, 40, Color(warm, 0.85 * _alpha), 1.6, true)
+		draw_circle(_at, round_ * (1.0 + ring * 0.20), Color(0.04, 0.06, 0.12, 0.075 * _alpha))
+	draw_circle(_at, round_, Color(white, (0.30 + 0.45 * _press) * _alpha), true, -1.0, true)
+	draw_arc(_at, round_, 0.0, TAU, 40, Color(white, _alpha), 2.0, true)

@@ -35,6 +35,8 @@ const LIGHT_SECONDS := 0.45
 const ENDS_AFTER := 2.1
 ## She is shown what a touch can do when nothing has happened for so long.
 const HINT_FIRST := 3.2
+## Sooner when the way is open and she only has to go.
+const HINT_WALK := 1.7
 const HINT_AGAIN := 6.5
 
 var place := StonePlace.new()
@@ -119,7 +121,7 @@ func open(number: int) -> void:
 func _frame() -> void:
 	var area := SafeArea.rect(_top)
 	var narrow := area.size.x < area.size.y
-	place.eye.frame(place.corners(), area.grow_individual(-14.0, -64.0, -14.0, -104.0) if narrow else area.grow_individual(-90.0, -40.0, -90.0, -40.0))
+	place.eye.frame(place.corners(), area.grow_individual(-14.0, -64.0, -14.0, -104.0) if narrow else area.grow_individual(-60.0, -36.0, -60.0, -UiStyle.TOUCH - 32.0))
 	var low := area.end.y - UiStyle.TOUCH - (34.0 if narrow else 20.0)
 	var middle := area.get_center().x
 	var gap := UiStyle.TOUCH + 14.0
@@ -139,9 +141,9 @@ func _build() -> void:
 	layer.add_child(_top)
 	_top.add_child(_hand)
 	_undo = _button("undo", "Back one move (Z)", undo)
-	_left = _button("turn_left", "Turn the mirror (R)", turn.bind(1))
-	_right = _button("turn_right", "Turn the mirror (Shift+R)", turn.bind(-1))
-	_again = _button("again", "Start this stage again", restart)
+	_left = _button("swing_left", "Turn the mirror (R)", turn.bind(1))
+	_right = _button("swing_right", "Turn the mirror (Shift+R)", turn.bind(-1))
+	_again = _button("restart", "Start this stage again", restart)
 	_dark.color = Color(0.022, 0.032, 0.056, 0.0)
 	_dark.set_anchors_preset(Control.PRESET_FULL_RECT)
 	_dark.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -167,9 +169,8 @@ func _build() -> void:
 
 
 func _button(icon: String, words: String, does: Callable) -> Button:
-	var made := UiIcons.button(icon, words)
+	var made := UiIcons.dim_button(icon, words)
 	made.size = made.custom_minimum_size
-	made.modulate.a = 0.66
 	made.pressed.connect(func() -> void:
 		sounds.play("ui", -8.0)
 		_touched()
@@ -687,15 +688,22 @@ func _hidden() -> bool:
 ## can do, and the thing answers. It stops at the first touch, and it is only shown
 ## until the player has done it.
 func _teach(delta: float) -> void:
-	if away() or _done >= 0.0 or _down != Vector2.INF or not _swing.is_empty() or _slides or not _route.is_empty():
+	var busy := away() or _done >= 0.0 or _down != Vector2.INF or not _swing.is_empty() or _slides or not _route.is_empty()
+	if busy:
+		_hand.stop()
+	# It is asked every time, so that it also goes away while something else happens.
+	var plays := _hand.step(delta, place, glass)
+	if busy:
 		_idle = 0.0
 		return
 	_idle += delta
-	if _hand.step(delta, place, glass) or _idle < (HINT_FIRST if _hints == 0 else HINT_AGAIN):
+	var open_: bool = _knows.has(rule.ring) and index < 3
+	if plays or _idle < (HINT_WALK if open_ and not _did.has("walk") else (HINT_FIRST if _hints == 0 else HINT_AGAIN)):
 		return
 	_idle = 0.0
-	if _knows.has(rule.ring) and index < 2:
+	if open_:
 		_hints += 1
+		_did["walk"] = true
 		_hand.touch(Vector2(rule.ring))
 	elif rule.shows != "" and not _did.has(rule.shows):
 		_hints += 1

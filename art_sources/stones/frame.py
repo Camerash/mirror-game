@@ -1,6 +1,7 @@
 """python frame.py OUT.glb
 The mirror of the stones, two stones wide: the bridge's mirror (`../bridge`), a moulded
-frame with an arched top and a small crest. The pane is a separate object (`Pane`). The foot
+frame with an arched top and a small crest. The bridge's has beads, too; from this far they
+would only flicker. The pane is a separate object (`Pane`). The foot
 is at the origin, the frame faces along the game's z axis."""
 import math, os, sys
 import bpy
@@ -40,9 +41,9 @@ def edge():
     return points, ways
 
 
-PROFILE = [(0.000, 0.000), (0.000, 0.016), (0.008, 0.022), (0.014, 0.016), (0.034, 0.013), (0.040, 0.020), (0.050, 0.034),
-           (0.064, 0.044), (0.078, 0.046), (0.090, 0.040), (0.098, 0.028), (0.101, 0.014), (0.101, 0.000)]
-PROFILE = [(a * 1.3, b * 1.3) for a, b in PROFILE]
+# Wide steps only: a thin one is less than a dot of the screen and would flicker.
+PROFILE = [(-0.004, 0.000), (0.012, 0.010), (0.028, 0.024), (0.042, 0.032), (0.050, 0.042), (0.066, 0.054), (0.084, 0.059),
+           (0.102, 0.054), (0.116, 0.040), (0.126, 0.020), (0.131, 0.000)]
 ring = PROFILE + [(o, -d) for o, d in reversed(PROFILE[1:-1])]
 
 
@@ -107,13 +108,6 @@ def ball(at, r, sides=8, rings=5, squash=(1, 1, 1)):
         for j in range(sides):
             f.append((i * sides + j, i * sides + (j + 1) % sides, (i + 1) * sides + (j + 1) % sides, (i + 1) * sides + j))
     add(v, f)
-
-
-# A thin roll in the hollow of the moulding, on both faces. The bridge has beads there;
-# from this far they would only flicker.
-for face in (-1, 1):
-    roll = [(0.024 + 0.0095 * math.cos(math.tau * i / 8), face * 0.0165 + 0.0095 * math.sin(math.tau * i / 8)) for i in range(8)]
-    add(*sweep(points, ways, roll))
 
 
 def tube(curve, radius, sides=8, flat=0.8):
@@ -183,6 +177,9 @@ scene.world.light_settings.distance = 0.06
 scene.render.bake.target = "VERTEX_COLORS"
 frame.data.materials.append(bpy.data.materials.new("Silver"))
 bpy.ops.object.bake(type="AO")
+# Thin dark lines would flicker, too.
+for point in mesh.attributes["Depth"].data:
+    point.color = [0.60 + 0.40 * c for c in point.color[:3]] + [1.0]
 # The pane, a little behind the frame's lip.
 outline = [(x, 0.0, z) for x, z in points]
 pane = bpy.data.meshes.new("Pane")

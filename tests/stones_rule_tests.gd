@@ -9,7 +9,8 @@ extends SceneTree
 ## For each stage the fewest moves of the mirror, and one way to do it: where the
 ## mirror goes, and where she walks then.
 const WAYS := [
-	[1, [[1.5, 1.5, 0, 2, 0]]],
+	[1, [[1.5, 1.5, 0, 0, 0]]],
+	[1, [[2.5, 0.5, 1, 0, 0]]],
 	[1, [[1.5, 1.5, 1, 0, 3]]],
 	[1, [[1.5, 1.5, 0, 0, 0]]],
 	[1, [[2.5, 2.5, 1, 4, 0]]],

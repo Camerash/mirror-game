@@ -36,15 +36,15 @@ void fragment() {
 	float far = smoothstep(0.75, -0.05, SCREEN_UV.y);
 	float bank = texture(noises, p * 0.034 + vec2(t * 0.0012, t * 0.0006)).x;
 	float drift = texture(noises, p * vec2(0.055, 0.075) + vec2(-t * 0.0022, 0.4)).y;
-	vec3 dusk = mix(deep_blue, far_mist, max(far * 0.42 + (bank - 0.45) * 0.34, -0.03));
+	vec3 dusk = mix(deep_blue, far_mist, max(far * 0.42 + (bank - 0.45) * 0.18, -0.02));
 	dusk += far_mist * (slope.x + slope.y) * 0.075;
 	vec2 run = vec2(dot(p, ripple.xy), dot(p, ripple.zw));
 	run.y += (texture(noises, run * vec2(0.075, 0.05) + 0.2).w - 0.5) * 1.5 + (slow.x - 0.5) * 1.2;
 	float swell = texture(noises, vec2(run.x * 0.060 + t * 0.0016, run.y * 0.26 - t * 0.0060)).x;
 	float small_ = texture(noises, vec2(run.x * 0.22 - t * 0.0030, run.y * 0.80 + t * 0.0100)).z;
 	float fine = texture(noises, vec2(run.x * 0.55 - t * 0.0050, run.y * 2.1 + t * 0.0160)).x;
-	float ripples = (swell - 0.5) * 1.0 + (small_ - 0.5) * 0.45 + (fine - 0.5) * 0.22;
-	dusk *= 1.0 + ripples * 0.42 * (1.0 - 0.45 * far);
+	float ripples = (swell - 0.5) * 1.0 + (small_ - 0.5) * 0.45 + (fine - 0.5) * 0.42;
+	dusk *= 1.0 + ripples * 0.66 * (1.0 - 0.35 * far);
 	dusk += far_mist * crest * 0.28;
 
 	// The sky does not reach the water close under a stone.
@@ -57,26 +57,26 @@ void fragment() {
 	dusk *= mix(vec3(1.0), vec3(0.42, 0.44, 0.50), under);
 
 	vec2 uv = vec2(SCREEN_UV.x, 1.0 - SCREEN_UV.y);
-	vec2 bend = slope * vec2(0.008, 0.020) + vec2(0.0, ripples * 0.022);
+	vec2 bend = slope * vec2(0.005, 0.012) + vec2(0.0, ripples * 0.014);
 	vec4 image = vec4(0.0);
 	float grain = hash31(vec3(FRAGCOORD.xy, 5.0)) - 0.5;
 	for (int i = -3; i <= 3; i++) {
-		image += texture(reflection, uv + bend * (1.0 + float(i) * 0.25) + vec2(float(i & 1) * 0.0020 - 0.0010, (float(i) + grain * 0.5) * 0.0036)) * (0.25 - 0.045 * abs(float(i)));
+		image += texture(reflection, uv + bend * (1.0 + float(i) * 0.25) + vec2(float(i & 1) * 0.0020 - 0.0010, (float(i) + grain) * 0.0036)) * (0.25 - 0.045 * abs(float(i)));
 	}
 	image /= 1.21;
-	vec3 seen = mix(dusk, image.rgb * vec3(0.22, 0.24, 0.28) + dusk * 0.25, clamp(image.a, 0.0, 1.0) * 0.88);
+	vec3 seen = mix(dusk, image.rgb * mix(vec3(0.22, 0.24, 0.28), vec3(0.30, 0.235, 0.17), smoothstep(0.02, 0.25, image.r - image.b)) + dusk * 0.25, clamp(image.a, 0.0, 1.0) * 0.88);
 
 	// The light of the glass: strong at its foot, and gone where it stops seeing.
 	// While the mirror moves it is whole up to its edges, so that the hand sees what it holds.
-	float soft = mix(0.16, 0.03, held);
-	float side = max(in_strip(at, -1.0, soft), in_strip(at, 1.0, soft) * 0.8);
+	float soft = mix(0.20, 0.09, held);
+	float side = max(in_strip(at, -1.0, soft), in_strip(at, 1.0, soft) * mix(0.35, 0.7, held));
 	float along = abs(at.z) / deep;
 	// Quiet water: the light lies on it evenly, the same from every side.
 	float sheen = 0.86 + 0.46 * (slow.y - 0.5) + 0.55 * (quick.x - 0.5);
-	float pool = side * (0.190 * exp(-along * 2.6) + 0.026 + 0.070 * held);
-	seen += morning_color * vec3(1.0, 0.76, 0.60) * sheen * pool * (1.0 - 0.72 * under) * (1.0 - 0.6 * image.a);
+	float pool = side * (0.120 * exp(-along * 2.4) + 0.016 + 0.052 * held);
+	seen += morning_color * vec3(1.0, 0.84, 0.62) * sheen * pool * (1.0 - 0.72 * under) * (1.0 - 0.6 * image.a);
 
-	float veil = smoothstep(0.50, 0.95, drift) * 0.30 + far * 0.10;
+	float veil = smoothstep(0.50, 0.95, drift) * 0.16 + far * 0.10;
 	seen = mix(seen, far_mist, veil * (1.0 - 0.6 * under) * 0.8);
 	float light = wave_at(world);
 	seen += morning_color * light * 0.10 * (0.4 + smoothstep(-0.05, 0.4, ripples));

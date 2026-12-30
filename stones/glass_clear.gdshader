@@ -1,5 +1,5 @@
 shader_type spatial;
 render_mode unshaded, blend_mix, cull_disabled, depth_draw_never, shadows_disabled;
-// The mirror's glass, only over the images.
-stencil_mode read, compare_equal, 1;
+// The mirror's glass over stones, images and her.
+stencil_mode read, compare_not_equal, 0;
 #include "res://stones/glass.gdshaderinc"

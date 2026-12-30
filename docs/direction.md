@@ -1,5 +1,9 @@
 # Direction: meet her at the glass
 
+Since 2026-12-30 the puzzle has a new rule that the owner approved in a sketch and asked
+to build: `docs/stones.md`. What follows is the direction before it. Her sister and the
+half ring are not part of the new rule; whether they come back is open.
+
 ON TRIAL (owner, 2026-12-28: "try it"), after the owner asked the agent to
 review the whole game from the ground up and to point the direction. Three
 places are built and wait for the owner's play. The other stages and
@@ -64,82 +68,21 @@ three follow each other and are not in the play order or the saved progress.
 Not built: the flat mirror, two mirrors. Not known: how it feels in the hand,
 and whether a player finds "lower, then raise again" alone.
 
-## On trial: the isles (2026-12-29)
+## Refused: the landings and the isles (2026-12-29)
 
-The owner: "Can we build one stage around this to try it out? Need to figure out
-how the puzzle element would work". `levels/25_isles.json`, drawn in the Two lights
-look; start with `godot --path . -- --meet=25_isles`. All of this is the agent's
-proposal. That the ring is the goal is still open; here it is only the place where
-the trial ends.
+Two stages in which the mirror divides the whole place and stands only on some spots
+(`levels/25_isles.json`; the rule and the maps are in Git history). The owner:
 
-It replaces the first try, "the landings" (Git history). The owner on that one:
+- The landings: "The puzzle looks weird now"; she hung over empty water while the mirror
+  moved. "We don't have absolutes to anchor the stage around."
+- The isles: "Visually it still looks weird. There looks like no clear logic in the
+  reflection since there is no indication on the absolute. Lets rethink the puzzle from the
+  ground up."
+- On the sketches after that: islands "too crowded and bulky"; carrying the mirror with her
+  "is hard to convey"; a mirror that stands only on set spots makes its sideways move
+  useless, and "might as well be a giant mirror across the screen".
 
-- "The puzzle looks weird now": while the mirror moved she hung over empty water,
-  and her reflection walked to her and vanished when she passed the glass. "Maybe we
-  should not have her reflection. And we will need better visual and translation to
-  visually explain the stage to the players."
-- "We don't have absolutes to anchor the stage around." There everything past the
-  mirror could change, the ground under her too; only the ring stayed.
-
-**One rule that can be seen: land stays, bridges are reflected.** Islands of rock
-with snow and pines are absolute. No mirror changes them; past the mirror they only
-stand in the morning's light. What people built, the three stone bridges, is what the
-mirror changes: past it the real bridges are gone and the images of the others are
-there. The mirror divides the whole place and has no edge.
-
-**She stands only on land.** A tap on a bridge takes her to its other end, and the
-mirror moves only while she stands still. So nothing goes from under her, she never
-falls here, and the bridges in the mirror can follow the finger while she and the
-land hold still. She has no reflection.
-
-**The mirror stands only on two islands,** first and middle. The finger slides it
-between them, and it glides to the nearer one when it is let go. It always looks up
-the picture. There are no knobs: one button raises it, on the one of the two that is
-nearest to her, and takes it down.
-
-```text
-   top  ---  far
-                       --- a bridge that stands. All three lie the same way.
-   ring    middle  ---  side
-
-           first  ---  start
-```
-
-| Mirror | Where she can go |
-| --- | --- |
-| down | start and first; middle and side; far and top |
-| on first | start, first and middle: the image of the first bridge |
-| on middle | middle, side and far: the image of the second; top and ring: the image of the first |
-
-- The way: walk to first; raise, and cross to middle; slide to middle, and cross to
-  far. The ring has a bridge now, but from top, and the mirror has taken the bridge
-  between far and top. So take the mirror down, walk to top, and raise it again.
-  The bridge to the ring is the one that she crossed first.
-- What the puzzle is: a real bridge is there only while the mirror does not reach
-  it. She has to give up what the mirror makes to get past, and then ask for it
-  again from the other side.
-- By the rules it takes four changes of the mirror, no fewer, and there is one way
-  with four. Trying without a plan takes about 23 on average
-  (`tests/meeting_tests.gd` holds the four and the one).
-- What helps to see it, without words: the view starts close at the ring and draws
-  back to her. Then a faint arch of light stands where the mirror would go if it were
-  raised now, and, while a finger holds it, where else it can go. Only the first bridge has
-  lamps, and it keeps her steps; so has its image. When the mirror stops, a ring of
-  light runs out over the bridges that lead on and over what they are images of. What
-  she can walk to is solid, the rest pale. Light washes softly over land; bridges go
-  and come.
-
-An agent that had not seen the stage and was told nothing played it by touches. It was
-at the ring after 10, with none wasted. Its rule after the second touch: "Behind the
-mirror, the real bridges disappear and you get the reflection of the bridges in front
-of it. Islands, trees, slots and the ring never change." At the fifth it had planned
-the rest. The best moment was when that came true, and then that the first bridge is
-the last one. What it missed: it did not know that the mirror can be raised from far
-away (the arch of light is there since then), and there is no tempting wrong way: who
-walks to each new island and presses the button gets through without the rule. That is
-for the next stage. It took the mirror down and raised it again where others slide it.
-
-Not known: whether a person sees the same as quickly. No one has played it by hand yet.
+What came of it is the rule of the stones, which the owner loves: `docs/stones.md`.
 
 ## What makes a puzzle here
 

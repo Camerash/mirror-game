@@ -3,7 +3,25 @@
 Current state only, kept under about 150 lines. Git history keeps the rest;
 the old traveller is in `docs/art/traveller-handoff.md`.
 
-## Now: the world comes first (owner, 2026-11-16)
+## Now: the stones (owner, 2026-12-30)
+
+**Read `docs/stones.md` first.** The puzzle was thought again from the ground up in small
+sketches. The owner approved the rule ("The rule plays great"), four directions and a
+turning view ("Lets try on this first"), trees that block, and the 45 degree view, and
+said: "Lets build the sketch first. [...] of course we will need better tutorials and make
+the control and stage more intuitive."
+
+- Built: `stones/` (rule, controls, picture), nine stages in `stones/stages.json`, art in
+  `assets/sets/stones/`. Start with `-- --stones` or run `stones/stones.tscn`. The game's own
+  start, its stages and the bridge are not changed.
+- Waits for the owner: to play it. Then better puzzles, then what still needs teaching.
+- OPEN: whether to complete the ring is the goal; how these stages join the bridge, the
+  title and the older stages (they use the old rule); her sister.
+- Refused on the way, do not offer again: a straight-on view, the mirror carried by her,
+  a mirror across the whole screen, set spots for the mirror, bulky islands, the isles.
+- Speed on a real graphics chip is not measured. MSAA is 4 here.
+
+## Before that: the world comes first (owner, 2026-11-16)
 
 The owner gives no target frame. The agent proposes a style with a proof
 frame from the engine, the owner agrees, then the agent builds. Branch
@@ -39,16 +57,8 @@ is in `VALIDATION.md`. The still-water rules for the surface still stand.
   The bridge has no words any more (owner, 2026-12-29: "Remove the line"): the
   small mirror and its button glow together instead.
   The memory idea still waits for the owner's word.
-- Since 2026-12-29: "Can we build one stage around this to try it out? Need to
-  figure out how the puzzle element would work" (owner). On trial: the isles,
-  `levels/25_isles.json`, start with `-- --meet=25_isles`; the bridge leads to it.
-  It replaces the landings, where she hung over empty water while the mirror moved
-  and where "we don't have absolutes to anchor the stage around" (owner). Now land
-  never changes and only bridges are reflected; she stands only on land and has no
-  reflection. Rule and solution: "On trial: the isles" in `docs/direction.md`; the
-  set: "The second place" in `docs/art/two-lights.md`; make it again with
-  `art_sources/isles/make.py`. All of it is a proposal. The end at the ring is
-  only an end for the trial.
+- 2026-12-29: the isles (`levels/25_isles.json`) were built as a first puzzle around the
+  bridge and refused (`docs/direction.md`).
 - Build and test in the container, not on the owner's Mac (owner, 2026-12-29: the
   permission prompts got out of hand). Speed on a real graphics chip cannot be
   measured there.

@@ -1,5 +1,6 @@
 shader_type spatial;
 render_mode unshaded, shadows_disabled;
+stencil_mode write, 1;
 // The ring in the paving. The real one has a cold light of its own, and it is the only
 // thing that has. Its image is only metal in the sun.
 #include "res://stones/look.gdshaderinc"

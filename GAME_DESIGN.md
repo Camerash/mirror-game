@@ -1,6 +1,6 @@
 # Mirror — Living Game Design
 
-Updated: 2026-10-30
+Updated: 2026-12-30
 
 This is the current design record. Agreed rules are separate from later milestones and playtest questions. [The vision](docs/VISION.md) says what the game should feel like; read it first.
 
@@ -25,6 +25,28 @@ This is the current design record. Agreed rules are separate from later mileston
 - Level data is JSON and separate from scenes.
 - Touch targets are at least 48 logical units. The agreed direction is an immersive world with minimal gameplay controls. A top-right gear will show or hide debug panels; panels will be hidden by default. The world fills the window. Gameplay uses direct gestures and small contextual actions; diagnostic controls stay in the gear panel.
 - The orthographic camera uses four views at 45°, 135°, 225°, and 315°, with 30° downward elevation. Empty-space swipes turn it in quarter steps; with the direct controls a mouse drag on empty space does the same, and Q/E also turn it on desktop. There are no view buttons (owner, 2026-11-17): the swipe is sufficient. Each view change blends camera angle, scale, and framing about one fixed pivot for 0.4 seconds. A transient crop at the outer edge is accepted. Rotate-ring fitting runs when Rotate opens, after resize, and after a camera-view change; the camera stays fixed during a rotation gesture. Window resizing cancels the active gesture and starts one blended framing update.
+
+## The puzzle rule since 2026-12-30
+
+The owner approved a new rule in a sketch and asked to build it ("The rule plays great";
+"Lets build the sketch first"). [Stones](docs/stones.md) holds it in full. It is built as
+its own stages; the sections below still describe the older stages.
+
+Agreed (owner):
+
+- Blue stones are real and never change. The mirror is two stones wide; the player slides
+  it and turns it to four directions. It reflects the stones straight before its glass, and
+  the girl walks on the images.
+- The player turns the view to four sides by a swipe; the camera stays at 45 degrees.
+  "Lets try on this first. We can always try other choice if not fit."
+- A stone with a tree is blocked. That must be clear from the picture.
+- Limits come from the design of the stages, not from the mirror.
+- She has no reflection there.
+
+Proposed (agent): she falls only when the stone under her really goes; the first three
+stages, the lights that show what a finger can do, and the ring in the glass.
+
+Open: better puzzles (the next step), better tutorials, whether the ring is the goal.
 
 ## Agreed world rules
 
