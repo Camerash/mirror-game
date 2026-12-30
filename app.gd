@@ -79,6 +79,13 @@ func _ready() -> void:
 	_tap_player.stream = preload("res://assets/audio/title_tap.wav")
 	_tap_player.bus = "Effects"
 	add_child(_tap_player)
+	# `--stones` plays the new stages, the mirror two stones wide; `--stones=4` the fourth.
+	for argument: String in OS.get_cmdline_user_args():
+		if argument.get_slice("=", 0) == "--stones":
+			add_child(StonePlay.new(argument.get_slice("=", 1).to_int() - 1 if "=" in argument else 0))
+			set_process(false)
+			set_process_unhandled_input(false)
+			return
 	game = Game.new()
 	game.progress = progress
 	game.release_mode = release_mode_override if release_mode_override != null \

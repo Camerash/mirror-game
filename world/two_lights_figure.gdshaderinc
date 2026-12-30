@@ -15,6 +15,9 @@ uniform vec3 sun_way = vec3(0.7, 0.4, -0.55);
 uniform vec3 sky : source_color = vec3(0.40, 0.50, 0.68);
 uniform vec3 ground : source_color = vec3(0.30, 0.36, 0.48);
 uniform vec3 dusk_way = vec3(-0.55, 0.78, -0.30);
+// How much of the morning is on her where a place says so itself (`stones/`); below
+// zero the mirror's light says it.
+uniform float lit = -1.0;
 
 varying vec3 world;
 varying vec3 way;
@@ -122,6 +125,9 @@ void fragment() {
 		vec3 feet = vec3(figure.x, 0.0, figure.z);
 		vec3 feet_at = at_pane(feet);
 		risen = max(risen * smoothstep(-0.2, 0.6, behind_edge(feet_at, feet)), smoothstep(-0.2, 0.6, come_at(feet_at, feet)));
+	}
+	if (lit >= 0.0) {
+		risen = lit;
 	}
 	vec3 seen = vec3(0.0), sunlit = vec3(0.0);
 	// What is dark has no bright edge.

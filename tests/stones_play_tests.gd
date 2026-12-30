@@ -1,0 +1,217 @@
+extends SceneTree
+## Plays the stages of stones with a finger, as a player does: slides, turns, walks, falls,
+## goes back, turns the view. It holds what the controls must do, not how it looks.
+##
+##   godot --headless --fixed-fps 20 --path . --script res://tests/stones_play_tests.gd
+
+## For each stage: where the mirror goes (x, z, quarters) and where she walks then.
+const WAYS := [
+	[[1.5, 1.5, 0, 2, 0]],
+	[[1.5, 1.5, 1, 0, 3]],
+	[[1.5, 1.5, 0, 0, 0]],
+	[[2.5, 2.5, 1, 4, 0]],
+	[[2.5, 3.5, 3, 0, 4]],
+	[[1.5, 1.5, 2, 3, 3], [2.5, 2.5, 0, 4, 1]],
+	[[1.5, 0.5, 3, 4, 0], [2.5, 1.5, 0, 3, 3], [2.5, 3.5, 2, 2, 5]],
+	[[1.5, 0.5, 1, 3, 0], [3.5, 0.5, 3, 5, 1], [3.5, 2.5, 0, 3, 3], [3.5, 3.5, 2, 5, 5]],
+]
+var play: StonePlay
+var checks := 0
+var failures := 0
+
+
+func _initialize() -> void:
+	run.call_deferred()
+
+
+func run() -> void:
+	root.size = Vector2i(390, 844)
+	play = StonePlay.new()
+	root.add_child(play)
+	await frames(3)
+	for index: int in WAYS.size():
+		await _whole_stage(index)
+	await _doors()
+	await _views()
+	await _falls()
+	await _stays()
+	await _back()
+	print("stones play: %d checks, %d failures" % [checks, failures])
+	quit(1 if failures else 0)
+
+
+## Every stage, from its start to the ring, seen from another side each time.
+func _whole_stage(index: int) -> void:
+	await _open(index, index % 4)
+	var name := "stage %d: " % (index + 1)
+	for step: Array in WAYS[index]:
+		var goal := Vector3(step[0], step[1], step[2] * StoneRule.QUARTER)
+		while absf(angle_difference(play.rests.z, goal.z)) > 0.1:
+			key(KEY_R)
+			await calm()
+		if not play.rests.is_equal_approx(goal):
+			await slide(Vector2(goal.x - play.rests.x, goal.y - play.rests.y))
+		check(play.rests.is_equal_approx(goal), name + "the mirror is where the finger let it go: %s, not %s" % [play.rests, goal])
+		await tap(play.place.eye.shown(Vector2(step[3], step[4])))
+		await calm()
+		check(play.cell == Vector2i(step[3], step[4]), name + "she walked to %d, %d and is at %s" % [step[3], step[4], play.cell])
+	check(play._done >= 0.0, name + "it is done")
+
+
+## A touch on a side of the glass pushes that side away, from wherever it is seen.
+func _doors() -> void:
+	var wrong := 0
+	for view: int in 4:
+		for quarter: int in 4:
+			for side: float in [-1.0, 1.0]:
+				await _open(1, view)
+				play._put({"cell": Vector2i(0, 0), "yaw": 0.0, "glass": Vector3(2.5, 1.5, quarter * StoneRule.QUARTER)})
+				await frames(2)
+				var along := StoneRule.along(play.glass.z) * side
+				var end := Vector2(play.glass.x, play.glass.y) + along * 0.75
+				await tap(play.place.eye.shown(end, 1.45))
+				await calm()
+				var after := (StoneRule.along(play.rests.z) * side).dot(play.place.eye.toward())
+				if after > 0.0:
+					wrong += 1
+	check(wrong == 0, "a door pushed the wrong way %d of 32 times" % wrong)
+
+
+func _views() -> void:
+	await _open(6, 0)
+	for number: int in 4:
+		await drag(Vector2(80, 640), Vector2(300, 650))
+		await calm()
+		check(is_equal_approx(play.place.eye.view, number + 1.0), "a swipe turns the view by one side")
+	await drag(Vector2(80, 640), Vector2(110, 645))
+	await calm()
+	check(is_equal_approx(play.place.eye.view, 4.0), "a short swipe goes back")
+	check(play.history.is_empty(), "the view is not a move")
+	# On gold she stays where she is when the view turns.
+	await _open(1, 0)
+	key(KEY_R)
+	await calm()
+	await tap(play.place.eye.shown(Vector2(0, 1)))
+	await calm()
+	check(play.cell == Vector2i(0, 1), "she stands on an image")
+	await drag(Vector2(80, 700), Vector2(300, 700))
+	await calm()
+	check(play.cell == Vector2i(0, 1) and play.history.size() == 2, "she still does after the view has turned")
+
+
+func _falls() -> void:
+	for turns: bool in [false, true]:
+		await _open(1, 0)
+		key(KEY_R)
+		await calm()
+		var glass := play.rests
+		await tap(play.place.eye.shown(Vector2(0, 1)))
+		await calm()
+		if turns:
+			key(KEY_R)
+		else:
+			await slide(Vector2(1, 0))
+		await calm()
+		check(play.falls == (2 if turns else 1), "she falls when the image goes away under her")
+		check(play.cell == Vector2i(0, 1) and play.rests.is_equal_approx(glass), "she and the mirror are back where they were")
+		check(play.history.size() == 2, "a fall is no move")
+		check(absf(play.place.her.position.y - play.place.height(Vector2(0, 1))) < 0.02, "she stands on the image again")
+
+
+## The mirror slides along itself, and the same stone is under her all the time.
+func _stays() -> void:
+	await _open(1, 0)
+	key(KEY_R)
+	await calm()
+	await tap(play.place.eye.shown(Vector2(0, 1)))
+	await calm()
+	await slide(Vector2(0, -1))
+	await calm()
+	check(play._fall.is_empty() and play.cell == Vector2i(0, 1) and is_equal_approx(play.rests.y, 0.5), "she stays where the image under her stays")
+
+
+func _back() -> void:
+	await _open(2, 0)
+	await slide(Vector2(-2, -2))
+	await calm()
+	await tap(play.place.eye.shown(Vector2(0, 3)))
+	await calm()
+	check(play.history.size() == 2, "a slide and a walk are two moves")
+	for number: int in 3:
+		key(KEY_Z)
+		await calm()
+	check(play.cell == play.rule.her and play.rests.is_equal_approx(play.rule.mirror), "back to the start, move by move")
+	await slide(Vector2(-1, 0))
+	await calm()
+	play.restart()
+	await calm()
+	check(play.history.is_empty() and play.rests.is_equal_approx(play.rule.mirror), "the stage starts again")
+	# A finger that drifts a little keeps the row.
+	await slide(Vector2(-2, 0.28))
+	check(play.rests.is_equal_approx(play.rule.mirror + Vector3(-2, 0, 0)), "a small drift does not move it to another row")
+
+
+func _open(index: int, view: int) -> void:
+	play.open(index)
+	play._busy_dark = false
+	play.place.eye.view = view
+	play.place.eye.side = view
+	await frames(2)
+
+
+func slide(by: Vector2) -> void:
+	var from := play.place.eye.shown(Vector2(play.glass.x, play.glass.y), 0.7)
+	await drag(from, play.place.eye.shown(play.place.eye.ground(from) + by))
+	await calm()
+
+
+func drag(from: Vector2, to: Vector2) -> void:
+	button(from, true)
+	for number: int in 10:
+		var event := InputEventMouseMotion.new()
+		event.position = from.lerp(to, (number + 1) / 10.0)
+		event.button_mask = MOUSE_BUTTON_MASK_LEFT
+		root.push_input(event)
+		await process_frame
+	button(to, false)
+
+
+func tap(at: Vector2) -> void:
+	button(at, true)
+	await process_frame
+	button(at, false)
+
+
+func button(at: Vector2, down: bool) -> void:
+	var event := InputEventMouseButton.new()
+	event.button_index = MOUSE_BUTTON_LEFT
+	event.position = at
+	event.pressed = down
+	root.push_input(event)
+
+
+func key(code: Key) -> void:
+	var event := InputEventKey.new()
+	event.keycode = code
+	event.pressed = true
+	root.push_input(event)
+
+
+func calm() -> void:
+	for number: int in 600:
+		await process_frame
+		if not play.away() and play._swing.is_empty() and not play._slides and play._route.is_empty() and play.place.eye.view == play.place.eye.side:
+			return
+	check(false, "it never came to rest")
+
+
+func frames(count: int) -> void:
+	for number: int in count:
+		await process_frame
+
+
+func check(value: bool, message: String) -> void:
+	checks += 1
+	if not value:
+		failures += 1
+		push_error(message)

@@ -1,0 +1,13 @@
+{
+	"about": "@ her, * the ring, # a stone, T a stone with a tree. x runs along a row, z from row to row. The mirror is [x, z, quarter turns]; it stands on a corner between stones, so x and z end in .5. With no turn it looks along z.",
+	"stages": [
+		{"map": ["@.*", "...", "...", ".#."], "mirror": [1.5, 2.5, 0], "shows": "slide"},
+		{"map": ["@...", "...#", "...#", "*..."], "mirror": [1.5, 1.5, 0], "shows": "turn"},
+		{"map": ["*....", "#....", "T#...", "##...", "#..#.", "@..#."], "mirror": [3.5, 3.5, 0]},
+		{"map": ["....*", "....#", "@..##", ".....", ".##.."], "mirror": [1.5, 3.5, 0]},
+		{"map": ["...#.", "#T.#.", ".#...", "....@", "*##.."], "mirror": [1.5, 2.5, 0], "shows": "view"},
+		{"map": [".##..", "#...*", ".....", "#..#.", ".@T#."], "mirror": [0.5, 1.5, 0]},
+		{"map": ["#@..#", "T....", "#..#.", "...#.", "#....", "..*.#"], "mirror": [0.5, 3.5, 0]},
+		{"map": ["..##..", "@....#", "....#.", "...#T.", ".#..#.", ".....*"], "mirror": [0.5, 2.5, 0]}
+	]
+}

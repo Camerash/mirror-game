@@ -1,0 +1,465 @@
+class_name StonePlace
+extends Node3D
+## All that is seen of a stage of stones: the stones and their images, the mirror, the
+## water, the snow and her. It follows what `StonePlay` tells it and decides nothing.
+##
+## The images are not made and unmade. Every stone has one all the time, turned over by
+## the mirror as it stands now, and the shader shows the part that the mirror sees. So
+## it is right at every moment of a slide or a turn.
+
+const Ice := preload("res://world/ice.gd")
+const Snowfall := preload("res://world/snowfall.gd")
+const TwoLights := preload("res://world/two_lights.gd")
+const CharacterVisual := preload("res://world/character_visual.gd")
+const LookShader := preload("res://stones/set.gdshader")
+const WaterShader := preload("res://stones/water.gdshader")
+const ImageShader := preload("res://stones/image.gdshader")
+const GlassShader := preload("res://stones/glass.gdshader")
+const ClearShader := preload("res://stones/glass_clear.gdshader")
+const RingShader := preload("res://stones/ring.gdshader")
+const SilverShader := preload("res://world/two_lights_silver.gdshader")
+const FlakeShader := preload("res://world/two_lights_flake.gdshader")
+const FigureShader := preload("res://stones/her.gdshader")
+const FOLDER := "res://assets/sets/stones/"
+const NOISES := preload("res://assets/sets/noise.png")
+
+const WATER := -0.17
+## Half the width and the height of the glass, and where its foot is.
+const GLASS := Vector2(0.985, 2.06)
+const FOOT := -0.095
+## The scales of the pictures (`art_sources/stones/make.py`).
+const DUSK := 0.75
+const MORNING := 3.0
+const KINDS: Array[String] = ["s0", "s1", "s2", "s3", "s4", "s5", "ring", "fir0", "fir1"]
+const HIGH := Vector2(-0.05, 0.20)
+## The room round a stage where images can come.
+const ROUND := 4
+const SUN := Vector3(0.92, 0.50, -0.10)
+## The branches of a fir reach over its place by this much.
+const FIR_WIDE := 0.07
+const SINKS := 0.016
+const PRINT_DOTS := 150.0
+const FALLS := [[190, 0.026, 0.62, 0.55, 8.0], [90, 0.036, 0.70, 0.80, 7.0], [9, 0.052, 0.30, 1.15, 4.0]]
+const WAVE_SPEED := 4.2
+const WAVE_FAR := 10.0
+const TAP_SECONDS := 0.8
+const SHAKE_SECONDS := 0.75
+
+var eye := StoneEye.new()
+var her := CharacterVisual.new()
+var ice := Ice.new()
+var rule: StoneRule
+## How far the ring is lit by her.
+var reached := 0.0
+## 0 to 1: how much what is behind the back of the mirror shows through it.
+var clear := 0.0
+
+var _set: Node3D = Node3D.new()
+var _mirror := Node3D.new()
+var _pane: MeshInstance3D
+var _meshes := {}
+## For each stone its cell, whether it has a tree, and the nodes of itself and its image.
+var _stones: Array[Dictionary] = []
+var _real := _material(LookShader)
+var _image := _material(ImageShader)
+var _ring := _material(RingShader)
+var _ring_image := _material(RingShader)
+var _silver := _material(SilverShader)
+var _glass := _material(GlassShader)
+var _glass_clear := _material(ClearShader)
+var _cloth: Array[ShaderMaterial] = []
+var _flakes: Array[ShaderMaterial] = []
+var _falls: Array[GPUParticles3D] = []
+var _kicks: Array[CPUParticles3D] = []
+var _drops: CPUParticles3D
+var _prints := SnowPrints.new()
+var _heights: Image
+var _glass_at := Vector3.ZERO
+var _time := 0.0
+var _wave := Vector4.ZERO
+var _tap := Vector4.ZERO
+var _shakes := {}
+var _lit := 0.0
+
+
+func _ready() -> void:
+	_light()
+	add_child(eye)
+	eye.current = true
+	ice.camera = eye
+	ice.height = WATER
+	add_child(ice)
+	ice.material.shader = WaterShader
+	add_child(_set)
+	add_child(_prints)
+	add_child(her)
+	_heights = (load(FOLDER + "heights.png") as Texture2D).get_image()
+	var made := (load(FOLDER + "set.glb") as PackedScene).instantiate()
+	for part: MeshInstance3D in made.find_children("*", "MeshInstance3D", true, false):
+		_meshes[String(part.name)] = part.mesh
+	made.free()
+	var torus := TorusMesh.new()
+	torus.inner_radius = 0.318
+	torus.outer_radius = 0.352
+	torus.rings = 72
+	torus.ring_segments = 8
+	_meshes["band"] = torus
+	_real.set_shader_parameter("light", load(FOLDER + "dusk.webp"))
+	_real.set_shader_parameter("scale", DUSK)
+	_image.set_shader_parameter("light", load(FOLDER + "morning_z.webp"))
+	_image.set_shader_parameter("light_x", load(FOLDER + "morning_x.webp"))
+	_image.set_shader_parameter("scale", MORNING)
+	_ring_image.set_shader_parameter("image", true)
+	# It lies on its stone, which has said already that the glass leaves it clear.
+	_ring_image.render_priority = 1
+	_make_mirror()
+	_make_snow()
+	_dress()
+	for material: ShaderMaterial in _all():
+		material.set_shader_parameter("noises", NOISES)
+		material.set_shader_parameter("glass", GLASS)
+		material.set_shader_parameter("open", 1.0)
+		material.set_shader_parameter("deep", StoneRule.DEEP)
+		material.set_shader_parameter("sun_way", SUN.normalized())
+
+
+func _light() -> void:
+	var around := WorldEnvironment.new()
+	var settings := Environment.new()
+	settings.background_mode = Environment.BG_COLOR
+	settings.background_color = Color(0.16, 0.21, 0.29)
+	settings.ambient_light_source = Environment.AMBIENT_SOURCE_DISABLED
+	settings.tonemap_mode = Environment.TONE_MAPPER_LINEAR
+	settings.glow_enabled = true
+	settings.glow_intensity = 0.55
+	settings.glow_bloom = 0.0
+	settings.glow_hdr_threshold = 0.92
+	around.environment = settings
+	add_child(around)
+
+
+func _material(shader: Shader) -> ShaderMaterial:
+	var made := ShaderMaterial.new()
+	made.shader = shader
+	return made
+
+
+## Everything that has to know where the mirror is.
+func _all() -> Array[ShaderMaterial]:
+	var all: Array[ShaderMaterial] = [_real, _image, _ring, _ring_image, _silver, _glass, _glass_clear, ice.material]
+	all.append_array(_cloth)
+	all.append_array(_flakes)
+	return all
+
+
+func _make_mirror() -> void:
+	var made := (load(FOLDER + "frame.glb") as PackedScene).instantiate() as Node3D
+	for part: MeshInstance3D in made.find_children("*", "MeshInstance3D", true, false):
+		part.layers = 1 | Ice.MIRRORED_LAYER
+		part.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		if part.name.begins_with("Pane"):
+			_pane = part
+			part.material_override = _glass
+			_glass.next_pass = _glass_clear
+			_glass_clear.set_shader_parameter("haze", 0.18)
+		else:
+			part.material_override = _silver
+	_mirror.add_child(made)
+	add_child(_mirror)
+
+
+func _make_snow() -> void:
+	for fall: Array in FALLS:
+		var layer := GPUParticles3D.new()
+		Snowfall.fall(layer, fall[0], fall[1], fall[2], fall[3])
+		var way := layer.process_material as ParticleProcessMaterial
+		way.emission_box_extents = Vector3(fall[4], 0.5, fall[4])
+		way.turbulence_influence_min = 0.0
+		way.turbulence_influence_max = 0.025
+		layer.lifetime = 9.0 / fall[3]
+		layer.preprocess = 9.0 / fall[3]
+		var flake := _flake(fall[2])
+		var card := layer.draw_pass_1 as QuadMesh
+		card.material = flake
+		card.size = Vector2.ONE * float(fall[1])
+		_falls.append(layer)
+		add_child(layer)
+	for index: int in 3:
+		var puff := TwoLights._snow_puff()
+		puff.mesh = puff.mesh.duplicate()
+		(puff.mesh as QuadMesh).material = _flake(1.0)
+		add_child(puff)
+		if index == 2:
+			_drops = puff
+			puff.amount = 46
+			puff.lifetime = 0.9
+			puff.explosiveness = 0.8
+			puff.emission_box_extents = Vector3(0.26, 0.30, 0.26)
+			puff.initial_velocity_max = 0.22
+			puff.gravity = Vector3(0.0, -2.2, 0.0)
+			continue
+		_kicks.append(puff)
+		puff.amount = 18
+		puff.lifetime = 0.42
+		puff.emission_box_extents = Vector3(0.034, 0.002, 0.042)
+		puff.initial_velocity_min = 0.12
+		puff.initial_velocity_max = 0.46
+		puff.damping_min = 1.0
+		puff.damping_max = 2.6
+		puff.scale_amount_min = 0.2
+		puff.scale_amount_max = 0.7
+
+
+func _flake(much: float) -> ShaderMaterial:
+	var made := _material(FlakeShader)
+	made.set_shader_parameter("much", much)
+	# An image is only as wide as the mirror; the flakes over it take its light.
+	made.set_shader_parameter("pane_reach", Vector3(1.0, 9.0, StoneRule.DEEP))
+	made.set_shader_parameter("front", StoneRule.DEEP * 1.1)
+	made.render_priority = 2
+	_flakes.append(made)
+	return made
+
+
+func _dress() -> void:
+	if DisplayServer.get_name() == "headless":
+		return
+	for mesh: MeshInstance3D in her.find_children("*", "MeshInstance3D", true, false):
+		if her.motion != null:
+			her.motion.lids.append(mesh)
+		for surface: int in mesh.mesh.get_surface_count():
+			var made := _material(FigureShader)
+			made.set_shader_parameter("colour", CharacterVisual.Colour)
+			made.set_shader_parameter("relief", CharacterVisual.Relief)
+			mesh.set_surface_override_material(surface, made)
+			_cloth.append(made)
+	if her.motion != null:
+		her.motion.stepped.connect(_step)
+
+
+## Puts up the stones of a stage.
+func show_stage(stage: StoneRule) -> void:
+	rule = stage
+	for child: Node in _set.get_children():
+		child.queue_free()
+	_stones.clear()
+	_shakes.clear()
+	reached = 0.0
+	_wave = Vector4.ZERO
+	var picture := Image.create(stage.size.x + ROUND * 2, stage.size.y + ROUND * 2, false, Image.FORMAT_R8)
+	for cell: Vector2i in stage.stones:
+		var tree: bool = stage.stones[cell]
+		var kind := "ring" if cell == stage.ring else ("fir%d" % posmod(cell.x + cell.y, 2) if tree else "s%d" % posmod(cell.x * 2 + cell.y * 3, 6))
+		var one := {"cell": cell, "tree": tree, "kind": KINDS.find(kind), "real": _put(_meshes[kind], _real), "image": _put(_meshes[kind], _image)}
+		(one["real"] as Node3D).position = Vector3(cell.x, 0.0, cell.y)
+		if cell == stage.ring:
+			for side: Array in [["real", _ring], ["image", _ring_image]]:
+				var band := _put(_meshes["band"], side[1])
+				band.reparent(one[side[0]], false)
+				band.position.y = 0.012
+				band.scale.y = 0.7
+		_stones.append(one)
+		picture.set_pixel(cell.x + ROUND, cell.y + ROUND, Color.WHITE)
+	var cells := ImageTexture.create_from_image(picture)
+	var ground := Rect2(-0.6, -0.6, stage.size.x + 0.2, stage.size.y + 0.2)
+	_prints.show_place(ground, PRINT_DOTS)
+	for material: ShaderMaterial in [_real, _image, _ring_image, ice.material]:
+		material.set_shader_parameter("cells", cells)
+		material.set_shader_parameter("cells_at", Vector4(-0.5 - ROUND, -0.5 - ROUND, picture.get_width(), picture.get_height()))
+		material.set_shader_parameter("prints", _prints.get_texture())
+		material.set_shader_parameter("prints_at", Vector4(ground.position.x, ground.position.y, ground.size.x, ground.size.y))
+	follow(stage.mirror, 0.0, 0.0, 0.0)
+	var later: Array = _stones.filter(func(one: Dictionary) -> bool: return one["tree"] or one["cell"] == stage.ring).map(func(one: Dictionary) -> Node: return one["image"])
+	FirstLook.meet(self, later + [_mirror, _kicks[0], _drops], eye)
+
+
+func _put(mesh: Mesh, material: ShaderMaterial) -> MeshInstance3D:
+	var made := MeshInstance3D.new()
+	made.mesh = mesh
+	made.material_override = material
+	made.layers = 1 | Ice.MIRRORED_LAYER
+	made.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_set.add_child(made)
+	return made
+
+
+## What the view must show: the stones with what stands on them, and the mirror.
+func corners() -> PackedVector3Array:
+	var points := PackedVector3Array()
+	for one: Dictionary in _stones:
+		var cell: Vector2i = one["cell"]
+		for off: Vector2 in [Vector2(-0.5, -0.5), Vector2(0.5, -0.5), Vector2(0.5, 0.5), Vector2(-0.5, 0.5)]:
+			points.append(Vector3(cell.x + off.x, WATER, cell.y + off.y))
+		points.append(Vector3(cell.x, 1.05 if one["tree"] else 0.85, cell.y))
+	# The images come and go all over the stage.
+	for corner: Vector2 in [Vector2(0, 0), Vector2(rule.size.x - 1, 0), Vector2(rule.size - Vector2i.ONE), Vector2(0, rule.size.y - 1)]:
+		points.append(Vector3(corner.x, WATER, corner.y))
+	for side: float in [-1.1, 1.1]:
+		var post := Vector2(rule.mirror.x, rule.mirror.y) + StoneRule.along(rule.mirror.z) * side
+		points.append(Vector3(post.x, 0.0, post.y))
+		points.append(Vector3(post.x, 1.7, post.y))
+	return points
+
+
+## The mirror as it stands now. `lift` is how far it hangs over the water, and `held`
+## (0 to 1) how much the light of the glass shows where it reaches.
+func follow(glass: Vector3, lift: float, held: float, delta: float) -> void:
+	_glass_at = glass
+	_time += delta
+	var out := Vector3(sin(glass.z), 0.0, cos(glass.z))
+	var foot := Vector3(glass.x, 0.0, glass.y)
+	_mirror.transform = Transform3D(Basis(Vector3.UP, glass.z), foot + Vector3.UP * (FOOT + lift))
+	var pane := Transform3D(Basis(Vector3.UP.cross(-out), Vector3.UP, -out), foot).affine_inverse()
+	var over := Basis(Vector3.RIGHT - out * 2.0 * out.x, Vector3.UP, Vector3.BACK - out * 2.0 * out.z)
+	for one: Dictionary in _stones:
+		var cell: Vector2i = one["cell"]
+		var seen := StoneRule.local(glass, cell)
+		var image: MeshInstance3D = one["image"]
+		image.visible = absf(seen.x) < 1.6 and seen.y > -0.7 and seen.y < StoneRule.DEEP + 0.7
+		if image.visible:
+			var at := StoneRule.image_of(glass, cell)
+			image.transform = Transform3D(over, Vector3(at.x, 0.0, at.y))
+			if one["tree"]:
+				# Where a real stone has the place, nothing of the fir may stand out round it.
+				var off := at.distance_to(at.round()) if rule.stones.has(Vector2i(at.round())) else 1.0
+				image.visible = off > 0.12
+				image.set_instance_shader_parameter("wide", FIR_WIDE * clampf(off * 2.0, 0.0, 1.0))
+	_shake(delta)
+	_tap.w = maxf(_tap.w - delta / TAP_SECONDS, 0.0)
+	if _wave.w > 0.0:
+		_wave.z += delta * WAVE_SPEED
+		_wave.w = 1.0 - smoothstep(WAVE_FAR * 0.35, WAVE_FAR, _wave.z)
+	var feet := her.position
+	var on_gold: bool = rule.stones.get(cell_of(feet), true) != false and carried(feet)
+	_lit = move_toward(_lit, 1.0 if on_gold else 0.0, delta / 0.28)
+	for material: ShaderMaterial in _all():
+		material.set_shader_parameter("to_pane", Projection(pane))
+		material.set_shader_parameter("ice_time", _time)
+		material.set_shader_parameter("held", held)
+		material.set_shader_parameter("wave", _wave)
+		material.set_shader_parameter("tap", _tap)
+		material.set_shader_parameter("figure", Vector4(feet.x, feet.y, feet.z, 0.8))
+		material.set_shader_parameter("lit", _lit)
+	# The light on the frame comes out of the glass, to the side that it looks to.
+	_silver.set_shader_parameter("to_pane", Projection(Transform3D(Basis(Vector3.UP.cross(out), Vector3.UP, out), foot).affine_inverse()))
+	_silver.set_shader_parameter("open", 0.30 + 0.16 * held)
+	_image.set_shader_parameter("over_x", sin(glass.z) * sin(glass.z))
+	_ring.set_shader_parameter("reached", reached)
+	_ring.set_shader_parameter("breath", 0.5 + 0.5 * sin(_time * 1.6))
+	_glass.set_shader_parameter("clear", clear)
+	_glass_clear.set_shader_parameter("clear", clear)
+	_silver.set_shader_parameter("in_water", 0.22)
+	var sight := -eye.global_basis.z
+	var middle := eye.global_position + sight * (-eye.global_position.y / minf(sight.y, -0.05))
+	for index: int in _falls.size():
+		_falls[index].global_position = middle + Vector3(-0.6, 5.0, -0.2) - (sight * 4.0 if index == 2 else Vector3.ZERO)
+
+
+static func cell_of(at: Vector3) -> Vector2i:
+	return Vector2i(roundi(at.x), roundi(at.z))
+
+
+func carried(at: Vector3) -> bool:
+	return rule.carries(_glass_at, Vector2(at.x, at.z))
+
+
+## How high the snow is at a place, on a stone or on its image; between two stones it is
+## as high as at the nearer edge.
+func height(at: Vector2) -> float:
+	var best := INF
+	var high := 0.03
+	for one: Dictionary in _stones:
+		if one["tree"]:
+			continue
+		var cell := Vector2(one["cell"] as Vector2i)
+		var on := at - cell
+		if (one["image"] as Node3D).visible and rule.stones.get(Vector2i(at.round()), true) != false:
+			var from := StoneRule.image_of(_glass_at, at) - cell
+			if from.length() < on.length():
+				on = from
+		if on.length() < best and maxf(absf(on.x), absf(on.y)) < 0.62:
+			best = on.length()
+			var side := _heights.get_height()
+			var dot := Vector2i(((on.clampf(-0.40, 0.40) + Vector2.ONE * 0.5) * side))
+			high = lerpf(HIGH.x, HIGH.y, _heights.get_pixel(dot.x + int(one["kind"]) * side, dot.y).r)
+	return high - SINKS
+
+
+## Lights what she can walk to with a wave that starts at `from`.
+func light_way(cells: Dictionary, from: Vector2) -> void:
+	mark(cells)
+	_wave = Vector4(from.x, from.y, 0.0, 1.0)
+
+
+func mark(cells: Dictionary) -> void:
+	for one: Dictionary in _stones:
+		var cell: Vector2i = one["cell"]
+		(one["real"] as MeshInstance3D).set_instance_shader_parameter("hers", 1.0 if cells.has(cell) else 0.0)
+		(one["image"] as MeshInstance3D).set_instance_shader_parameter("hers", 1.0 if cells.has(Vector2i(StoneRule.image_of(_glass_at, cell).round())) else 0.0)
+
+
+func answer_tap(at: Vector2) -> void:
+	_tap = Vector4(at.x, 0.03, at.y, 1.0)
+
+
+## A fir shakes and drops some snow: this one is full. `at` is where it was touched, the
+## fir itself or its image; both move.
+func shake(cell: Vector2i, at: Vector2) -> void:
+	_shakes[cell] = 0.0
+	_drops.global_position = Vector3(at.x, 0.62, at.y)
+	_drops.restart()
+
+
+func _shake(delta: float) -> void:
+	for cell: Vector2i in _shakes.keys():
+		_shakes[cell] += delta
+		var t: float = _shakes[cell]
+		var bend := Vector2.ZERO if t > SHAKE_SECONDS else Vector2(sin(t * 27.0), sin(t * 23.0) * 0.6) * 0.10 * pow(1.0 - t / SHAKE_SECONDS, 1.5)
+		for one: Dictionary in _stones:
+			if one["cell"] == cell:
+				(one["real"] as MeshInstance3D).set_instance_shader_parameter("sway", bend)
+				(one["image"] as MeshInstance3D).set_instance_shader_parameter("sway", bend)
+		if t > SHAKE_SECONDS:
+			_shakes.erase(cell)
+
+
+func splash(at: Vector3) -> void:
+	ice.ring(Vector3(at.x, WATER, at.z))
+
+
+## Her steps stay in the snow. Those that she makes on an image are only there, and go
+## with it.
+func _step(side: int, at: Vector3, way: Vector3) -> void:
+	if at.y > her.position.y + 0.05:
+		return
+	var kick := _kicks[side]
+	kick.global_position = Vector3(at.x, her.position.y + SINKS + 0.006, at.z)
+	kick.color.a = 0.6
+	kick.restart()
+	var flat := Vector2(at.x, at.z)
+	var ahead := Vector2(way.x, way.z)
+	var beyond: bool = rule.stones.get(Vector2i(flat.round()), true) != false
+	if beyond:
+		ahead = StoneRule.image_of(_glass_at, flat + ahead) - StoneRule.image_of(_glass_at, flat)
+		flat = StoneRule.image_of(_glass_at, flat)
+		side = 1 - side
+	_prints.press(flat, ahead, side == 0, beyond)
+
+
+func forget_steps() -> void:
+	_prints.forget_beyond()
+
+
+## The outline of the mirror on the screen.
+func outline(wider := 0.0) -> PackedVector2Array:
+	var points := PackedVector2Array()
+	for index: int in 13:
+		var angle := PI * index / 12.0
+		points.append(eye.unproject_position(_mirror.global_transform * Vector3(cos(angle) * 1.11, 1.62 + 0.57 * sin(angle), 0.0)))
+	for side: float in [-1.11, 1.11]:
+		points.append(eye.unproject_position(_mirror.global_transform * Vector3(side, -0.06, 0.0)))
+	if wider > 0.0:
+		var grown := Geometry2D.offset_polygon(Geometry2D.convex_hull(points), wider)
+		if not grown.is_empty():
+			return grown[0]
+	return points
