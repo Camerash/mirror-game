@@ -76,6 +76,8 @@ intuitive". There are no words. All of this is a proposal until the owner has pl
   where images can stand.
 - When a new way opens, a ring of light runs out from there (the ripple the owner loves).
 - A touch on a tree shakes it; at a stone that she cannot reach she only looks.
+- Every stone and image stays in the picture and clear of the buttons: when the mirror comes
+  to rest and an image would be outside, the view glides aside a little. It never zooms.
 - Blue stays blue behind the glass, so real and image are never mixed up; the back of the
   mirror is closed and dark, so it is clear which side sees. She is always seen: through the
   frame or a fir as a faint shape, through the back in a soft round window.

@@ -47,6 +47,9 @@ var rule: StoneRule
 ## Where the mirror is now, and where it goes to rest (the same when it rests).
 var glass := Vector3.ZERO
 var rests := Vector3.ZERO
+## Where it rested when the view last made room, and the part of the screen for the stage.
+var _looked := Vector3.ZERO
+var _clear := Rect2()
 ## The stone that she stands on, or that she comes from while she walks.
 var cell := Vector2i.ZERO
 var history: Array[Dictionary] = []
@@ -121,7 +124,9 @@ func open(number: int) -> void:
 func _frame() -> void:
 	var area := SafeArea.rect(_top)
 	var narrow := area.size.x < area.size.y
-	place.eye.frame(place.corners(), area.grow_individual(-14.0, -64.0, -14.0, -104.0) if narrow else area.grow_individual(-60.0, -36.0, -60.0, -UiStyle.TOUCH - 32.0))
+	_clear = area.grow_individual(-14.0, -64.0, -14.0, -104.0) if narrow else area.grow_individual(-60.0, -36.0, -60.0, -UiStyle.TOUCH - 32.0)
+	place.eye.frame(place.corners(rule.mirror), _clear)
+	_look(true)
 	var low := area.end.y - UiStyle.TOUCH - (34.0 if narrow else 20.0)
 	var middle := area.get_center().x
 	var gap := UiStyle.TOUCH + 14.0
@@ -130,6 +135,12 @@ func _frame() -> void:
 	_right.position = Vector2(middle + gap * 0.5 - UiStyle.TOUCH * 0.5, low)
 	_again.position = Vector2(middle + gap * 1.5 + 20.0 - UiStyle.TOUCH * 0.5, low)
 	_tabs.position = Vector2(middle - _tabs.size.x * 0.5, area.position.y + 8.0)
+
+
+## The view makes room for the images of a mirror that has come to rest.
+func _look(at_once := false) -> void:
+	_looked = rests
+	place.eye.keep(place.corners(rests), _clear.grow(8.0), at_once)
 
 
 func _build() -> void:
@@ -493,6 +504,8 @@ func _rest(before: Dictionary) -> void:
 func _process(delta: float) -> void:
 	delta = minf(delta, 0.05) * speed
 	_mirror(delta)
+	if rests != _looked and _drag.is_empty() and _swing.is_empty():
+		_look()
 	_ground(delta)
 	_walk(delta)
 	var moves: bool = _drag.get("moves", false) or not _swing.is_empty()

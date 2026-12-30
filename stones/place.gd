@@ -299,8 +299,8 @@ func _put(mesh: Mesh, material: ShaderMaterial) -> MeshInstance3D:
 	return made
 
 
-## What the view must show: the stones with what stands on them, and the mirror.
-func corners() -> PackedVector3Array:
+## What the view must show: the stones with what stands on them, the mirror and its images.
+func corners(glass: Vector3) -> PackedVector3Array:
 	var points := PackedVector3Array()
 	for one: Dictionary in _stones:
 		var cell: Vector2i = one["cell"]
@@ -310,11 +310,11 @@ func corners() -> PackedVector3Array:
 	# The images come and go all over the stage.
 	for corner: Vector2 in [Vector2(0, 0), Vector2(rule.size.x - 1, 0), Vector2(rule.size - Vector2i.ONE), Vector2(0, rule.size.y - 1)]:
 		points.append(Vector3(corner.x, WATER, corner.y))
-	for cell: Vector2i in rule.gold(rule.mirror):
+	for cell: Vector2i in rule.gold(glass):
 		for off: Vector2 in [Vector2(-0.5, -0.5), Vector2(0.5, -0.5), Vector2(0.5, 0.5), Vector2(-0.5, 0.5)]:
 			points.append(Vector3(cell.x + off.x, WATER, cell.y + off.y))
 	for side: float in [-1.1, 1.1]:
-		var post := Vector2(rule.mirror.x, rule.mirror.y) + StoneRule.along(rule.mirror.z) * side
+		var post := Vector2(glass.x, glass.y) + StoneRule.along(glass.z) * side
 		points.append(Vector3(post.x, 0.0, post.y))
 		points.append(Vector3(post.x, 1.7, post.y))
 	return points

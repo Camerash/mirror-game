@@ -54,6 +54,7 @@ func _whole_stage(index: int) -> void:
 		if not play.rests.is_equal_approx(goal):
 			await slide(Vector2(goal.x - play.rests.x, goal.y - play.rests.y))
 		check(play.rests.is_equal_approx(goal), name + "the mirror is where the finger let it go: %s, not %s" % [play.rests, goal])
+		check(await whole(), name + "all of it is in the picture")
 		await tap(play.place.eye.shown(Vector2(step[3], step[4])))
 		await calm()
 		check(play.cell == Vector2i(step[3], step[4]), name + "she walked to %d, %d and is at %s" % [step[3], step[4], play.cell])
@@ -217,6 +218,17 @@ func key(code: Key) -> void:
 	event.keycode = code
 	event.pressed = true
 	root.push_input(event)
+
+
+## Every stone and every image in the picture, and none under the row of buttons.
+func whole() -> bool:
+	await frames(24)
+	var screen := root.get_visible_rect()
+	screen.end.y = play._undo.global_position.y
+	for cell: Vector2i in play.rule.stones.keys() + play.rule.gold(play.rests).keys():
+		if not screen.grow(-10.0).has_point(play.place.eye.shown(Vector2(cell))):
+			return false
+	return true
 
 
 func calm() -> void:

@@ -8,6 +8,8 @@ const DOWN := PI / 6.0
 const LENS := 30.0
 ## How fast it comes to rest on a side.
 const SETTLES := 11.0
+## How fast it glides aside for an image that would be outside.
+const GLIDES := 4.0
 
 ## Where it is, in quarters. It goes on past 4 and below 0.
 var view := 0.0
@@ -15,6 +17,9 @@ var view := 0.0
 var side := 0.0
 
 var _middles: Array[Vector3] = [Vector3.ZERO, Vector3.ZERO, Vector3.ZERO, Vector3.ZERO]
+## How far it stands aside on each side, and where it goes to.
+var _aside: Array[Vector3] = [Vector3.ZERO, Vector3.ZERO, Vector3.ZERO, Vector3.ZERO]
+var _asides: Array[Vector3] = [Vector3.ZERO, Vector3.ZERO, Vector3.ZERO, Vector3.ZERO]
 var _far := 20.0
 
 
@@ -25,17 +30,57 @@ func _init() -> void:
 
 ## Shows all of `points` inside `rect` from each side.
 func frame(points: PackedVector3Array, rect: Rect2) -> void:
-	var screen := get_viewport().get_visible_rect().size
 	if points.is_empty() or rect.size.x < 10.0 or rect.size.y < 10.0:
 		return
-	var unit := tan(deg_to_rad(LENS) * 0.5) / (screen.y * 0.5)
-	var area := Rect2((rect.position - screen * 0.5) * unit, rect.size * unit)
+	var area := _area(rect)
 	_far = 0.0
 	for quarter: int in 4:
 		_far = maxf(_far, _fit(points, area, quarter, 0.0))
 	for quarter: int in 4:
 		_fit(points, area, quarter, _far)
 	_stand()
+
+
+## Glides as little as it must to have `points` inside `rect`, and never nearer or
+## farther. When they do not all fit, it cuts the same from both ends.
+func keep(points: PackedVector3Array, rect: Rect2, at_once := false) -> void:
+	var area := _area(rect)
+	for quarter: int in 4:
+		var turned := _turned(quarter)
+		var aside := Vector3.ZERO
+		for pass_: int in 6:
+			var seen := _seen(points, turned, _middles[quarter] + aside, _far)
+			var off := Vector2.ZERO
+			for axis: int in 2:
+				var low := seen.position[axis] - area.position[axis]
+				var high := seen.end[axis] - area.end[axis]
+				if seen.size[axis] > area.size[axis]:
+					off[axis] = (low + high) * 0.5
+				else:
+					off[axis] = minf(low, 0.0) + maxf(high, 0.0)
+			aside += (turned.x * off.x - turned.y * off.y) * _far
+		_asides[quarter] = aside
+		if at_once:
+			_aside[quarter] = aside
+	_stand()
+
+
+## A part of the screen, as the lens sees it from a distance of 1.
+func _area(rect: Rect2) -> Rect2:
+	var screen := get_viewport().get_visible_rect().size
+	var unit := tan(deg_to_rad(LENS) * 0.5) / (screen.y * 0.5)
+	return Rect2((rect.position - screen * 0.5) * unit, rect.size * unit)
+
+
+static func _seen(points: PackedVector3Array, turned: Basis, middle: Vector3, away: float) -> Rect2:
+	var low := Vector2(INF, INF)
+	var high := -low
+	for point: Vector3 in points:
+		var at := turned.inverse() * (point - middle)
+		var shown_ := Vector2(at.x, -at.y) / (away - at.z)
+		low = low.min(shown_)
+		high = high.max(shown_)
+	return Rect2(low, high - low)
 
 
 ## Finds the middle for one side, and the distance unless it is given.
@@ -48,16 +93,10 @@ func _fit(points: PackedVector3Array, area: Rect2, quarter: int, given: float) -
 		all = all.expand(point)
 	var middle := all.get_center()
 	for pass_: int in 12:
-		var low := Vector2(INF, INF)
-		var high := -low
-		for point: Vector3 in points:
-			var at := turned.inverse() * (point - middle)
-			var shown := Vector2(at.x, -at.y) / (away - at.z)
-			low = low.min(shown)
-			high = high.max(shown)
+		var seen := _seen(points, turned, middle, away)
 		if given <= 0.0:
-			away *= maxf((high.x - low.x) / area.size.x, (high.y - low.y) / area.size.y)
-		var off := ((low + high) * 0.5 - area.get_center()) * away
+			away *= maxf(seen.size.x / area.size.x, seen.size.y / area.size.y)
+		var off := (seen.get_center() - area.get_center()) * away
 		middle += turned.x * off.x - turned.y * off.y
 	_middles[quarter] = middle
 	return away
@@ -73,6 +112,8 @@ func _process(delta: float) -> void:
 		view = lerpf(side, view, exp(-delta * SETTLES))
 		if absf(view - side) < 0.002:
 			view = side
+	for quarter: int in 4:
+		_aside[quarter] = _aside[quarter].lerp(_asides[quarter], 1.0 - exp(-delta * GLIDES))
 	_stand()
 
 
@@ -83,7 +124,9 @@ func turns() -> bool:
 
 func _stand() -> void:
 	var from := floorf(view)
-	var middle := _middles[posmod(int(from), 4)].lerp(_middles[posmod(int(from) + 1, 4)], view - from)
+	var one := posmod(int(from), 4)
+	var next := posmod(one + 1, 4)
+	var middle := (_middles[one] + _aside[one]).lerp(_middles[next] + _aside[next], view - from)
 	var turned := _turned(view)
 	global_transform = Transform3D(turned, middle + turned.z * _far)
 	far = _far + 60.0
