@@ -37,7 +37,7 @@ varying float fold;
 varying float left;
 varying float under_real;
 const float BEND = 0.10;
-const float CORNER = 0.34;
+const float CORNER = 0.46;
 
 bool real_at(vec2 cell) {
 	return texelFetch(cells, ivec2(cell - cells_at.xy - 0.5 + 0.5), 0).r > 0.5;
@@ -60,7 +60,7 @@ float in_window(vec2 a) {
 }
 
 // Both in one, with round corners where they meet.
-const float MEET = 0.20;
+const float MEET = 0.32;
 float in_both(vec2 a, mat4 back) {
 	float shore = in_shore(a, back), window = in_window(a);
 	float h = clamp(0.5 + 0.5 * (window - shore) / MEET, 0.0, 1.0);
@@ -131,16 +131,19 @@ void vertex() {
 		if (left < in_shore(at.xz, back_) + MEET) {
 			float in_ = in_both(at.xz, back_);
 			float past = BEND - in_;
-			if (past > 0.0) {
+			// Its own shore stays as it is.
+			float cuts = smoothstep(0.004, 0.045, in_shore(at.xz, back_) - in_);
+			if (past > 0.0 && cuts > 0.0) {
 				const float NEAR_ = 0.07;
 				vec2 g = vec2(in_both(at.xz + vec2(NEAR_, 0.0), back_) - in_both(at.xz - vec2(NEAR_, 0.0), back_), in_both(at.xz + vec2(0.0, NEAR_), back_) - in_both(at.xz - vec2(0.0, NEAR_), back_)) / (2.0 * NEAR_);
 				float steep = max(length(g), 0.35);
 				vec2 out_ = -g / steep;
 				float drop = past < BEND ? BEND - sqrt(BEND * BEND - past * past) : past;
-				at.xz -= out_ * (min(max(-in_, 0.0) / steep, 0.6) + 0.030 * smoothstep(0.11, 0.15, drop));
+				at.xz -= out_ * cuts * (min(max(-in_, 0.0) / steep, 0.6) + 0.030 * smoothstep(0.11, 0.15, drop));
 				if (in_both(at.xz - out_ * 0.10, back_) < 0.03) {
 					drop = 1.0;
 				}
+				drop *= cuts;
 				vec2 from_ = (back_ * vec4(at.x, 0.0, -at.z, 1.0)).xz;
 				float top_ = mix(-0.05, 0.20, textureLod(land, (from_ - land_at.xy) / land_at.zw, 0.0).g) - drop;
 				if (top_ < at.y) {
@@ -177,7 +180,7 @@ void fragment() {
 #ifdef LAND
 	if (mirrored) {
 		cut = left;
-		if (behind < 0.0002 || at.z < -0.30 || under_real > 0.17 || (real_at(floor(world.xz + 0.5)) && !joins(world.xz, inverse(to_pane)))) {
+		if (behind < 0.0002 || at.z < -0.30 || inside_land(world.xz) > 0.012 || (real_at(floor(world.xz + 0.5)) && !joins(world.xz, inverse(to_pane)))) {
 			discard;
 		}
 	}

@@ -6,9 +6,11 @@ uniform sampler2D frost : filter_linear_mipmap_anisotropic, repeat_disable;
 uniform sampler2D through : hint_screen_texture, repeat_disable, filter_linear_mipmap;
 uniform sampler2D depths : hint_depth_texture, repeat_disable, filter_nearest;
 uniform float clear = 0.0;
-uniform vec2 her_on = vec2(0.0);
-// 1 while she is on the other side of the ice: it is clearer before her, so that she is seen.
-uniform float beyond = 0.0;
+// Where on the ice she, the ring and a tree are seen (x, y), and 1 while they are behind it:
+// there it is clearer.
+uniform vec3 her_on = vec3(0.0);
+uniform vec3 ring_on = vec3(0.0);
+uniform vec3 tree_on = vec3(0.0);
 uniform vec4 passes = vec4(0.0);
 uniform float haze = 1.0;
 uniform float ice_time = 0.0;
@@ -27,7 +29,9 @@ void vertex() {
 }
 
 void fragment() {
-	float before_her = beyond * (1.0 - smoothstep(0.35, 1.0, length((on.xy - her_on) / vec2(0.50, 0.88))));
+	float open_ = her_on.z * (1.0 - smoothstep(0.42, 1.0, length((on.xy - her_on.xy) / vec2(0.72, 1.10))));
+	open_ = max(open_, 0.85 * ring_on.z * (1.0 - smoothstep(0.55, 1.0, length((on.xy - ring_on.xy) / vec2(0.62, 0.42)))));
+	open_ = max(open_, 0.88 * tree_on.z * (1.0 - smoothstep(0.50, 1.0, length((on.xy - tree_on.xy) / vec2(0.62, 0.90)))));
 	bool front_ = at_pane(CAMERA_POSITION_WORLD).z < 0.0;
 	vec3 eye = normalize(CAMERA_POSITION_WORLD - world);
 	vec3 n = normalize(way);
@@ -58,13 +62,13 @@ void fragment() {
 	vec3 side = mix(vec3(0.070, 0.105, 0.185), vec3(0.66, 0.79, 1.00), clamp(bank * (0.35 + 0.75 * smoothstep(0.35, 0.70, streak)) + turned * 0.12 + 0.55 * inside, 0.0, 1.0));
 	side += vec3(0.75, 0.90, 1.10) * shine * 0.9;
 	side += morning_color * vec3(1.0, 0.78, 0.52) * (0.02 + 0.10 * sun + 0.16 * exp(-on.y * 1.6)) * (0.25 + bank + inside);
-	float side_alpha = mix(0.55, 0.92, max(max(bank, turned), inside));
+	float side_alpha = mix(0.55, 0.92, max(max(bank, turned), inside)) * (1.0 - 0.45 * open_);
 	vec3 seen;
 	float much;
 	if (front_) {
 		seen = mix(vec3(0.200, 0.215, 0.300), vec3(0.900, 0.520, 0.255), smoothstep(0.10, 1.15, sun));
 		seen *= 1.0 + 0.25 * held;
-		much = mix(0.08, 0.36, smoothstep(0.0, 1.0, sun)) * haze * (1.0 - 0.75 * before_her);
+		much = mix(0.08, 0.36, smoothstep(0.0, 1.0, sun)) * haze * (1.0 - 0.80 * open_);
 		// Looking in at a slant, one sees the far sides from inside.
 		vec3 into = (inverse(MODEL_MATRIX) * vec4(-eye, 0.0)).xyz;
 		float past = abs(on.x + into.x / max(abs(into.z), 0.05) * 0.23) - 0.945;
@@ -110,7 +114,7 @@ void fragment() {
 		seen = mix(seen, vec3(0.55, 0.66, 0.84), exp(-rim * 13.0) * 0.45);
 		seen += vec3(0.7, 0.85, 1.05) * shine * 0.20;
 		much = 0.965 - 0.10 * exp(-rim * 9.0);
-		much *= 1.0 - 0.72 * clear * (1.0 - smoothstep(0.55, 1.0, length((on.xy - her_on) / vec2(0.52, 0.92))));
+		much *= 1.0 - 0.72 * clear * (1.0 - smoothstep(0.55, 1.0, length((on.xy - her_on.xy) / vec2(0.52, 0.92))));
 	}
 	seen = mix(side, seen, face);
 	much = mix(side_alpha, much, face);
@@ -126,10 +130,11 @@ void fragment() {
 		// What is behind the ice is softer and more bent the farther behind it is.
 		vec4 there_ = INV_PROJECTION_MATRIX * vec4(SCREEN_UV * 2.0 - 1.0, textureLod(depths, SCREEN_UV, 0.0).r, 1.0);
 		float gap = clamp(VERTEX.z - there_.z / there_.w, 0.0, 6.0);
-		float soft = mix(smoothstep(0.35, 2.2, gap) * (1.0 - 0.80 * before_her), 1.0, 1.0 - face);
+		float soft = mix(smoothstep(0.35, 2.2, gap) * (1.0 - open_), 1.0 - 0.8 * open_, 1.0 - face);
 		vec2 lens = vec2(sin(on.y * 4.1 + on.x * 1.7), sin(on.x * 3.3 - on.y * 2.3 + 1.0)) * 0.0022 * soft;
-		lens.x += (1.0 - face) * 0.02 * sign(own.x);
-		float wide = 0.0017 * soft;
+		// Not where she is: at the edge she would be there twice.
+		lens.x += (1.0 - face) * 0.02 * sign(own.x) * (1.0 - smoothstep(0.0, 0.5, open_));
+		float wide = 0.0014 * soft;
 		float lod = max(log2(VIEWPORT_SIZE.y * wide * 0.42), 0.0);
 		vec3 back = vec3(0.0);
 		float all = 0.0;
@@ -141,7 +146,7 @@ void fragment() {
 			back += textureLod(through, SCREEN_UV + lens + off, lod).rgb * w;
 			all += w;
 		}
-		ALBEDO = mix(back / all * mix(vec3(1.0), vec3(1.10, 1.0, 0.90), soft * face), seen, much) + (front_ ? vec3(0.150, 0.078, 0.030) * sun * sun * face * (1.0 - 0.75 * before_her) : vec3(0.0));
+		ALBEDO = mix(back / all * mix(vec3(1.0), vec3(1.10, 1.0, 0.90), soft * face), seen, much) + (front_ ? vec3(0.150, 0.078, 0.030) * sun * sun * face * (1.0 - 0.72 * open_) : vec3(0.0));
 		ALPHA = 1.0;
 	}
 #endif

@@ -55,7 +55,7 @@ frame for these stages.
   front is clear with the warm light in it; its back is white with frost and closed.
 - The image is the same bank in gold morning light, cut by what the ice can see. Its cut
   edge is a rounded shore too.
-- She is seen through the front of the ice; it is clearer round her.
+- The ice is clearer before her, the ring and a tree, so that they are seen through its front.
 
 ![The approved look: the drawing, and stages in the game](art/two-lights/built-stones.jpg)
 
@@ -121,7 +121,8 @@ intuitive". There are no words. All of this is a proposal until the owner has pl
   export), so a new or changed map needs its land made again; `make.py` and `sculpt.py` make
   the firs, `ice.py` the sheet of ice. The start of each file says how to run it. `frost.png`
   holds frost and cracks for the ice; its frost comes from a Gemini Flash drawing. The files
-  of the game are in `assets/sets/stones/` (about 13 MB).
+  of the game are in `assets/sets/stones/` (about 13 MB). They are imported without coarser
+  copies for small pictures: with them the cut edges of the gold get teeth.
 - Water, snowfall, her steps, her figure and her motion are the bridge's.
 - Checks: `tests/stones_rule_tests.gd` (the rule, every stage solved by a search) and
   `tests/stones_play_tests.gd` (the stages played with a finger, falls, undo, pushes).
@@ -129,7 +130,10 @@ intuitive". There are no words. All of this is a proposal until the owner has pl
 ## Checked, and not
 
 - 2026-12-31: both tests; stills of all ten stages and three recordings looked at, beside
-  the approved stills; an agent that had not made it is reviewing the pictures.
+  the approved stills. An agent that had not made it looked twice: first "hold" (she was lost
+  behind the ice, sawn ends of the gold, hard corners of the light on the water), then "go".
+  What it still named: behind the frosted back only a sliver of the ring shows (stage 8), the
+  gold in stage 10 ends rather flat, short banks look like small islands.
   The bridge shares three changed files with these stages; its first picture is the same
   as before but for the falling snow.
 - Not known: how it feels in the hand, and its speed on a real phone or Mac. The container

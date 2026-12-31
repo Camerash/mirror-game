@@ -68,8 +68,11 @@ void fragment() {
 
 	// The light of the glass: strong at its foot, and gone where it stops seeing.
 	// While the mirror moves it is whole up to its edges, so that the hand sees what it holds.
-	float soft = mix(0.20, 0.09, held);
-	float side = max(in_strip(at, -1.0, soft), in_strip(at, 1.0, soft) * mix(0.35, 0.7, held));
+	// It has no corners: it is light, not a mat.
+	const float ROUND = 0.62;
+	vec2 over = vec2(abs(at.x) - (1.12 - ROUND), abs(at.z) - (deep + 0.10 - ROUND)) + (quick.xz - 0.5) * 0.30;
+	float well = ROUND - length(max(over, vec2(0.0))) - min(max(over.x, over.y), 0.0);
+	float side = smoothstep(0.0, mix(0.55, 0.38, held), well) * (at.z < 0.0 ? 1.0 : mix(0.35, 0.7, held));
 	float along = abs(at.z) / deep;
 	// Quiet water: the light lies on it evenly, the same from every side.
 	float sheen = 0.86 + 0.46 * (slow.y - 0.5) + 0.55 * (quick.x - 0.5);

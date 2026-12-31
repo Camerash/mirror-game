@@ -89,11 +89,11 @@ var _wave := Vector4.ZERO
 var _tap := Vector4.ZERO
 var _shakes := {}
 var _lit := 0.0
+var _ring_at := Vector3.ZERO
+var _trees_at: Array[Vector3] = []
 ## A ring on the glass where she went through it, and on which side of it she was.
 var _passes := Vector4.ZERO
 var _before := 0.0
-## 1 while the ice stands between the eye and her.
-var _beyond := 0.0
 
 
 func _ready() -> void:
@@ -270,6 +270,7 @@ func show_stage(stage: StoneRule) -> void:
 		child.queue_free()
 	_stones.clear()
 	_shakes.clear()
+	_trees_at.clear()
 	reached = 0.0
 	_wave = Vector4.ZERO
 	var picture := Image.create(stage.size.x + ROUND * 2, stage.size.y + ROUND * 2, false, Image.FORMAT_R8)
@@ -280,6 +281,7 @@ func show_stage(stage: StoneRule) -> void:
 		_set.add_child(one["image"])
 		(one["real"] as Node3D).position = Vector3(cell.x, 0.0, cell.y)
 		if tree:
+			_trees_at.append(Vector3(cell.x, 0.5, cell.y))
 			for side: Array in [["real", "fir", _real], ["image", "fir_image", _image]]:
 				var fir := _put(_meshes["fir%d" % posmod(cell.x + cell.y, 2)], side[2])
 				fir.reparent(one[side[0]], false)
@@ -287,6 +289,7 @@ func show_stage(stage: StoneRule) -> void:
 				fir.position.y = 0.03
 				one[side[1]] = fir
 		if cell == stage.ring:
+			_ring_at = Vector3(cell.x, 0.03, cell.y)
 			for side: Array in [["real", _ring], ["image", _ring_image]]:
 				var band := _put(_meshes["band"], side[1])
 				band.reparent(one[side[0]], false)
@@ -407,10 +410,16 @@ func follow(glass: Vector3, lift: float, held: float, delta: float) -> void:
 	_land_image.set_shader_parameter("over_x", sin(glass.z) * sin(glass.z))
 	_ring.set_shader_parameter("reached", reached)
 	_ring.set_shader_parameter("breath", 0.5 + 0.5 * sin(_time * 1.6))
+	var tree := Vector3.ZERO
+	for at: Vector3 in _trees_at:
+		var on := _on_glass(at)
+		if on.z > tree.z and absf(on.x) < 1.5:
+			tree = on
 	for material: ShaderMaterial in [_glass, _glass_clear]:
 		material.set_shader_parameter("clear", clear)
 		material.set_shader_parameter("her_on", _on_glass(feet + Vector3.UP * 0.40 * HER))
-		material.set_shader_parameter("beyond", _beyond)
+		material.set_shader_parameter("ring_on", _on_glass(_ring_at))
+		material.set_shader_parameter("tree_on", tree)
 		material.set_shader_parameter("passes", _passes)
 	var sight := -eye.global_basis.z
 	var middle := eye.global_position + sight * (-eye.global_position.y / minf(sight.y, -0.05))
@@ -418,15 +427,15 @@ func follow(glass: Vector3, lift: float, held: float, delta: float) -> void:
 		_falls[index].global_position = middle + Vector3(-0.6, 5.0, -0.2) - (sight * 4.0 if index == 2 else Vector3.ZERO)
 
 
-## Where the eye sees a point through the mirror: along the glass, and up.
-func _on_glass(at: Vector3) -> Vector2:
+## Where the eye sees a point through the mirror: along the glass, and up; and 1 when the
+## ice stands between them.
+func _on_glass(at: Vector3) -> Vector3:
 	var from := _mirror.global_transform.affine_inverse() * eye.global_position
 	var to := _mirror.global_transform.affine_inverse() * at
 	if is_zero_approx(from.z - to.z):
-		return Vector2(9.0, 9.0)
-	_beyond = clampf(-to.z * signf(from.z) * 6.0, 0.0, 1.0)
+		return Vector3(9.0, 9.0, 0.0)
 	var on := from.lerp(to, from.z / (from.z - to.z))
-	return Vector2(on.x, on.y)
+	return Vector3(on.x, on.y, clampf(-to.z * signf(from.z) * 6.0, 0.0, 1.0))
 
 
 ## She goes through the glass as through water, and it answers.
