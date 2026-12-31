@@ -43,8 +43,10 @@
 ## Generation tools
 
 - Model names live in one file, `tools/gemini/models.json` (all vendors).
-- Gemini: a Flash model for drafts (boards, explorations, iterations); a Pro
-  model only for a final render the owner approved as final.
+- Drawings and concepts: make them with code (owner, 2026-12-31): the game's own
+  engine and shaders first, else Blender, SVG or canvas. Do not use Gemini or
+  another image generator for them. `tools/gemini/image.py` is no longer used.
+  Music is not affected.
 - AI 3D (Tripo, Meshy; keys `TRIPO_API_KEY`, `MESHY_API_KEY`): organic props
   only, never the gameplay ground. Treat the result as a draft: remesh or
   decimate it and repaint it in the project palette in Blender before it goes
