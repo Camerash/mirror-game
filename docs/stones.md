@@ -6,6 +6,9 @@ mirror world works. Of course better puzzle design is needed. Lets build the ske
 first." It replaces the isles, which the owner refused (no clear logic, no absolutes).
 The older stages and `GAME_DESIGN.md` keep their rules until the owner decides.
 
+"Stone" here means one place of the grid. Since 2026-12-31 the land is drawn as whole
+banks of snow, not as separate stones, and the mirror is a sheet of ice.
+
 Start: `godot --path . -- --stones` (`--stones=4` for the fourth stage), or run the
 scene `stones/stones.tscn` in the editor.
 
@@ -37,23 +40,44 @@ Proposal of the agent, built: if the mirror slides along itself and the same ima
 under her, she keeps standing. In the sketch every move made her fall. It changes the
 fewest moves of no stage.
 
-![Stage 1 before and after the slide, the start of stage 2, and stage 7](art/two-lights/built-stones.jpg)
+## The look: snow and one sheet of ice
+
+The owner refused square stones ("very rigid square shape") and separate round ones
+("disjointed"), chose concept 5 from a mood board ("maybe just 5. Snow covered land is
+fine and it looks nice in the drawing"), without ice on the ground ("If we add A it can be
+too much since both the reflection and the land itself is both ice"), and said of the
+stills from the engine: "The look is okay" (2026-12-31). The picture below is the target
+frame for these stages.
+
+- Real land is one bank of soft snow with a free shore, in blue dusk. No tiles, no lines
+  of the grid. A shallow hollow marks each place to stand.
+- The mirror is one tall sheet of pond ice with an uneven top, standing in the water. Its
+  front is clear with the warm light in it; its back is white with frost and closed.
+- The image is the same bank in gold morning light, cut by what the ice can see. Its cut
+  edge is a rounded shore too.
+- She is seen through the front of the ice; it is clearer round her.
+
+![The approved look: the drawing, and stages in the game](art/two-lights/built-stones.jpg)
 
 ## The stages
 
 `stones/stages.json`: maps in letters. The numbers are the fewest moves of the mirror
-(`tests/stones_rule_tests.gd` holds them).
+(`tests/stones_rule_tests.gd` holds them). The layouts are new since 2026-12-31: every
+bank is two places or more, and the ice does not stand before her at the start or at the
+ring.
 
 | Stage | Moves | What it is for |
 | --- | --- | --- |
-| 1 | 1 | New. Slide: the gold stone moves with the mirror until it closes the gap |
-| 2 | 1 | New. Through: her own stones are the bridge, and she walks into the mirror |
-| 3 | 1 | New. Turn: the stones to copy are at another side |
-| 4 to 6 | 1 | From the sketch: a tree, the back of the mirror, turning the view |
-| 7 to 9 | 2, 3, 4 | From the sketch: use one bridge, stand on something real, take it away |
+| 1 | 1 | Slide: the gold land moves with the mirror until it closes the gap |
+| 2 | 1 | Slide away from her: one end of the gold land meets her, the other the ring |
+| 3 | 1 | Turn: the land to copy is at another side |
+| 4 | 1 | A tree blocks the way on the real land |
+| 5 | 1 | The frosted back: turn the view to see the front |
+| 6, 7 | 2 | Two bridges, one after the other, with real land between |
+| 8 | 3 | Stand on the image while the mirror slides along |
+| 9, 10 | 4 | The same, further; in 10 a turn at the end |
 
-These are the stages of the sketch, to feel the rule in the game. Better puzzles are the
-next step (owner).
+They are there to feel the rule. Better puzzles are the next step (owner).
 
 ## How it teaches
 
@@ -78,27 +102,35 @@ intuitive". There are no words. All of this is a proposal until the owner has pl
 - A touch on a tree shakes it; at a stone that she cannot reach she only looks.
 - Every stone and image stays in the picture and clear of the buttons: when the mirror comes
   to rest and an image would be outside, the view glides aside a little. It never zooms.
-- Blue stays blue behind the glass, so real and image are never mixed up; the back of the
-  mirror is closed and dark, so it is clear which side sees. She is always seen: through the
-  frame or a fir as a faint shape, through the back in a soft round window.
+- Blue stays blue behind the ice, so real and image are never mixed up; the back of the
+  mirror is white and closed, so it is clear which side sees. She is always seen: through
+  a fir as a faint shape, through the back in a soft round window.
 
 ## How it is built
 
 - `stones/rule.gd` is the rule alone, no picture. `stones/play.gd` is the controls, her
   walk, the fall and undo. `stones/place.gd` draws it, `stones/eye.gd` is the view.
-- Everything is unshaded with baked light, as at the bridge. `set.gdshaderinc` draws stones
-  and images; an image is cut live to what the glass sees, so a slide shows it growing.
-  The glass is drawn twice (stencil): thick over water and air, thin over stones and her.
-  `her_behind.gdshader` draws the part of her that something hides.
-- `art_sources/stones/`: `sculpt.py` (the shapes), `make.py` (thin, bake and export),
-  `frame.py` (the mirror). The files of the game are in `assets/sets/stones/`.
+- Everything is unshaded with baked light, as at the bridge. `set.gdshaderinc` cuts an image
+  live to what the ice sees, so a slide shows it growing; `land.gdshader` and
+  `land_image.gdshader` draw the banks, `set.gdshader` and `image.gdshader` the firs.
+- `ice.gdshaderinc` draws the ice in three passes: its inside, its front over water and air,
+  and a thin one over land and her (stencil). The front reads the picture behind it 16 times
+  to blur it. This is the part to measure first on a phone.
+- `her_behind.gdshader` draws the part of her that something hides.
+- `art_sources/stones/`: `land.py` makes the bank of one stage from its map (shape, bake,
+  export), so a new or changed map needs its land made again; `make.py` and `sculpt.py` make
+  the firs, `ice.py` the sheet of ice. The start of each file says how to run it. `frost.png`
+  holds frost and cracks for the ice; its frost comes from a Gemini Flash drawing. The files
+  of the game are in `assets/sets/stones/` (about 13 MB).
 - Water, snowfall, her steps, her figure and her motion are the bridge's.
 - Checks: `tests/stones_rule_tests.gd` (the rule, every stage solved by a search) and
   `tests/stones_play_tests.gd` (the stages played with a finger, falls, undo, pushes).
 
 ## Checked, and not
 
-- Two agents that had not made it looked at pictures: one as a new player, one beside the
-  sketch. What they found is worked in (2026-12-30).
+- 2026-12-31: both tests; stills of all ten stages and three recordings looked at, beside
+  the approved stills; an agent that had not made it is reviewing the pictures.
+  The bridge shares three changed files with these stages; its first picture is the same
+  as before but for the falling snow.
 - Not known: how it feels in the hand, and its speed on a real phone or Mac. The container
   draws without a graphics chip.

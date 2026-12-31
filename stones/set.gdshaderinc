@@ -1,5 +1,5 @@
-// A stone, a fir or their image (`mirrored`). A real one has the light of the dusk; an image
-// has the morning, and it is only there where the mirror sees its stone.
+// The land (LAND), a fir, or their image (`mirrored`). A real one has the light of the dusk; an
+// image has the morning, and it is only there where the mirror sees the real one.
 #include "res://stones/look.gdshaderinc"
 
 uniform sampler2D light : source_color, filter_linear_mipmap_anisotropic, repeat_disable;
@@ -19,8 +19,6 @@ uniform vec4 prints_at = vec4(0.0, 0.0, 1.0, 1.0);
 // How far a fir leans at its top (x, z), and how much more room its branches need.
 instance uniform vec2 sway = vec2(0.0);
 instance uniform float wide = 0.0;
-// 1 on what she can walk to.
-instance uniform float hers = 0.0;
 
 varying vec3 world;
 varying vec3 way;
@@ -28,6 +26,60 @@ varying vec3 white;
 varying vec3 here;
 varying vec3 real;
 varying flat float gust;
+#ifdef LAND
+varying float behind;
+// The land of a stage from above: how far inside its shore (over 0.5), and how high.
+uniform sampler2D land : filter_linear, repeat_disable;
+uniform vec4 land_at = vec4(0.0, 0.0, 1.0, 1.0);
+// What she can walk to now, one dot for each place.
+uniform sampler2D reaches : hint_default_black, filter_linear, repeat_disable;
+varying float fold;
+varying float left;
+varying float under_real;
+const float BEND = 0.10;
+const float CORNER = 0.34;
+
+bool real_at(vec2 cell) {
+	return texelFetch(cells, ivec2(cell - cells_at.xy - 0.5 + 0.5), 0).r > 0.5;
+}
+
+float inside_land(vec2 q) {
+	return textureLod(land, (q - land_at.xy) / land_at.zw, 0.0).r - 0.5;
+}
+
+// A point of the image, seen from the mirror (x along the glass, y out behind it): how far
+// it is inside the shore of the land it shows, and inside what the mirror sees.
+float in_shore(vec2 a, mat4 back) {
+	return inside_land((back * vec4(a.x, 0.0, -a.y, 1.0)).xz);
+}
+
+float in_window(vec2 a) {
+	float sways = 0.075 * smoothstep(0.30, 0.70, textureLod(noises, a * vec2(0.19, 0.15) + 0.3, 5.0).x) + 0.03 * textureLod(noises, a * 0.35, 5.0).y;
+	vec2 q = vec2(abs(a.x) - (1.0 - CORNER), a.y - (deep - CORNER));
+	return CORNER - length(max(q, vec2(0.0))) - min(max(q.x, q.y), 0.0) - 0.030 - sways;
+}
+
+// Both in one, with round corners where they meet.
+const float MEET = 0.20;
+float in_both(vec2 a, mat4 back) {
+	float shore = in_shore(a, back), window = in_window(a);
+	float h = clamp(0.5 + 0.5 * (window - shore) / MEET, 0.0, 1.0);
+	return mix(window, shore, h) - MEET * h * (1.0 - h);
+}
+
+// Whether this point of a place with real land lies next to an image, and near it.
+bool joins(vec2 q, mat4 back) {
+	vec2 cell = floor(q + 0.5), off = q - cell;
+	for (int i = 0; i < 2; i++) {
+		vec2 to = i == 0 ? vec2(sign(off.x), 0.0) : vec2(0.0, sign(off.y));
+		vec3 at = at_pane(vec3(cell.x + to.x, 0.0, cell.y + to.y));
+		if (!real_at(cell + to) && abs(at.x) < 1.0 && at.z > 0.0 && at.z < deep && in_shore(at.xz, back) > 0.15 && abs(dot(off, to)) > 0.16) {
+			return true;
+		}
+	}
+	return false;
+}
+#endif
 
 vec4 steps_at(vec2 q) {
 	// She has no image, and no more have her steps: on an image are only those made there.
@@ -64,6 +116,54 @@ void vertex() {
 	gust = smoothstep(0.35, 0.75, textureLod(noises, vec2(TIME * 0.013, 0.37), 0.0).b);
 	world = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 	way = normalize((MODEL_MATRIX * vec4(NORMAL, 0.0)).xyz);
+#ifdef LAND
+	fold = 0.0;
+	left = 1.0;
+	under_real = 0.0;
+	behind = 1.0;
+	if (mirrored) {
+		// Where the mirror stops, the snow bends down to the water, and its edge is no
+		// more straight than a shore is.
+		mat4 back_ = inverse(to_pane);
+		vec3 at = at_pane(world);
+		left = in_window(at.xz);
+		behind = at.z;
+		if (left < in_shore(at.xz, back_) + MEET) {
+			float in_ = in_both(at.xz, back_);
+			float past = BEND - in_;
+			if (past > 0.0) {
+				const float NEAR_ = 0.07;
+				vec2 g = vec2(in_both(at.xz + vec2(NEAR_, 0.0), back_) - in_both(at.xz - vec2(NEAR_, 0.0), back_), in_both(at.xz + vec2(0.0, NEAR_), back_) - in_both(at.xz - vec2(0.0, NEAR_), back_)) / (2.0 * NEAR_);
+				float steep = max(length(g), 0.35);
+				vec2 out_ = -g / steep;
+				float drop = past < BEND ? BEND - sqrt(BEND * BEND - past * past) : past;
+				at.xz -= out_ * (min(max(-in_, 0.0) / steep, 0.6) + 0.030 * smoothstep(0.11, 0.15, drop));
+				if (in_both(at.xz - out_ * 0.10, back_) < 0.03) {
+					drop = 1.0;
+				}
+				vec2 from_ = (back_ * vec4(at.x, 0.0, -at.z, 1.0)).xz;
+				float top_ = mix(-0.05, 0.20, textureLod(land, (from_ - land_at.xy) / land_at.zw, 0.0).g) - drop;
+				if (top_ < at.y) {
+					at.y = top_;
+					fold = drop;
+					way = normalize(mix(way, (back_ * vec4(out_.x, 0.0, out_.y, 0.0)).xyz, clamp(past / BEND, 0.0, 1.0)));
+				}
+				world = (back_ * vec4(at, 1.0)).xyz;
+			}
+		}
+		// Beside real land the snow reaches over to it, and goes in under the snow there.
+		vec2 to = vec2(stone_near(world.xz + vec2(0.15, 0.0)) - stone_near(world.xz - vec2(0.15, 0.0)), stone_near(world.xz + vec2(0.0, 0.15)) - stone_near(world.xz - vec2(0.0, 0.15))) / 0.30;
+		float close = smoothstep(0.12, 0.50, stone_near(world.xz));
+		world.xz += to / max(length(to), 1.0) * 0.20 * close;
+		world.y += 0.6 * min(fold, 0.10) * close * (1.0 - smoothstep(0.10, 0.16, fold));
+		under_real = inside_land(world.xz);
+		// Land that ends just before the glass makes no image: it would only be a splinter.
+		vec3 there = at_pane(world);
+		world.y -= 0.24 * (1.0 - smoothstep(-0.12, -0.05, in_shore(there.xz + vec2(0.0, 0.16), back_))) * (1.0 - smoothstep(0.06, 0.20, there.z));
+		world.y -= 0.075 * smoothstep(-0.12, 0.0, under_real) + 0.22 * smoothstep(0.0, 0.10, under_real);
+		VERTEX = (inverse(MODEL_MATRIX) * vec4(world, 1.0)).xyz;
+	}
+#endif
 }
 
 void fragment() {
@@ -74,17 +174,32 @@ void fragment() {
 	if (world.y < water - 0.02) {
 		discard;
 	}
+#ifdef LAND
 	if (mirrored) {
-		cut = min(min(1.0 + wide - abs(at.x), at.z + wide), deep + wide - at.z);
-		if (cut < 0.0 || stone_at(world.xz, wide)) {
+		cut = left;
+		if (behind < 0.0002 || at.z < -0.30 || under_real > 0.17 || (real_at(floor(world.xz + 0.5)) && !joins(world.xz, inverse(to_pane)))) {
 			discard;
 		}
 	}
+#else
+	if (mirrored) {
+		cut = min(min(1.0 + wide - abs(at.x), at.z + wide), deep + wide - at.z);
+		if (cut < 0.0002 || stone_at(world.xz, max(wide, 0.001))) {
+			discard;
+		}
+	}
+#endif
 	vec3 seen = (mirrored ? mix(texture(light, UV).rgb, texture(light_x, UV).rgb, over_x) : texture(light, UV).rgb) * scale;
 	vec3 eye = normalize(CAMERA_POSITION_WORLD - world);
 	vec3 up = normalize(way);
 	float snow = clamp(white.x * 1.4 - 0.2, 0.0, 1.0);
 	float takes = white.z;
+#ifdef LAND
+	// Below the bent snow there is rock.
+	float bent = smoothstep(0.125, 0.095, fold + (noise31(world * 5.0) - 0.5) * 0.03);
+	snow *= bent;
+	takes *= 1.0 - smoothstep(0.0, 0.02, fold);
+#endif
 	float lit = 0.55;
 	vec3 sun = normalize(mirrored ? sun_way : dusk_way);
 	if (mirrored) {
@@ -98,6 +213,14 @@ void fragment() {
 		lit = smoothstep(0.16, 0.46, dot(seen, vec3(0.30, 0.50, 0.20)));
 	} else {
 		seen *= vec3(1.04, 1.05, 1.07) * (1.0 - contact(world) * 0.92);
+#ifdef LAND
+		// The rock takes some light of the sky and of the water: it is dark, not black.
+		float bed = noise31(vec3(world.x * 3.0, world.y * 44.0, world.z * 3.0)) * 0.62 + texture(noises, vec2((world.x + world.z) * 0.8, world.y * 2.6)).z * 0.38;
+		vec3 stone_ = seen * 1.2 + mix(vec3(0.010, 0.014, 0.022), vec3(0.080, 0.092, 0.122), smoothstep(0.34, 0.66, bed)) * (0.55 + 0.45 * dot(up, normalize(vec3(0.5, 0.6, 0.6))));
+		float tone = dot(seen, vec3(0.30, 0.50, 0.20));
+		seen *= mix(1.0, 1.44, smoothstep(0.14, 0.36, tone));
+		seen = mix(stone_, seen, smoothstep(0.25, 0.75, white.x) + smoothstep(-0.01, 0.0, here.y) * (1.0 - smoothstep(0.25, 0.75, white.x)));
+#endif
 		seen *= 1.0 - 0.42 * figure_shade(world + up * 0.01, sun, 1.2, 0.20) * clamp(up.y, 0.0, 1.0);
 		vec3 body = mix(seen, vec3(dot(seen, vec3(0.30, 0.50, 0.20))), 0.75);
 		// The last of the sky along the edges that turn away.
@@ -110,6 +233,22 @@ void fragment() {
 		// The snow is never smooth: soft drifts of the wind, and its grain.
 		vec2 bump = (texture(noises, from.xz * vec2(0.9, 0.42)).rg - 0.5) * 0.30 + (texture(noises, from.xz * 4.3 + here.y).ba - 0.5) * 0.30;
 		bump *= mirrored ? 0.35 : 1.0;
+#ifdef LAND
+		// The form of the snow itself, a little stronger than its light shows it.
+		vec2 on_map = (from.xz - land_at.xy) / land_at.zw;
+		vec2 a_step = 0.045 / land_at.zw;
+		vec2 slope = vec2(textureLod(land, on_map + vec2(a_step.x, 0.0), 2.0).g - textureLod(land, on_map - vec2(a_step.x, 0.0), 2.0).g, textureLod(land, on_map + vec2(0.0, a_step.y), 2.0).g - textureLod(land, on_map - vec2(0.0, a_step.y), 2.0).g) * 0.25 / 0.09;
+		bump = bump * 0.45 - slope * (mirrored ? 0.35 : 0.7) * smoothstep(0.10, 0.22, inside_land(from.xz));
+		// Old steps under new snow: a shallow hollow in each place she can stand on.
+		vec2 place = floor(from.xz + 0.5);
+		if (real_at(place)) {
+			float luck = noise31(vec3(place * 3.7, 1.0));
+			vec2 off = from.xz - place - (vec2(luck, noise31(vec3(place * 5.1, 4.0))) - 0.5) * 0.12;
+			float r = length(off * vec2(1.0, 1.12)) / mix(0.22, 0.27, luck);
+			bump -= normalize(off + 1e-4) * r * max(1.0 - r * r, 0.0) * mix(0.40, 0.90, luck) * (mirrored ? 0.40 : 1.0) * takes;
+			seen *= 1.0 - 0.10 * pow(max(1.0 - r * r, 0.0), 2.0) * takes;
+		}
+#endif
 		vec4 step_ = vec4(0.0);
 		float shaded = 0.0;
 		vec2 q = (from.xz - prints_at.xy) / prints_at.zw;
@@ -135,10 +274,27 @@ void fragment() {
 		float runs = texture(noises, vec2(wind.x * 0.34 - TIME * 0.075, wind.y * 0.95)).r * texture(noises, vec2(wind.x * 0.75 - TIME * 0.17, wind.y * 2.3 + 0.4)).g;
 		seen += (mirrored ? vec3(0.95, 0.68, 0.40) : vec3(0.42, 0.52, 0.70)) * smoothstep(0.12, 0.80, runs) * takes * (0.06 + 0.18 * gust);
 	}
+#ifdef LAND
+	// The ice stands on it: a soft shadow at its foot.
+	seen *= 1.0 - 0.42 * exp(-max(abs(at.z) - 0.10, 0.0) * 13.0) * (1.0 - smoothstep(0.92, 1.12, abs(at.x)));
+#endif
 	seen += morning_color * 0.35 * tap.w * exp(-pow((distance(world, tap.xyz) - (1.0 - tap.w) * 0.32) * 26.0, 2.0));
 	// Its foot is wet and goes down into dark water.
 	float wet = 1.0 - smoothstep(water + 0.005, water + 0.085, world.y + (noise31(world * 6.0) - 0.5) * 0.05);
 	seen = mix(seen, mirrored ? vec3(0.060, 0.032, 0.014) : vec3(0.007, 0.012, 0.021), wet * 0.85);
+#ifdef LAND
+	if (mirrored) {
+		vec3 rock = mix(vec3(0.105, 0.046, 0.016), vec3(0.330, 0.165, 0.062), smoothstep(0.2, 0.8, noise31(vec3(world.x * 2.0, world.y * 26.0, world.z * 2.0)))) * (0.55 + 0.75 * max(dot(up, sun), 0.0));
+		rock *= smoothstep(water - 0.02, water + 0.10, world.y) * 0.75 + 0.25;
+		seen = mix(rock, seen * mix(1.0, 0.80, smoothstep(0.0, 0.09, fold)), bent);
+		if (dot(up, eye) < -0.30 && dot(cross(dFdx(world), dFdy(world)), up) * dot(cross(dFdx(world), dFdy(world)), eye) < 0.0) {
+			seen = vec3(0.10, 0.045, 0.016);
+		}
+		seen += morning_color * 0.10 * exp(-max(cut, 0.0) * 12.0) * held;
+	}
+	float hers_ = texture(reaches, (world.xz - cells_at.xy) / cells_at.zw).r;
+	float lights = wave_at(world) * smoothstep(0.3, 0.7, hers_);
+#else
 	if (mirrored) {
 		// Where the mirror stops seeing a stone its image is cut, and the cut is light.
 		vec3 surface = normalize(cross(dFdx(world), dFdy(world)));
@@ -146,9 +302,10 @@ void fragment() {
 		if (dot(surface, up) < -0.15) {
 			seen = vec3(1.00, 0.66, 0.34) * (0.72 + 0.28 * smoothstep(water, 0.05, world.y));
 		}
-		seen += morning_color * (0.55 * exp(-cut * 34.0) + 0.10 * exp(-cut * 9.0)) * step(0.0, 0.2 - wide);
+		seen += morning_color * (0.55 * exp(-cut * 34.0) + 0.10 * exp(-cut * 9.0)) * step(0.0, 0.2 - wide) * mix(0.12, 1.0, held);
 	}
-	float lights = wave_at(world) * hers;
+	float lights = 0.0;
+#endif
 	seen = mix(seen, seen * vec3(1.9, 1.55, 1.15) + vec3(0.110, 0.070, 0.028), lights);
 	ALBEDO = film(seen);
 }

@@ -5,7 +5,7 @@ extends Control
 
 const SECONDS := 2.4
 const SIZE := 17.0
-const SLIDES := Vector2(0.0, -0.80)
+const SLIDES := Vector2(-0.62, 0.0)
 
 ## What it adds to the mirror while it plays, and how much it holds it (0 to 1).
 var nudge := Vector3.ZERO

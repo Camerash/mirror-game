@@ -25,6 +25,8 @@ var place := Rect2()
 ## The dots for one unit of it.
 var dots := DOTS
 var open_seconds := OPEN_SECONDS
+## Her boots, beside their usual size.
+var larger := 1.0
 var _steps: Array[Dictionary] = []
 var _paper := Node2D.new()
 var _since := 0.0
@@ -99,7 +101,7 @@ func _draw_steps() -> void:
 		left *= smoothstep(-0.02, 0.10, step["age"])
 		var turn := Transform2D(step["way"], _on_paper(step))
 		_paper.draw_set_transform_matrix(turn.scaled_local(Vector2(1.0 if step["left"] else -1.0, 1.0)))
-		var sole := SIZE * dots * 1.5 * (FAR_SIZE if far else 1.0)
+		var sole := SIZE * larger * dots * 1.5 * (FAR_SIZE if far else 1.0)
 		_paper.draw_texture_rect(_sole, Rect2(-sole * 0.5, sole), false, Color(left, left, 1.0, 1.0))
 
 func _on_paper(step: Dictionary) -> Vector2:

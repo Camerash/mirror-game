@@ -6,16 +6,19 @@ extends SceneTree
 
 ## For each stage: where the mirror goes (x, z, quarters) and where she walks then.
 const WAYS := [
-	[[1.5, 1.5, 0, 0, 0]],
-	[[2.5, 0.5, 1, 0, 0]],
-	[[1.5, 1.5, 1, 0, 3]],
-	[[1.5, 1.5, 0, 0, 0]],
-	[[2.5, 2.5, 1, 4, 0]],
-	[[2.5, 3.5, 3, 0, 4]],
-	[[1.5, 1.5, 2, 3, 3], [2.5, 2.5, 0, 4, 1]],
-	[[1.5, 0.5, 3, 4, 0], [2.5, 1.5, 0, 3, 3], [2.5, 3.5, 2, 2, 5]],
-	[[1.5, 0.5, 1, 3, 0], [3.5, 0.5, 3, 5, 1], [3.5, 2.5, 0, 3, 3], [3.5, 3.5, 2, 5, 5]],
+	[[3.5, 0.5, 1, 1, 0]],
+	[[1.5, 0.5, 1, 0, 3]],
+	[[0.5, 2.5, 0, 0, 3]],
+	[[1.5, 1.5, 0, 0, 5]],
+	[[2.5, 0.5, 3, 4, 2]],
+	[[2.5, 0.5, 1, 1, 2], [2.5, 3.5, 1, 4, 3]],
+	[[2.5, 3.5, 1, 4, 4], [3.5, 2.5, 0, 3, 0]],
+	[[3.5, 1.5, 2, 3, 3], [2.5, 1.5, 2, 2, 3], [1.5, 1.5, 2, 3, 0]],
+	[[2.5, 3.5, 1, 1, 3], [2.5, 2.5, 1, 1, 2], [2.5, 1.5, 1, 1, 1], [2.5, 0.5, 1, 0, 0]],
+	[[1.5, 2.5, 0, 2, 0], [2.5, 2.5, 0, 3, 0], [3.5, 2.5, 0, 5, 1], [4.5, 2.5, 2, 4, 5]],
 ]
+## Where she stands on an image in the tests of falls.
+const IMAGE := Vector2i(1, 3)
 var play: StonePlay
 var checks := 0
 var failures := 0
@@ -68,7 +71,7 @@ func _doors() -> void:
 		for quarter: int in 4:
 			for side: float in [-1.0, 1.0]:
 				await _open(2, view)
-				play._put({"cell": Vector2i(0, 0), "yaw": 0.0, "glass": Vector3(2.5, 1.5, quarter * StoneRule.QUARTER)})
+				play._put({"cell": play.rule.her, "yaw": 0.0, "glass": Vector3(2.5, 1.5, quarter * StoneRule.QUARTER)})
 				await frames(2)
 				var along := StoneRule.along(play.glass.z) * side
 				var end := Vector2(play.glass.x, play.glass.y) + along * 0.75
@@ -91,46 +94,34 @@ func _views() -> void:
 	check(is_equal_approx(play.place.eye.view, 4.0), "a short swipe goes back")
 	check(play.history.is_empty(), "the view is not a move")
 	# On gold she stays where she is when the view turns.
-	await _open(2, 0)
-	key(KEY_R)
-	await calm()
-	await tap(play.place.eye.shown(Vector2(0, 1)))
-	await calm()
-	check(play.cell == Vector2i(0, 1), "she stands on an image")
+	await _on_image()
+	check(play.cell == IMAGE, "she stands on an image")
 	await drag(Vector2(80, 700), Vector2(300, 700))
 	await calm()
-	check(play.cell == Vector2i(0, 1) and play.history.size() == 2, "she still does after the view has turned")
+	check(play.cell == IMAGE and play.history.size() == 2, "she still does after the view has turned")
 
 
 func _falls() -> void:
 	for turns: bool in [false, true]:
-		await _open(2, 0)
-		key(KEY_R)
-		await calm()
+		await _on_image()
 		var glass := play.rests
-		await tap(play.place.eye.shown(Vector2(0, 1)))
-		await calm()
 		if turns:
 			key(KEY_R)
 		else:
 			await slide(Vector2(1, 0))
 		await calm()
 		check(play.falls == (2 if turns else 1), "she falls when the image goes away under her")
-		check(play.cell == Vector2i(0, 1) and play.rests.is_equal_approx(glass), "she and the mirror are back where they were")
+		check(play.cell == IMAGE and play.rests.is_equal_approx(glass), "she and the mirror are back where they were")
 		check(play.history.size() == 2, "a fall is no move")
-		check(absf(play.place.her.position.y - play.place.height(Vector2(0, 1))) < 0.02, "she stands on the image again")
+		check(absf(play.place.her.position.y - play.place.height(Vector2(IMAGE))) < 0.02, "she stands on the image again")
 
 
 ## The mirror slides along itself, and the same stone is under her all the time.
 func _stays() -> void:
-	await _open(2, 0)
-	key(KEY_R)
-	await calm()
-	await tap(play.place.eye.shown(Vector2(0, 1)))
-	await calm()
+	await _on_image()
 	await slide(Vector2(0, -1))
 	await calm()
-	check(play._fall.is_empty() and play.cell == Vector2i(0, 1) and is_equal_approx(play.rests.y, 0.5), "she stays where the image under her stays")
+	check(play._fall.is_empty() and play.cell == IMAGE and is_equal_approx(play.rests.y, 2.5), "she stays where the image under her stays")
 
 
 func _back() -> void:
@@ -164,13 +155,21 @@ func _hints() -> void:
 		moved = maxf(moved, play._hand.nudge.length())
 	check(moved > 0.5 and play.rests.is_equal_approx(play.rule.mirror) and play.history.is_empty(), "it slides the mirror and makes no move")
 	await frames(10)
-	await slide(Vector2(0, -1))
+	await slide(Vector2(-1, 0))
 	check(not play._hand.seen() and play._hand.nudge.length() < 0.01, "it is gone after a touch")
 	await frames(50)
 	check(play._hand.seen(), "then it touches the ring")
 	await tap(play.place.eye.shown(Vector2(play.rule.ring)))
 	await frames(12)
 	check(not play._hand.seen() and not play._route.is_empty(), "it is gone while she walks")
+	await calm()
+
+
+## She walks out on an image in stage 9.
+func _on_image() -> void:
+	await _open(8, 0)
+	await slide(Vector2(0, 3))
+	await tap(play.place.eye.shown(Vector2(IMAGE)))
 	await calm()
 
 

@@ -22,6 +22,8 @@ const WAYS: Array[Vector2i] = [Vector2i.RIGHT, Vector2i.DOWN, Vector2i.LEFT, Vec
 const HOLDS := 0.36
 
 var size := Vector2i.ZERO
+## Which stage it is, counted from 1: its land has the same number.
+var number := 0
 ## Every real stone, and true where a tree fills it.
 var stones := {}
 var her := Vector2i.ZERO

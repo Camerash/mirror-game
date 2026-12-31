@@ -1,14 +1,15 @@
 {
-	"about": "@ her, * the ring, # a stone, T a stone with a tree. x runs along a row, z from row to row. The mirror is [x, z, quarter turns]; it stands on a corner between stones, so x and z end in .5. With no turn it looks along z.",
+	"about": "@ her, * the ring, # snowy land, T land with a tree. x runs along a row, z from row to row. The mirror is [x, z, quarter turns]; it stands on a corner between places, so x and z end in .5. With no turn it looks along z. `seed` gives the land another shore (art_sources/stones/land.py).",
 	"stages": [
-		{"map": ["*.@", "...", "...", ".#."], "mirror": [1.5, 2.5, 0], "shows": "slide"},
-		{"map": ["*..#@", "....."], "mirror": [1.5, 0.5, 1]},
-		{"map": ["@...", "...#", "...#", "*..."], "mirror": [1.5, 1.5, 0], "shows": "turn"},
-		{"map": ["*....", "#....", "T#...", "##...", "#..#.", "@..#."], "mirror": [3.5, 3.5, 0]},
-		{"map": ["....*", "....#", "@..##", ".....", ".##.."], "mirror": [1.5, 3.5, 0]},
-		{"map": ["...#.", "#T.#.", ".#...", "....@", "*##.."], "mirror": [1.5, 2.5, 0], "shows": "view"},
-		{"map": [".##..", "#...*", ".....", "#..#.", ".@T#."], "mirror": [0.5, 1.5, 0]},
-		{"map": ["#@..#", "T....", "#..#.", "...#.", "#....", "..*.#"], "mirror": [0.5, 3.5, 0]},
-		{"map": ["..##..", "@....#", "....#.", "...#T.", ".#..#.", ".....*"], "mirror": [1.5, 2.5, 0]}
+		{"map": ["#*..##@", "##..###"], "mirror": [4.5, 0.5, 1], "shows": "slide", "seed": 10},
+		{"map": ["..##@", "...##", "#....", "*...."], "mirror": [2.5, 0.5, 1]},
+		{"map": [".@#.", "....", "..##", "*..#", "##.."], "mirror": [0.5, 2.5, 1], "shows": "turn"},
+		{"map": ["@....", "#....", "T#...", "##...", "#..#.", "*..#."], "mirror": [3.5, 3.5, 0]},
+		{"map": ["@##..", "##...", "....*", "....#"], "mirror": [3.5, 0.5, 3], "shows": "view"},
+		{"map": ["@...#", "T...#", "##...", "....*", "...##"], "mirror": [3.5, 0.5, 0]},
+		{"map": ["..#*.", ".....", "#@...", "....#", "...##"], "mirror": [3.5, 1.5, 3]},
+		{"map": [".##*#.", ".#....", "......", ".....T", "....##", "##..#@"], "mirror": [0.5, 3.5, 0]},
+		{"map": ["*...#.", "T...#.", "....#.", "....##", "...##@"], "mirror": [2.5, 0.5, 1], "seed": 11},
+		{"map": [".....#", "#@...#", ".T...#", ".#....", "......", "####*."], "mirror": [3.5, 0.5, 1]}
 	]
 }

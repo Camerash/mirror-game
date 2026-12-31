@@ -11,15 +11,22 @@ turning view ("Lets try on this first"), trees that block, and the 45 degree vie
 said: "Lets build the sketch first. [...] of course we will need better tutorials and make
 the control and stage more intuitive."
 
-- Built: `stones/` (rule, controls, picture), nine stages in `stones/stages.json`, art in
+- Built: `stones/` (rule, controls, picture), ten stages in `stones/stages.json`, art in
   `assets/sets/stones/`. Start with `-- --stones` or run `stones/stones.tscn`. The game's own
   start, its stages and the bridge are not changed.
-- Waits for the owner: to play it. Then better puzzles, then what still needs teaching.
+- Look (owner, 2026-12-31: "The look is okay"): whole banks of snowy land, and one sheet of
+  pond ice as the mirror. Built into all ten stages, with new layouts. A map that changes
+  needs its land made again (`art_sources/stones/land.py`).
+- Next (owner): better puzzles and tutorials, and more intuitive controls and stages. The
+  owner has not yet played the stages with this look.
 - OPEN: whether to complete the ring is the goal; how these stages join the bridge, the
   title and the older stages (they use the old rule); her sister.
-- Refused on the way, do not offer again: a straight-on view, the mirror carried by her,
-  a mirror across the whole screen, set spots for the mirror, bulky islands, the isles.
-- Speed on a real graphics chip is not measured. MSAA is 4 here.
+- Refused on the way, do not offer again: square tiles ("very rigid"), separate round
+  stones ("disjointed"), ice ground beside the ice mirror ("too much"), a straight-on view,
+  the mirror carried by her, a mirror across the whole screen, set spots for the mirror,
+  bulky islands, the isles.
+- Speed on a real graphics chip is not measured. MSAA is 4 here, and the ice reads the
+  picture behind it 16 times: measure that first.
 
 ## Before that: the world comes first (owner, 2026-11-16)
 

@@ -40,6 +40,8 @@ Agreed (owner):
 - The player turns the view to four sides by a swipe; the camera stays at 45 degrees.
   "Lets try on this first. We can always try other choice if not fit."
 - A stone with a tree is blocked. That must be clear from the picture.
+- The look (2026-12-31, "The look is okay"): snowy land in whole banks, no tiles; the mirror
+  is a sheet of ice; its image of the land is gold. Ice is only the mirror, never the ground.
 - Limits come from the design of the stages, not from the mirror.
 - She has no reflection there.
 

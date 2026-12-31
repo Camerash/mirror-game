@@ -88,6 +88,8 @@ var primary_mesh: MeshInstance3D
 var player: AnimationPlayer
 var motion: HerMotion
 var turn_rate := 0.0
+## How large she is drawn; her legs keep to it.
+var size := 1.0
 ## The one-shot playing or holding, or "" while she idles or walks.
 var action := ""
 var holding := false
@@ -180,7 +182,7 @@ func update_motion(delta: float, movement: Vector3, is_grounded: bool, is_paused
 		elif not moving and player.current_animation != IDLE:
 			_go(IDLE, 0.0, TO_STAND, LOOSE)
 	_air_before = _air
-	player.speed_scale = clampf(speed / WALK_SPEED, WALK_SCALE_MIN, 2.0) * _arrival_rate(remaining) if player.current_animation == WALK else 1.0
+	player.speed_scale = clampf(speed / size / WALK_SPEED, WALK_SCALE_MIN, 2.0) * _arrival_rate(remaining) if player.current_animation == WALK else 1.0
 	player.advance(step)
 	if motion != null:
 		motion.stops_in = -1.0

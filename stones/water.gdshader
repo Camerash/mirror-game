@@ -73,7 +73,7 @@ void fragment() {
 	float along = abs(at.z) / deep;
 	// Quiet water: the light lies on it evenly, the same from every side.
 	float sheen = 0.86 + 0.46 * (slow.y - 0.5) + 0.55 * (quick.x - 0.5);
-	float pool = side * (0.120 * exp(-along * 2.4) + 0.016 + 0.052 * held);
+	float pool = mix(0.36, 1.0, held) * side * (0.120 * exp(-along * 2.4) + 0.016 + 0.052 * held);
 	seen += morning_color * vec3(1.0, 0.84, 0.62) * sheen * pool * (1.0 - 0.72 * under) * (1.0 - 0.6 * image.a);
 
 	float veil = smoothstep(0.50, 0.95, drift) * 0.16 + far * 0.10;

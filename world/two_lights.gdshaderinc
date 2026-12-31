@@ -239,7 +239,7 @@ float figure_shade(vec3 from, vec3 way, float limit, float soft) {
 // The soft dark under her.
 float contact(vec3 world) {
 	vec3 to = world - figure.xyz;
-	float d = dot(to.xz, to.xz);
+	float d = dot(to.xz, to.xz) / (figure.w * figure.w / 0.64);
 	return min(0.70 * exp(-d * d / 0.00022) + 0.42 * exp(-d / 0.034), 1.0) * exp(-abs(to.y) * 9.0);
 }
 

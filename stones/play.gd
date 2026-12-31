@@ -17,7 +17,7 @@ const Sounds := preload("res://world/sounds.gd")
 const HintHand := preload("res://stones/hint.gd")
 const STAGES := "res://stones/stages.json"
 
-const SPEED := 1.5
+const SPEED := 1.8
 ## A corner of her way is this round.
 const ROUNDS := 0.30
 const SWING_SECONDS := 0.62
@@ -105,6 +105,7 @@ func _ready() -> void:
 func open(number: int) -> void:
 	index = number
 	rule = StoneRule.from_map(stages[index])
+	rule.number = index + 1
 	history.clear()
 	_did.clear()
 	_hints = 0
@@ -647,7 +648,7 @@ func _walk(delta: float) -> void:
 	if her.motion != null:
 		var watches: bool = _drag.get("moves", false) or not _swing.is_empty() or _hand.holds > 0.3
 		if watches:
-			her.motion.look_at = Vector3(glass.x, 0.9, glass.y)
+			her.motion.look_at = Vector3(glass.x, 1.5, glass.y)
 			_looks = 0.6
 		_looks = maxf(_looks - delta, 0.0)
 		her.motion.look_much = lerpf(her.motion.look_much, 1.0 if _looks > 0.0 and _route.is_empty() else 0.0, 1.0 - exp(-delta * 6.0))

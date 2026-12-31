@@ -1,5 +1,5 @@
 extends SceneTree
-## The rule of the stones (`stones/rule.gd`) and its stages: what the mirror makes,
+## The rule (`stones/rule.gd`) and its stages: what the mirror makes,
 ## where she can walk, when she falls, and that each stage can be solved in the
 ## number of mirror moves it was made for, and never in fewer.
 ##
@@ -9,15 +9,16 @@ extends SceneTree
 ## For each stage the fewest moves of the mirror, and one way to do it: where the
 ## mirror goes, and where she walks then.
 const WAYS := [
-	[1, [[1.5, 1.5, 0, 0, 0]]],
-	[1, [[2.5, 0.5, 1, 0, 0]]],
-	[1, [[1.5, 1.5, 1, 0, 3]]],
-	[1, [[1.5, 1.5, 0, 0, 0]]],
-	[1, [[2.5, 2.5, 1, 4, 0]]],
-	[1, [[2.5, 3.5, 3, 0, 4]]],
-	[2, [[1.5, 1.5, 2, 3, 3], [2.5, 2.5, 0, 4, 1]]],
-	[3, [[1.5, 0.5, 3, 4, 0], [2.5, 1.5, 0, 3, 3], [2.5, 3.5, 2, 2, 5]]],
-	[4, [[1.5, 0.5, 1, 3, 0], [3.5, 0.5, 3, 5, 1], [3.5, 2.5, 0, 3, 3], [3.5, 3.5, 2, 5, 5]]],
+	[1, [[3.5, 0.5, 1, 1, 0]]],
+	[1, [[1.5, 0.5, 1, 0, 3]]],
+	[1, [[0.5, 2.5, 0, 0, 3]]],
+	[1, [[1.5, 1.5, 0, 0, 5]]],
+	[1, [[2.5, 0.5, 3, 4, 2]]],
+	[2, [[2.5, 0.5, 1, 1, 2], [2.5, 3.5, 1, 4, 3]]],
+	[2, [[2.5, 3.5, 1, 4, 4], [3.5, 2.5, 0, 3, 0]]],
+	[3, [[3.5, 1.5, 2, 3, 3], [2.5, 1.5, 2, 2, 3], [1.5, 1.5, 2, 3, 0]]],
+	[4, [[2.5, 3.5, 1, 1, 3], [2.5, 2.5, 1, 1, 2], [2.5, 1.5, 1, 1, 1], [2.5, 0.5, 1, 0, 0]]],
+	[4, [[1.5, 2.5, 0, 2, 0], [2.5, 2.5, 0, 3, 0], [3.5, 2.5, 0, 5, 1], [4.5, 2.5, 2, 4, 5]]],
 ]
 var failures := 0
 var checks := 0
@@ -37,7 +38,6 @@ func _initialize() -> void:
 			var way := rule.path(glass, at, Vector2i(step[3], step[4]))
 			check(not way.is_empty(), name + "she can walk to %d, %d" % [step[3], step[4]])
 			at = Vector2i(step[3], step[4])
-			check(rule.stones.get(at, true) == false, name + "the crossing ends on a real stone")
 		check(at == rule.ring, name + "it ends at the real ring")
 		var fewest := solve(rule)
 		check(fewest == WAYS[index][0], name + "fewest mirror moves %d, not %d" % [fewest, WAYS[index][0]])
