@@ -1,5 +1,5 @@
 [
-  {"file": "gold_edges.mp4", "width": 720, "crop": [20, 720, 680, 1130], "clips": [
+  {"file": "gold_edges.mp4", "width": 720, "crop": [40, 745, 640, 1125], "clips": [
     ["d2", "B  Thin fade"], ["d4", "D  Pale lip"], ["d5", "E  Hanging snow"]]},
   {"file": "light_reach.mp4", "width": 720, "crop": [0, 410, 585, 830], "clips": [
     ["c0", "1  Follows the land (now)"], ["c2", "3  Across the whole lake"]]}
