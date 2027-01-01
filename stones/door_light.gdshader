@@ -32,5 +32,7 @@ void fragment() {
 	float much = smoothstep(0.0, 0.9, in_) * 0.26 + 0.44 * smoothstep(1.30, 0.05, here.y) * (0.5 + 0.5 * smoothstep(0.0, 0.6, in_)) + 0.44 * (veils - 0.5);
 	vec3 seen = mix(vec3(0.085, 0.140, 0.225), vec3(0.330, 0.470, 0.610), smoothstep(0.0, 0.42, much));
 	seen = mix(seen, vec3(0.800, 0.905, 0.930), smoothstep(0.34, 0.92, much + 0.30 * woken));
-	ALBEDO = seen * (0.97 + 0.03 * sin(t * 0.9)) + DOOR_PALE * 0.50 * woken * (0.35 + 0.65 * smoothstep(0.0, 0.6, in_));
+	// In the lake only a breath of it is left: it must not look like a beam there.
+	float there = CAMERA_POSITION_WORLD.y < 0.0 ? 0.42 * smoothstep(1.5, 0.0, here.y) : 1.0;
+	ALBEDO = there * (seen * (0.97 + 0.03 * sin(t * 0.9)) + DOOR_PALE * 0.50 * woken * (0.35 + 0.65 * smoothstep(0.0, 0.6, in_)));
 }

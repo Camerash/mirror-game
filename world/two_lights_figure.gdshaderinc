@@ -168,8 +168,8 @@ void fragment() {
 		}
 	}
 	seen = mix(seen, sunlit, risen);
-	// Its light takes her before she is gone.
-	seen = mix(seen, vec3(0.78, 0.93, 0.98), 0.88 * smoothstep(0.46, 0.0, dot(world.xz, leaves.xy) - leaves.z));
+	// At the door its light closes over what of her is in it; the rest of her stays as it is.
+	seen = mix(seen, vec3(1.18, 1.34, 1.38), smoothstep(0.17, 0.02, dot(world.xz, leaves.xy) - leaves.z));
 	ALBEDO = film(seen);
 #ifdef BEHIND
 	// Not her soles in the snow, nor her image in the water, nor what is under it.

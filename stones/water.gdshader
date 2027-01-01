@@ -60,7 +60,7 @@ void fragment() {
 	vec2 uv = vec2(SCREEN_UV.x, 1.0 - SCREEN_UV.y);
 	vec2 bend = slope * vec2(0.005, 0.012) + vec2(0.0, ripples * 0.014);
 	vec4 image = vec4(0.0);
-	float grain = hash31(vec3(FRAGCOORD.xy, 5.0)) - 0.5;
+	float grain = fract(52.983 * fract(dot(FRAGCOORD.xy, vec2(0.06711, 0.00584)))) - 0.5;
 	for (int i = -3; i <= 3; i++) {
 		image += texture(reflection, uv + bend * (1.0 + float(i) * 0.25) + vec2(float(i & 1) * 0.0020 - 0.0010, (float(i) + grain) * 0.0036)) * (0.25 - 0.045 * abs(float(i)));
 	}

@@ -64,10 +64,10 @@ func _rule() -> void:
 	check(rule.carries(Vector3(9.0, 9.0, 1.0), Vector2(0, 0)), "a real stone always does")
 	check(rule.rest(Vector3(-4.0, 1.9, -0.1)).is_equal_approx(Vector3(-0.5, 1.5, 0.0)), "it rests on a corner of the stage")
 	var far := Vector3(9.0, 9.0, 0.0)
-	var door := StoneRule.from_map({"map": ["#*@"], "mirror": [0.5, 1.5, 0], "door": [0.4, 0.0, 1]})
+	var door := StoneRule.from_map({"map": ["#*@"], "mirror": [0.5, 1.5, 0], "door": [0, 0, 1]})
 	check(door.path(far, Vector2i(2, 0), Vector2i(1, 0)).size() == 1, "she walks up to the front of a door")
 	check(door.path(far, Vector2i(1, 0), Vector2i(0, 0)).is_empty(), "and not past it")
-	check(door.path(far, Vector2i(0, 0), Vector2i(1, 0)).is_empty(), "nor through it from behind")
+	check(door.gold(Vector3(1.5, 0.5, -PI * 0.5)).has(Vector2i(3, 0)) and not door.ground(Vector3(1.5, 0.5, -PI * 0.5)).has(Vector2i(3, 0)), "its image is as full as it is")
 
 
 ## The fewest moves of the mirror from the start to the ring. She may stay on gold

@@ -14,8 +14,19 @@ float soft_min(float a, float b, float k) {
 	return mix(b, a, h) - k * h * (1.0 - h);
 }
 
-float box(vec2 q) {
-	return length(max(q, vec2(0.0))) + min(max(q.x, q.y), 0.0);
+// How far it is to what is inside both, round at its corners as the gold land is there
+// (`in_both` in set.gdshaderinc), so that the lines go round it and make no point.
+float both(float a, float b) {
+	const float ROUND = 0.28;
+	vec2 q = vec2(a, b) + ROUND;
+	return length(max(q, vec2(0.0))) + min(max(q.x, q.y), 0.0) - ROUND;
+}
+
+// How far it is to where the mirror sees or shows on one side of it (`ahead` goes away from it).
+float to_window(float across, float ahead) {
+	const float CORNER_ = 0.46;
+	vec2 q = vec2(abs(across) - (1.0 - CORNER_), ahead - (deep - CORNER_));
+	return both(length(max(q, vec2(0.0))) + min(max(q.x, q.y), 0.0) - CORNER_ + 0.06, -ahead - 0.20);
 }
 
 float from_land(vec2 p) {
@@ -26,9 +37,9 @@ float from_land(vec2 p) {
 
 // How far it is to any land or image, and how far to what the mirror sees or shows.
 vec2 from_shores(vec3 spot, vec3 at) {
-	float real_ = from_land(spot.xz), across = abs(at.x) - 1.0;
-	float seen_ = -soft_min(-real_, -box(vec2(across, max(at.z, -at.z - deep))), 0.24) - 0.03;
-	float image_ = -soft_min(-from_land(behind_glass(spot).xz), -box(vec2(across, max(-at.z, at.z - deep))), 0.24) - 0.03;
+	float real_ = from_land(spot.xz);
+	float seen_ = both(real_, to_window(at.x, -at.z));
+	float image_ = both(from_land(behind_glass(spot).xz), to_window(at.x, at.z));
 	return vec2(soft_min(real_, image_, 0.30), soft_min(seen_, image_, 0.30));
 }
 
@@ -66,8 +77,10 @@ vec3 lake(vec3 seen, vec3 at, vec3 spot, vec2 run, float gold, float t, vec3 pal
 	float drifts = (textureLod(noises, q * 0.11 + vec2(t * 0.005, -t * 0.003), 0.0).x - 0.5) * 0.85 + (textureLod(noises, q * 0.31 - t * 0.005, 0.0).z - 0.5) * 0.26;
 	float near = exp(-max(shore.y, 0.0) * 1.65);
 	float day = smoothstep(-0.38, 0.46, looks(at, 1.0) + drifts + 0.16 * near - 0.08) * clamp(0.17 + 0.93 * near, 0.0, 1.0);
-	// A wave of light has no body of its own: it runs through the lines and wakes them.
-	float light = wave_at(spot);
+	// A wave of light has no body of its own: it runs along the shores through the lines, here
+	// sooner and there later, and never as a ring over the open lake.
+	float comes = distance(spot.xz, wave.xy) + 2.6 * (textureLod(noises, spot.xz * 0.055 + 0.4, 1.0).y - 0.5) - wave.z;
+	float light = wave.w * exp(-comes * comes * (comes > 0.0 ? 5.0 : 0.9)) * exp(-max(shore.x, 0.0) * 1.5);
 	vec4 one = lines_at(spot, at, t, shore.x, max(day, light * 0.9));
 	float open_ = smoothstep(-0.02, 0.05, shore.x) * (1.0 - 0.6 * gold);
 	float much = day * open_, dusk = one.w * open_ * (1.0 - day);
@@ -76,7 +89,7 @@ vec3 lake(vec3 seen, vec3 at, vec3 spot, vec2 run, float gold, float t, vec3 pal
 	// At dusk they are only a breath of the sky.
 	seen *= 1.0 - 0.10 * one.z * dusk;
 	seen += pale * (one.x * (0.16 + 0.34 * gleam) + 0.03 * one.y) * dusk;
-	seen += mix(vec3(1.00, 0.70, 0.44), DOOR_PALE, wave_pale) * light * open_ * (1.0 - 0.6 * day) * (one.x * (0.55 + 0.55 * gleam) + 0.045 * (0.4 + one.y));
+	seen += mix(vec3(1.00, 0.70, 0.44), DOOR_PALE, wave_pale) * light * open_ * (1.0 - 0.6 * day) * (one.x * (0.42 + 0.50 * gleam) + 0.030 * (0.4 + one.y));
 	// The sky of the morning: peach by the land, and through rose and violet into the dusk.
 	vec2 s = (run + vec2(0.25 * sin(dot(spot.xz, vec2(0.9, -0.6)) + t * 0.3), one.z * 0.16)) * vec2(0.070, 0.150) + vec2(t * 0.0016, 0.31);
 	float warm = clamp(day * 1.15 + (textureLod(noises, s, 1.0).x * 0.7 + textureLod(noises, s * 2.1, 1.0).z * 0.3 - 0.5) * 0.75, 0.0, 1.0);

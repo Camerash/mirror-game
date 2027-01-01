@@ -61,11 +61,11 @@ class Land:
         wide = signed(signed(full, STEP) < 0.40, STEP) + 0.40 - 0.045
         d = smax(d, wide, 0.05)
         if self.door:
-            # A door is wider than a place: the shore goes round its foot.
+            # The shore goes round the foot of a door.
             angle = self.door[2] * np.pi / 2
             ax, ay = np.cos(angle), np.sin(angle)
-            along = np.clip((x - self.door[0]) * ax + (y + self.door[1]) * ay, -0.52, 0.52)
-            d = smin(d, np.hypot(x - self.door[0] - ax * along, y + self.door[1] - ay * along) - 0.37 + 0.05 * noise(x * 1.7 + s, y * 1.7), 0.18)
+            along = np.clip((x - self.door[0]) * ax + (y + self.door[1]) * ay, -0.24, 0.24)
+            d = smin(d, np.hypot(x - self.door[0] - ax * along, y + self.door[1] - ay * along) - 0.40 + 0.05 * noise(x * 1.7 + s, y * 1.7), 0.18)
         # Two places that only touch at a corner are not joined.
         for cx, cy in self.cells:
             for a in (-1, 1):

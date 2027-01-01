@@ -1,5 +1,5 @@
 {
-	"about": "@ her, * the ring, # snowy land, T land with a tree. x runs along a row, z from row to row. The mirror is [x, z, quarter turns]; it stands on a corner between places, so x and z end in .5. With no turn it looks along z. `door` is where the stone door stands and which way it looks (quarters, as the mirror); she leaves through it from the ring. `seed` gives the land another shore (art_sources/stones/land.py).",
+	"about": "@ her, * the ring, # snowy land, T land with a tree. x runs along a row, z from row to row. The mirror is [x, z, quarter turns]; it stands on a corner between places, so x and z end in .5. With no turn it looks along z. `door` is the place that the stone door fills, and which way it looks (quarters, as the mirror); the ring is the place before it, and from there she goes out through it. `seed` gives the land another shore (art_sources/stones/land.py).",
 	"stages": [
 		{"map": ["#*..##@", "##..###"], "mirror": [4.5, 0.5, 1], "shows": "slide", "seed": 10},
 		{"map": ["..##@", "...##", "#....", "*...."], "mirror": [2.5, 0.5, 1]},
@@ -9,7 +9,7 @@
 		{"map": ["@...#", "T...#", "##...", "....*", "...##"], "mirror": [1.5, 3.5, 1]},
 		{"map": ["..#*.", ".....", "#@...", "....#", "...##"], "mirror": [0.5, 1.5, 0]},
 		{"map": [".##*#.", ".#....", "......", ".....T", "....##", "##..#@"], "mirror": [0.5, 3.5, 0]},
-		{"map": ["#*...#.", "T....#.", ".....#.", ".....##", "....##@"], "mirror": [3.5, 0.5, 1], "seed": 11, "door": [0.40, 0.04, 1]},
+		{"map": ["#*...#.", "T....#.", ".....#.", ".....##", "....##@"], "mirror": [3.5, 0.5, 1], "seed": 11, "door": [0, 0, 1]},
 		{"map": [".....#", "#@...#", ".T...#", ".#....", "......", "####*."], "mirror": [3.5, 0.5, 1]}
 	]
 }

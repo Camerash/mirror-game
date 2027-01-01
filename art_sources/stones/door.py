@@ -19,10 +19,10 @@ import make  # noqa: E402
 
 sculpt = make.sculpt
 noise, fbm, smooth, smin, smax = (getattr(sculpt, k) for k in ("noise", "fbm", "smooth", "smin", "smax"))
-TALL, HALF, THICK = 2.28, 0.60, 0.170
+TALL, HALF, THICK = 2.10, 0.49, 0.165
 # The doorway: half its width, and where the arch begins.
-WIDE, SPRING, ROUND = 0.318, 1.12, 0.92
-LINES = (0.105, 0.172, 0.246, 0.330, 0.428, 0.545, 0.690)
+WIDE, SPRING, ROUND = 0.275, 1.10, 0.92
+LINES = (0.090, 0.150, 0.218, 0.298, 0.392, 0.505, 0.640)
 
 
 def doorway(w, z):
@@ -32,14 +32,14 @@ def doorway(w, z):
 
 def drift(t, w):
     """How high the snow lies against its foot, but not where one walks through."""
-    side = np.maximum(np.abs(w) - WIDE + 0.02, 0)
+    side = np.maximum(np.abs(w) - WIDE + 0.05, 0)
     past = np.hypot(np.maximum(np.abs(t) - THICK + 0.03, 0), np.maximum(np.abs(w) - HALF + 0.04, 0))
-    return (0.135 + 0.06 * noise(w * 2.4 + 1, t * 2.4 + 2)) * smooth(0.0, 0.20, side) * np.exp(-(past / 0.17) ** 1.7)
+    return (0.135 + 0.06 * noise(w * 2.4 + 1, t * 2.4 + 2)) * smooth(0.0, 0.13, side) * np.exp(-(past / 0.17) ** 1.7)
 
 
 def outline(w, z):
     """Where it leans to, half its width, and its top."""
-    return w - 0.030 * np.sin(z * 1.25 + 0.4), HALF - 0.085 * z + 0.016 * z * z + 0.022 * np.sin(z * 2.7 + 1.1 + np.sign(w) * 0.9), TALL + 0.17 * w + 0.045 * np.sin(w * 6.0 + 0.5)
+    return w - 0.030 * np.sin(z * 1.25 + 0.4), HALF - 0.060 * z + 0.016 * z * z + 0.014 * np.sin(z * 2.7 + 1.1 + np.sign(w) * 0.9), TALL + 0.07 * w - 0.95 * w * w + 0.022 * np.sin(w * 7.0 + 0.5)
 
 
 def cuts(t, w, z):
@@ -61,7 +61,7 @@ def of(name, v):
     grain = noise(t * 26, w * 26, z * 34)
     bed = np.abs(np.mod((z + 0.05 * noise(w * 1.4, t * 2.0) + 0.06 * w) / 0.31, 1.0) - 0.5)
     layer = smooth(0.44, 0.497, bed) * smooth(-0.15, 0.25, noise(w * 2.2, z * 1.7 + 9))
-    stone = smax(smax(np.abs(lean) - half, np.abs(t) - (THICK - 0.014 * z), 0.085), z - top, 0.11)
+    stone = smax(smax(np.abs(lean) - half, np.abs(t) - (THICK - 0.014 * z), 0.085), z - top, 0.17)
     open_ = doorway(w, z)
     # A worn lip round the doorway.
     lip = 0.022 * smooth(0.078, 0.052, open_) * smooth(-0.02, 0.01, open_) * smooth(0.5, 0.9, np.abs(t) / THICK)
@@ -69,7 +69,7 @@ def of(name, v):
     stone = stone + 0.030 * rough + 0.0035 * grain + 0.010 * layer - lip + 0.021 * cut
     stone = smax(stone, -open_ + 0.010 * noise(t * 7, w * 7, z * 7), 0.030)
     # Snow on its head. What the wind blew against its foot is in the land (`drift`).
-    lies = np.sqrt(np.maximum(np.abs(w - 0.01) - (HALF - 0.085 * TALL + 0.016 * TALL ** 2) + 0.085, 0) ** 2 + np.maximum(np.abs(t) - 0.060, 0) ** 2 + ((z - top + 0.005) * 1.12) ** 2)
+    lies = np.sqrt(np.maximum(np.abs(w - 0.01) - (HALF - 0.060 * TALL + 0.016 * TALL ** 2) + 0.085, 0) ** 2 + np.maximum(np.abs(t) - 0.060, 0) ** 2 + ((z - top + 0.005) * 1.12) ** 2)
     cap = lies - (0.098 + 0.020 * noise(w * 4.5, t * 4.5) + 0.006 * noise(w * 15, t * 15))
     # A little on the lip over the doorway and on the worn beds.
     sill = np.sqrt((open_ - 0.066) ** 2 + np.maximum(np.abs(t) - THICK - 0.005, 0) ** 2 * 1.3) - 0.021 * smooth(0.55, 0.95, (z - SPRING) / (WIDE / ROUND)) * smooth(-0.2, 0.3, noise(w * 9, t * 3))

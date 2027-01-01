@@ -46,9 +46,9 @@ const SUN := Vector3(0.92, 0.50, -0.10)
 ## The branches of a fir reach over its place by this much.
 const FIR_WIDE := 0.07
 const SINKS := 0.016
-## Half the width and the height of the stone door, and the room in its doorway.
-const DOOR := Vector2(0.60, 2.45)
-const DOORWAY := Vector2(0.72, 1.56)
+## The height of the stone door, and the room in its doorway.
+const DOOR_HIGH := 2.25
+const DOORWAY := Vector2(0.64, 1.50)
 const PRINT_DOTS := 150.0
 const FALLS := [[100, 0.030, 0.60, 0.55, 8.0], [80, 0.038, 0.70, 0.80, 7.0], [9, 0.052, 0.30, 1.15, 4.0]]
 const WAVE_SPEED := 4.2
@@ -300,7 +300,9 @@ func show_stage(stage: StoneRule) -> void:
 	var picture := Image.create(stage.size.x + ROUND * 2, stage.size.y + ROUND * 2, false, Image.FORMAT_R8)
 	for cell: Vector2i in stage.stones:
 		var tree: bool = stage.stones[cell]
-		var one := {"cell": cell, "tree": tree, "real": Node3D.new(), "image": Node3D.new()}
+		var is_door := stage.door.is_finite() and cell == Vector2i(roundi(stage.door.x), roundi(stage.door.y))
+		tree = tree and not is_door
+		var one := {"cell": cell, "tree": tree, "door": is_door, "real": Node3D.new(), "image": Node3D.new()}
 		_set.add_child(one["real"])
 		_set.add_child(one["image"])
 		(one["real"] as Node3D).position = Vector3(cell.x, 0.0, cell.y)
@@ -319,13 +321,14 @@ func show_stage(stage: StoneRule) -> void:
 				band.reparent(one[side[0]], false)
 				band.position.y = 0.014
 				band.scale.y = 0.7
-		if cell == stage.ring and stage.door.is_finite():
+		if is_door:
 			_ring_at = Vector3(stage.door.x, 0.7, stage.door.y)
-			var stands := Transform3D(Basis(Vector3.UP, stage.door.z - PI * 0.5), Vector3(stage.door.x - cell.x, 0.02, stage.door.y - cell.y))
-			for side: Array in [["real", _door], ["image", _door_image]]:
-				var stone := _put(_meshes["door"], side[1])
+			var stands := Transform3D(Basis(Vector3.UP, stage.door.z - PI * 0.5), Vector3.UP * 0.02)
+			for side: Array in [["real", "stands", _door], ["image", "stands_image", _door_image]]:
+				var stone := _put(_meshes["door"], side[2])
 				stone.reparent(one[side[0]], false)
 				stone.transform = stands
+				one[side[1]] = stone
 			var mist := QuadMesh.new()
 			mist.size = DOORWAY
 			mist.center_offset.y = DOORWAY.y * 0.5
@@ -347,7 +350,7 @@ func show_stage(stage: StoneRule) -> void:
 		material.set_shader_parameter("prints", _prints.get_texture())
 		material.set_shader_parameter("prints_at", Vector4(ground.position.x, ground.position.y, ground.size.x, ground.size.y))
 	follow(stage.mirror, 0.0, 0.0, 0.0)
-	var later: Array = _stones.filter(func(one: Dictionary) -> bool: return one["tree"] or one["cell"] == stage.ring).map(func(one: Dictionary) -> Node: return one["image"])
+	var later: Array = _stones.filter(func(one: Dictionary) -> bool: return one["tree"] or one["door"] or one["cell"] == stage.ring).map(func(one: Dictionary) -> Node: return one["image"])
 	FirstLook.meet(self, later + [_mirror, _kicks[0], _drops], eye)
 
 
@@ -393,11 +396,7 @@ func corners(glass: Vector3) -> PackedVector3Array:
 		var cell: Vector2i = one["cell"]
 		for off: Vector2 in [Vector2(-0.5, -0.5), Vector2(0.5, -0.5), Vector2(0.5, 0.5), Vector2(-0.5, 0.5)]:
 			points.append(Vector3(cell.x + off.x, WATER, cell.y + off.y))
-		points.append(Vector3(cell.x, 1.10 if one["tree"] else 0.8 * HER + 0.05, cell.y))
-	if rule.door.is_finite():
-		for side: float in [-DOOR.x, DOOR.x]:
-			var post := Vector2(rule.door.x, rule.door.y) + StoneRule.along(rule.door.z) * side
-			points.append(Vector3(post.x, DOOR.y, post.y))
+		points.append(Vector3(cell.x, 1.10 if one["tree"] else (DOOR_HIGH if one["door"] else 0.8 * HER + 0.05), cell.y))
 	# The images come and go all over the stage.
 	for corner: Vector2 in [Vector2(-0.5, -0.5), Vector2(rule.size.x - 0.5, -0.5), Vector2(rule.size) - Vector2(0.5, 0.5), Vector2(-0.5, rule.size.y - 0.5)]:
 		points.append(Vector3(corner.x, WATER, corner.y))
@@ -432,11 +431,12 @@ func follow(glass: Vector3, lift: float, held: float, delta: float) -> void:
 		if image.visible:
 			var at := StoneRule.image_of(glass, cell)
 			image.transform = Transform3D(over, Vector3(at.x, 0.0, at.y))
-			if one["tree"]:
-				# Where a real stone has the place, nothing of the fir may stand out round it.
+			if one["tree"] or one["door"]:
+				# Where a real stone has the place, nothing of the fir or the door may stand out round it.
 				var off := at.distance_to(at.round()) if rule.stones.has(Vector2i(at.round())) else 1.0
-				(one["fir_image"] as Node3D).visible = off > 0.12 and absf(seen.x) < 1.42
-				(one["fir_image"] as MeshInstance3D).set_instance_shader_parameter("wide", FIR_WIDE * clampf(minf(off * 2.0, seen.y * 4.0), 0.0, 1.0))
+				var stands: MeshInstance3D = one["fir_image" if one["tree"] else "stands_image"]
+				stands.visible = off > 0.12 and absf(seen.x) < 1.42
+				stands.set_instance_shader_parameter("wide", FIR_WIDE * clampf(minf(off * 2.0, seen.y * 4.0), 0.0, 1.0))
 	_shake(delta)
 	_tap.w = maxf(_tap.w - delta / TAP_SECONDS, 0.0)
 	if _wave.w > 0.0:

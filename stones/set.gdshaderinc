@@ -350,7 +350,9 @@ void fragment() {
 	float laps = pow(0.5 + 0.5 * sin(off_ * 11.0 - door_time * 0.85), 3.0);
 	float reach_ = smoothstep(0.0, 0.25, woken * 1.05 - off_);
 	seen *= 1.0 - 0.30 * line_;
-	seen += DOOR_PALE * line_ * (exp(-off_ * 4.2) * (0.05 + 0.26 * laps) + reach_ * (0.55 + 0.35 * laps));
+	// It finds its way through them unevenly, as through old cracks.
+	float finds = smoothstep(0.40, 0.66, texture(noises, vec2(here.z * 0.55 + off_ * 1.7, here.y * 0.40) + door_time * 0.006).x);
+	seen += DOOR_PALE * line_ * (exp(-off_ * 4.2) * (0.05 + 0.20 * laps) + reach_ * exp(-max(off_, 0.0) * 2.6) * (0.14 + 0.62 * finds * finds));
 	seen += DOOR_PALE * 0.10 * exp(-max(off_, 0.0) * 9.0) * (0.5 + woken) * smoothstep(0.115, 0.145, side_);
 #endif
 	seen = mix(seen, mix(seen * vec3(1.9, 1.55, 1.15) + vec3(0.110, 0.070, 0.028), seen * vec3(1.25, 1.38, 1.42) + DOOR_PALE * 0.05, wave_pale), lights);

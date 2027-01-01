@@ -43,12 +43,13 @@ the owner refused the ripple that stands up and asked to try the old stone door
 (2027-01-01). It is ON TRIAL in stage 9; the other stages keep the ring until the owner
 decides.
 
-- One tall worn stone with a low arch, on real land, facing the way she comes. Its light is
-  pale: neither the dusk nor the gold of the mirror. Its image is a gold stone with nothing
-  in it, so only the real one leads out.
+- One tall worn stone with a low arch, on real land, facing the way she comes. It fills a
+  place, as a tree does: she cannot pass it, and its image blocks too. She stands on the
+  place before it (the ring of the map). Its light is pale: neither the dusk nor the gold of
+  the mirror. Its image is a gold stone with nothing in it, so only the real one leads out.
 - She comes to it, the light runs out through the lines cut round it, she stands still for a
-  second, and then she walks in and the light takes her. A touch on the door sends her there.
-  She cannot pass it from behind.
+  second, and then she walks in and the light closes over her. A touch on the door sends her
+  there.
 
 ## One stage first (owner, 2027-01-01)
 
@@ -156,8 +157,8 @@ intuitive". There are no words. All of this is a proposal until the owner has pl
 - `her_behind.gdshader` draws the part of her that something hides.
 - `art_sources/stones/`: `land.py` makes the bank of one stage from its map (shape, bake,
   export), so a new or changed map needs its land made again; `make.py` and `sculpt.py` make
-  the firs, `door.py` the door, `ice.py` the sheet of ice. The start of each file says how to run it. `frost.png`
-  holds frost and cracks for the ice; its frost comes from a Gemini Flash drawing. The files
+  the firs, `door.py` the door, `ice.py` the sheet of ice. The start of each file says how to
+  run it. `frost.png` holds frost and cracks for the ice; its frost comes from a Gemini Flash drawing. The files
   of the game are in `assets/sets/stones/` (about 13 MB). They are imported without coarser
   copies for small pictures: with them the cut edges of the gold get teeth.
 - Water, snowfall, her steps, her figure and her motion are the bridge's.
@@ -173,5 +174,10 @@ intuitive". There are no words. All of this is a proposal until the owner has pl
   gold in stage 10 ends rather flat, short banks look like small islands.
   The bridge shares three changed files with these stages; its first picture is the same
   as before but for the falling snow.
+- 2027-01-01, stage 9 with the lake's lines and the door: both tests; stills from two sides
+  and a film of the whole stage looked at. An agent that had not made it said "hold": she
+  broke into grey scraps in the door, the wave went over the lake as rings like a sonar, the
+  lines made points at the corners of the gold, the mirror jumped when it was taken. All four
+  were changed after that.
 - Not known: how it feels in the hand, and its speed on a real phone or Mac. The container
   draws without a graphics chip.

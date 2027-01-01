@@ -66,6 +66,8 @@ var _route: Array[Vector2] = []
 var _goal := Vector2i.ZERO
 var _down := Vector2.INF
 var _drag := {}
+## How far the picture of the mirror is still behind the finger that has just taken it.
+var _late := Vector3.ZERO
 var _swipe := {}
 var _swing := {}
 var _slides := false
@@ -257,6 +259,9 @@ func _move(at: Vector2) -> void:
 			_drag["moves"] = true
 			_slides = false
 			_drag["from"] = glass
+			# It starts from where it stands and catches the finger up, without a jump.
+			var off := straight(place.eye.ground(at) - _drag["ground"])
+			_late += Vector3(off.x, off.y, 0.0)
 		if _drag["moves"]:
 			var off := straight(place.eye.ground(at) - _drag["ground"])
 			var from: Vector3 = _drag["from"]
@@ -352,7 +357,7 @@ func _door_at(at: Vector2) -> bool:
 		return false
 	var spot := Vector2(rule.door.x, rule.door.y)
 	var foot := place.eye.shown(spot, 0.2)
-	var top := place.eye.shown(spot, StonePlace.DOOR.y - 0.3)
+	var top := place.eye.shown(spot, StonePlace.DOOR_HIGH - 0.3)
 	return Geometry2D.get_closest_point_to_segment(at, foot, top).distance_to(at) < foot.distance_to(top) * 0.26
 
 
@@ -488,6 +493,7 @@ func _put(state: Dictionary) -> void:
 	rests = rule.rest(glass)
 	glass = rests
 	_shown_rest = rests
+	_late = Vector3.ZERO
 	_route.clear()
 	_swing = {}
 	_drag = {}
@@ -538,7 +544,8 @@ func _process(delta: float) -> void:
 	_lift = lerpf(_lift, LIFTS if moves else 0.0, ease)
 	_held = lerpf(_held, 1.0 if moves or _slides else _hand.holds, 1.0 - exp(-delta * 9.0))
 	place.clear = lerpf(place.clear, 1.0 if _hidden() else 0.0, 1.0 - exp(-delta * 6.0))
-	var shown := glass + _hand.nudge
+	_late *= exp(-delta * 13.0)
+	var shown := glass + _hand.nudge - _late
 	place.follow(shown, _lift + LIFTS * _hand.holds * 0.6, _held, delta)
 	_end(delta)
 	_teach(delta)
