@@ -31,7 +31,8 @@ The rest of the rule as the owner played it:
   edge of the stage ("We should not pose a restriction like this"). All ten stages keep
   their fewest moves without it.
   Their images are gold and stand on the other side. She can walk on them. There is no
-  image where a real stone stands. The image of a blocked stone is blocked.
+  image where a real stone stands. The image of a blocked stone is blocked. If a tree's image
+  comes to her while she stands on the gold, the tree gives way (2027-01-01).
 - She walks where stones touch by a side, also through the mirror, from either side of
   it. She has no reflection.
 - When the stone under her goes, she falls, the picture goes dark, and she and the mirror
@@ -69,86 +70,70 @@ In 89 random layouts it opened 21 that had no way, and made none of the other 68
 (2027-01-01). OPEN: the owner likes it and asks whether it limits the puzzles. To the owner
 it looks as if she rides the gold like a ship.
 
-### A trial, and the owner's answer (2027-01-01)
+### The look is chosen (owner, 2027-01-01, after playing the Mac app)
 
-Four ideas for stage 9, made in a copy and shown as a film. The game does not have them yet.
-What the owner said to them:
+"The art is amazing, so keep it that way. And my final choice would be, the edge would be D for
+dog. Light is 1. Reflection use exact." It is in the game, without switches:
 
-- The clear ice with the morning world in its frame "looks great".
-- The gold that melted wide into the water: no. Its outline was lost. The outline of the
-  game as it is now is better, with finer edges and much less of a fade.
-- The light on the water: the one in the game now, because it is quieter.
-- Her raised hand: nothing said.
+- **Edge D.** Where only the mirror ends the gold: a clear cream lip, and under it an amber side
+  that turns into the violet of the water. Keep the lip clear and lose the foot.
+- **Light 1.** The morning on the water follows the land that is mirrored, and its image.
+- **Exact.** The gold has the outline of the land that it shows, moving or not. A thin line of water
+  stays between it and real land, and she steps over it. Only real land takes something from it.
+- The ice shows its morning water and only the land that comes out of it, as wide as the mirror
+  ("the reflection should be bound by the mirror's dimension").
 
-Looks shown after that, for the owner to choose from, and the answer of 2027-01-01:
+Do not offer again: the other edges (A, B, C, E), light 2 and 3, gold that grows to meet real
+land, gold that melts into the water. The boards are kept as an example of the method:
+`docs/art/mockups.md`. One idea is kept for later: the mirror as a portal to a whole mirrored world
+(`git show b037b4a:docs/trials/stage9_looks.patch`, `picture()` in `stones/ice.gdshaderinc`).
 
-- Edge of the gold where only the mirror ends (`edge_kind`): A layers of snow, B only the last
-  finger's width fades, C cut by ice. "I think it's fine. I would prefer the B, but I do think we
-  have potential to be better. Please ask around agents." Four agents gave ideas; see below.
-- How far the light shows (`reach_kind`, 0 to 2 in the file): 1 it follows the land, as now; 2
-  always the same length; 3 across the whole lake. "It's either 1 or 3. It's not gonna be 2 for
-  sure." OPEN: the owner may want to play the stage before choosing.
+### What the owner asked to tune then, and how it is now
 
-The owner (2027-01-01): "These mock-ups are really nice. Let me think about it." Then, on the
-clip, two faults to repair before the choice; the looks are shown again with both repaired:
+- **The same waves on both sides.** The water round the gold is the water round the land, turned
+  over by the mirror: the same lines at the same moment (`from_pane`, `stones/lake.gdshaderinc`).
+  So the gold's lines are its land's. Two things follow: there are fewer long lines beside the ice
+  than in the boards, and where the land's lines run on past a cut, the gold's do too.
+- **She clipped through gold that was still good.** All the gold went under the lake together when
+  one part of it met real land. Now each piece goes alone (`_sink` in `stones/place.gd`), and the
+  piece that carries her stays up. A fir or a door on the gold goes down and comes up with its land;
+  it does not shrink.
+- **Footprints.** Her real steps show on the land and in its image. Her steps on the gold show only
+  on the gold. They belong to the mirrored world, so they are kept when the mirror moves and are
+  there again when that part is mirrored again (`beyond` in `world/snow_prints.gd`). Start again clears
+  both; a fall or Undo leaves none of a step that did not happen.
+- **Her arm and her eyes.** Her eyes go first, then her head, then her hand. The hand follows the
+  mirror late and softly, sinks a little when the mirror waits, and sweeps with a turn
+  (`reach_much`, `reach_turns` in `world/her_motion.gd`).
 
-- "the reflection should be bound by the mirror's dimension". The ice showed all of the land
-  turned over, also an arm beside the mirror that is not reflected. Now it shows its morning water
-  and only the land that comes out of it, as wide and as far as the mirror reaches. What is real
-  behind it is not seen in it, but for her and the snow at her feet.
-- "the existing structure just goes through the reflection". Now what is real comes first: while
-  the mirror moves, the gold keeps a channel of water round the real land. Where that leaves it little
-  room, it goes down into the lake, level and whole, and comes up again, no faster than an eye
-  can follow. When the mirror rests it closes up, and where the two are one path its snow lies over
-  the edge of the real bank (`apart`, `in_reach`, `sunk`, `over`). The image of a fir or a door near a real thing shrinks as a whole.
-  Where the ice itself goes through a real thing, a thin light runs along. To build: `sunk` is one
-  number for all the gold, and each piece of it needs its own.
+**STILL OPEN** (owner: "I want to stress that I haven't decided"): whether the mirror may move while
+she stands on the gold. The game allows it as long as gold stays under her. Do not build a stage that
+needs it, and check each new stage both ways. Stages 8, 9 and 10 cannot be solved without it.
 
-An idea the owner wants kept for later: the mirror as a portal to a whole mirrored world, where the
-ice shows also what does not come out of it. It was the fault above, made on purpose. To see it:
-`git show b037b4a:docs/trials/stage9_looks.patch` (`picture()` in `stones/ice.gdshaderinc`).
+## Puzzles: what is wrong, and a proposal (2027-01-01)
 
-**The better edge: what the agents found** (2027-01-01; an art director's, a naturalist's, a player's
-and a shader artist's view, asked apart). All four named the same two things that hold B back:
+The owner: "the puzzle part is a disaster, so let's work on that." Found with a search of every
+position of the ten stages (`tools/puzzles/`):
 
-- Top and side have one tone, so the outline is lost where it is read: at the lip. Keep the lip
-  clear and lose the foot, not the other way round.
-- The lake's lines turned along the cut as round a shore, and that says "the land ends here". Now
-  they do not turn there: they run on for about half a place along the land that the mirror does
-  not see, and fade (`beyond_cut` in `stones/lake.gdshaderinc`). They must stay short: longer,
-  they looked like loose hooks, and the owner does not want land shown that is not reflected.
+- From no position is the exit ever lost: 0% in all ten. A player who only tries gets there, always.
+  Nothing that she or the mirror does is ever remembered, so there is nothing to think ahead about.
 
-Two looks came out of it, shown beside B:
+PROPOSAL, not agreed: **fresh snow.** Some places have deep, glittering snow that nobody has
+trodden. It always carries her, and real land still never changes. But once she has really walked on
+it, the mirror has no gold for that place any more. Her steps on the gold leave it whole. It is the
+law of her footprints, made into a puzzle. Three agents, asked apart, each put this idea first.
 
-- D, pale lip (`edge_kind` 4, proposed): a clear cream lip, and under it an amber side that turns
-  into the violet of the water until it cannot be told from it. An independent reviewer put it
-  first: "keeps B's fade and adds a clear outline".
-- E, hanging snow (`edge_kind` 5): the snow hangs over a little, and the side under it is in
-  shade. The clearest from far off; more like a solid slab.
-- Tried and dropped: snow that slopes down under the water (a cushion), a crisp amber side with
-  only its reflection fading ("caramel"), a red line like a dried wash (bacon), and a real
-  overhang in the mesh (it got table legs at its corners).
+- A sketch to play with six stages: `docs/trials/fresh_snow.html` (open it in a browser). It has a
+  switch for the open question above.
+- In stages 2 to 6 of it, 36 to 60% of the positions are lost, and each needs one move more than it
+  seems to. The fewest moves are the same whether the gold slides under her or she falls.
+- Of about 170 layouts that the generator found, one or two get shorter when the gold slides under
+  her. So the open question can wait if this is the way.
+- Other ideas from the agents, if the owner does not like it: still water that keeps the last
+  image; drowned land that is seen only in the mirror; a drift with a lip that she can only go down.
 
-**Does the gold change its shape to meet real land?** (owner, 2027-01-01, OPEN): "the reflection
-should really just be the exact same look and feel and size and outline of the original object [...]
-But it can be because it's magic, right? [...] I'm just thinking which direction is better, like to
-stay true to the reflection or not". Two things change it when the mirror comes to rest: its snow
-reaches up to 0.46 of a place towards real land, and the channel round that land closes.
-
-- Joined (`join_kind` 0, as in the game now): one way without a gap, but a new outline.
-- Exact (`join_kind` 1, proposed): the outline of the land it shows, moving or not. A thin line of
-  water stays between them, and she steps over it. Only real land takes something from it. The
-  wave of light has to say more clearly that she can go there; not solved yet.
-
-No look is chosen yet. The boards: [the edges](art/mockups/gold_edges.jpg), [the light](art/mockups/light_reach.jpg),
-[the join](art/mockups/gold_join.jpg). The owner has a Mac app of stage 9 with a switch for each (2027-01-01).
-How they were made: `docs/art/mockups.md`.
-
-`docs/trials/stage9_looks.patch` holds the ice, the hand and all these looks with their
-switches (`git apply`). Delete it once the choice is in the game.
-
-Staying on the gold would stay allowed, but a puzzle would need it once at most. Stage 9
-still needs it in three of four moves; its puzzle would be made again after the answer.
+To build if it is agreed: how fresh snow looks in the engine (high, round, glittering, without a word
+to explain it), its gold going down when she treads, a stage that teaches it alone, and Undo.
 
 ## The look: snow and one sheet of ice
 
@@ -166,7 +151,7 @@ frame for these stages.
 - The image is the same bank in gold morning light, cut by what the ice can see. Its cut
   edge is a rounded shore too.
 - The ice is clearer before her, the ring and a tree, so that they are seen through its front.
-- Where the reflection is bounded, the lake says it (2027-01-01, ON TRIAL). Fine lines lie
+- Where the reflection is bounded, the lake says it (chosen 2027-01-01). Fine lines lie
   round the land, and round its image just the same, and lap slowly outward, as rings on
   still water do. They belong to the lake, never to the mirror. Where the mirror looks, its
   morning lies on them: the dark water turns violet, rose and peach, most by the land that it
@@ -194,7 +179,7 @@ ring.
 | 4 | 1 | A tree blocks the way on the real land |
 | 5 | 1 | The frosted back: turn the view to see the front |
 | 6, 7 | 2 | Two bridges, one after the other, with real land between |
-| 8 | 3 | Stand on the image while the mirror slides along |
+| 8 | 2 | Stand on the image while the mirror slides along |
 | 9 | 4 | The same, further. The stage that is being refined, with the door |
 | 10 | 4 | The same, with a turn at the end |
 
@@ -271,5 +256,10 @@ intuitive". There are no words. All of this is a proposal until the owner has pl
   were put right after that. What it still named: one line beside the gold runs rather
   straight, one sharp turn of a line, a lump of snow by the door. The bridge, which shares
   her shader, draws its first picture exactly as before.
-- Not known: how it feels in the hand, and its speed on a real phone or Mac. The container
+- 2027-01-01, the chosen look and the four points above: both tests (88 and 111 checks), a player
+  that taps and drags at random in stages 3, 7, 8, 9 and 10, and stills and recordings looked at.
+  Three agents that had not made it looked at the picture, at her arm and at the code. Look and arm:
+  "show it". The code: "hold" for five faults, all repaired and played again. Left: a small grey
+  shard at the foot of the fir for a quarter of a second while it comes up.
+- Not known: its speed on a real phone. The owner played stage 9 on a Mac and named no stutter. The container
   draws without a graphics chip.

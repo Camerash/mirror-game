@@ -17,19 +17,21 @@ the control and stage more intuitive."
 - Look (owner, 2026-12-31: "The look is okay"): whole banks of snowy land, and one sheet of
   pond ice as the mirror. Built into all ten stages, with new layouts. A map that changes
   needs its land made again (`art_sources/stones/land.py`).
-- **Work on one stage only: stage 9** (owner, 2027-01-01: "the other stage are not ready yet
-  [...] focus on refining this on a single stage first"). Start it with `-- --stones=9`. Two
-  things are ON TRIAL in it and wait for the owner's word: the lines of the lake with the
-  morning on them, and the old stone door as the way out.
-- **Waiting for the owner's choice** (2027-01-01): the gold's edge B (preferred of the first
-  three, "but I do think we have potential to be better"), or the new D (proposed) or E; and the
-  light's reach 1 or 3 (2 is refused); and whether the gold keeps the exact outline of its
-  land (proposed) or reaches over to real land as now. The owner has a Mac app of stage 9 with
-  a switch for each, made with `tools/mockups/mac_app.sh` and not yet tried on a Mac. The clear ice of the trial stays. See "A trial, and the owner's answer" in
-  `docs/stones.md`. Do not build a look into the game before the choice.
-- Done in the game (owner, 2027-01-01): the mirror reflects land however far away it is, also
-  past the edge of the stage. Only its width bounds an image. A finger that goes diagonally
-  no longer makes the mirror jump to the other row (found in a clip).
+- **The look is chosen and built** (owner, 2027-01-01, after playing stage 9 on the Mac: "The art is
+  amazing, so keep it that way. [...] the edge would be D for dog. Light is 1. Reflection use
+  exact."). Do not change the look of stage 9 without the owner. Start it with `-- --stones=9`. The
+  four points the owner wanted tuned are done and wait for their eye: the same waves on both sides,
+  no clipping on gold that is still good, a separate history of footprints, a softer arm and gaze.
+- **Now: the puzzles** (owner: "the puzzle part is a disaster, so let's work on that"). Nothing a
+  player does is ever remembered, so trying always wins. The proposal is **fresh snow**: a sketch to
+  play is in `docs/trials/fresh_snow.html`, the reasons and numbers in `docs/stones.md`, "Puzzles".
+  Waiting for the owner's word. Do not build it into the game before that.
+- **Not decided** (owner, twice): whether the mirror may move while she stands on gold. No new stage
+  may need it. `tools/puzzles/` checks a stage both ways.
+- The old stone door in stage 9 is still on trial as the way out; the others keep the ring.
+- The mirror reflects land however far away it is, also past the edge of the stage. Only its width
+  bounds an image.
+- A Mac app of one stage: `tools/mockups/mac_app.sh` (`docs/art/mockups.md`).
 - How to make boards like these: `docs/art/mockups.md`, scripts in `tools/mockups/`.
 - After that (owner): better puzzles and tutorials, more intuitive controls and stages.
 - The goal (owner, 2026-12-31): an exit, as in Monument Valley; her sister only hinted at, and

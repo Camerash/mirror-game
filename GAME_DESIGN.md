@@ -48,7 +48,8 @@ Agreed (owner):
 Proposed (agent): she falls only when the stone under her really goes; the first three
 stages, the lights that show what a finger can do, and the ring in the glass.
 
-Open: better puzzles (the next step), better tutorials, whether the ring is the goal.
+Open: better puzzles (now; fresh snow is proposed), better tutorials, and whether the mirror may move while
+she stands on its gold (the owner has not decided; it may while gold stays under her).
 
 ## Agreed world rules
 
@@ -227,6 +228,10 @@ The isles (the mirror divides the whole place) were refused on 2026-12-30. The r
 - Agreed: blue land is real and never changes. A small mirror, two places wide, slides freely and turns to four sides. It reflects only the real land straight before it, as wide as the mirror and however far away, also past the edge of the stage (owner, 2027-01-01: before, three places deep); she walks on the image. A tree blocks. No move is refused; when the ground under her goes, she falls and is back at the move before. The view stays at 45 degrees and turns to four sides.
 - Agreed (owner, 2026-12-31): the goal is a way out, as in Monument Valley. Her sister is only hinted at, and she is not the goal of every stage.
 - On trial in one stage: the way out is an old stone door with pale light in it.
+- Agreed (owner, 2027-01-01): the gold is the exact outline of the land that it shows. It never grows to meet real land. Water moves the same way round land and round its image.
+- Agreed (owner, 2027-01-01): her steps on real land show in the reflection too. Her steps on the reflection never show on the real side. Both are kept when the mirror moves.
+- Not decided (owner, 2027-01-01): whether the mirror may be moved while she stands on the gold. No new stage may need it.
+- Proposed (agent, 2027-01-01): fresh snow. It always carries her, but its gold is gone once she has really walked on it; steps on its gold leave it whole. A sketch to play: `docs/trials/fresh_snow.html`.
 - Agreed (owner, 2027-01-01): refine one stage until it is right before building the others. The present ten are trial versions and their puzzles are not good enough yet.
 
 ## Later exploration

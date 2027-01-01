@@ -7,6 +7,9 @@ show. No image generator is used.
 
 ![The board of the gold's edge](mockups/gold_edges.jpg)
 
+The owner asked for a better edge after this board, saw a second one, played all looks as switches in a
+Mac app, and chose: edge D, light 1, the exact outline. Playing decided it, not the pictures alone.
+
 ## The way of working
 
 1. **Sort the owner's words first** into what to keep, what to go back to, what is refused and
@@ -40,7 +43,9 @@ show. No image generator is used.
    broke through the gold. Ask at each picture: does the rule say that this is here?
    Compare each picture with the one before it, too: a jump of one picture is easy to miss by eye,
    and may be a fault of the game itself (a diagonal drag was).
-10. **Send the pictures with an opinion:** what each look does well and what it costs, which one
+10. **For a rule or a puzzle, no picture is enough:** make a small browser sketch at 45 degrees that can be
+   played, before any art. Example: `docs/trials/fresh_snow.html`. Let a script play each of its stages to the end.
+11. **Send the pictures with an opinion:** what each look does well and what it costs, which one
     you would take and why, and one question at the end. If a look promises something that the
     rule does not do, say so. Then wait.
 
