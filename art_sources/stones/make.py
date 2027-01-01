@@ -25,6 +25,7 @@ import sculpt  # noqa: E402
 ORDER = sculpt.ORDER
 FACES = {"fir0": 11000, "fir1": 9500}
 APART = 3.2                 # while they are baked, so that none is in another's shade
+NAME = "firs"               # of the files that come out (`door.py` sets its own)
 SCALE = {"dusk": 0.75, "morning_z": 3.0, "morning_x": 3.0}
 
 if len(sys.argv) > 1:
@@ -211,13 +212,13 @@ def export(folder, low_path, bakes, out):
         # Written as it is: the glTF keeps it linear, and so does the game.
         layer.data.foreach_set("color", np.stack([white, np.clip(thin, 0, 1), np.zeros(len(v)), np.ones(len(v))], axis=1).astype(np.float32).ravel())
         made.data.attributes.active_color_name = "Snow"
-    bpy.ops.export_scene.gltf(filepath=os.path.join(out, "firs.glb"), export_yup=True, export_animations=False, export_vertex_color="ACTIVE", export_materials="PLACEHOLDER")
+    bpy.ops.export_scene.gltf(filepath=os.path.join(out, NAME + ".glb"), export_yup=True, export_animations=False, export_vertex_color="ACTIVE", export_materials="PLACEHOLDER")
     for when, scale in SCALE.items():
         light = clean(picture(os.path.join(bakes, when + ".exr")), w, h) * colour[..., :3]
         print(when, [round(float(np.quantile(light[colour[..., 3] > 0], q)), 3) for q in (0.5, 0.95, 0.995)])
         light = np.clip(light / scale, 0, 1)
         srgb = np.where(light <= 0.0031308, light * 12.92, 1.055 * light ** (1 / 2.4) - 0.055)
-        Image.fromarray(np.round(srgb[::-1] * 255).astype(np.uint8)).save(os.path.join(out, "firs_" + when + ".webp"), quality=88, method=6)
+        Image.fromarray(np.round(srgb[::-1] * 255).astype(np.uint8)).save(os.path.join(out, NAME + "_" + when + ".webp"), quality=88, method=6)
 
 
 if __name__ == "__main__":

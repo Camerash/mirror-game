@@ -5,6 +5,7 @@ render_mode unshaded, shadows_disabled;
 #include "res://stones/look.gdshaderinc"
 
 uniform sampler2D reflection : source_color, filter_linear, repeat_disable;
+#include "res://stones/lake.gdshaderinc"
 uniform float ice_time = 0.0;
 const vec4 ripple = vec4(0.7071, -0.7071, 0.7071, 0.7071);
 uniform vec4 rings_made[4];
@@ -66,23 +67,10 @@ void fragment() {
 	image /= 1.21;
 	vec3 seen = mix(dusk, image.rgb * mix(vec3(0.22, 0.24, 0.28), vec3(0.30, 0.235, 0.17), smoothstep(0.02, 0.25, image.r - image.b)) + dusk * 0.25, clamp(image.a, 0.0, 1.0) * 0.88);
 
-	// The light of the glass: strong at its foot, and gone where it stops seeing.
-	// While the mirror moves it is whole up to its edges, so that the hand sees what it holds.
-	// It has no corners: it is light, not a mat.
-	const float ROUND = 0.62;
-	vec2 over = vec2(abs(at.x) - (1.12 - ROUND), abs(at.z) - (deep + 0.10 - ROUND)) + (quick.xz - 0.5) * 0.30;
-	float well = ROUND - length(max(over, vec2(0.0))) - min(max(over.x, over.y), 0.0);
-	float side = smoothstep(0.0, mix(0.55, 0.38, held), well) * (at.z < 0.0 ? 1.0 : mix(0.35, 0.7, held));
-	float along = abs(at.z) / deep;
-	// Quiet water: the light lies on it evenly, the same from every side.
-	float sheen = 0.86 + 0.46 * (slow.y - 0.5) + 0.55 * (quick.x - 0.5);
-	float pool = mix(0.36, 1.0, held) * side * (0.120 * exp(-along * 2.4) + 0.016 + 0.052 * held);
-	seen += morning_color * vec3(1.0, 0.84, 0.62) * sheen * pool * (1.0 - 0.72 * under) * (1.0 - 0.6 * image.a);
+	seen = lake(seen, at, world, run, image.a * smoothstep(0.02, 0.25, image.r - image.b), t, far_mist);
 
 	float veil = smoothstep(0.50, 0.95, drift) * 0.16 + far * 0.10;
 	seen = mix(seen, far_mist, veil * (1.0 - 0.6 * under) * 0.8);
-	float light = wave_at(world);
-	seen += morning_color * light * 0.10 * (0.4 + smoothstep(-0.05, 0.4, ripples));
 	seen += (hash31(vec3(FRAGCOORD.xy, 1.0)) - 0.5) * 0.004;
 	ALBEDO = film(seen);
 }

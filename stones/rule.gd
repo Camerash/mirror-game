@@ -30,6 +30,9 @@ var her := Vector2i.ZERO
 var ring := Vector2i.ZERO
 ## Where the mirror stands when the stage begins.
 var mirror := Vector3.ZERO
+## Where a stone door stands (x, z) and the way it looks, or INF. She comes to the ring
+## before it, and goes out through it. Nobody steps through it from behind.
+var door := Vector3.INF
 ## What the stage is there to teach: "slide", "turn", "view" or nothing.
 var shows := ""
 
@@ -49,6 +52,8 @@ static func from_map(stage: Dictionary) -> StoneRule:
 			elif mark == "*":
 				made.ring = Vector2i(x, z)
 	made.mirror = Vector3(stage["mirror"][0], stage["mirror"][1], float(stage["mirror"][2]) * QUARTER)
+	if stage.has("door"):
+		made.door = Vector3(stage["door"][0], stage["door"][1], float(stage["door"][2]) * QUARTER)
 	made.shows = stage.get("shows", "")
 	return made
 
@@ -133,10 +138,17 @@ func reach(glass: Vector3, from: Vector2i) -> Dictionary:
 		var at: Vector2i = open.pop_front()
 		for way: Vector2i in WAYS:
 			var next := at + way
-			if free.has(next) and not before.has(next):
+			if free.has(next) and not before.has(next) and not shut(at, next):
 				before[next] = at
 				open.append(next)
 	return before
+
+
+## Whether the door stands between two cells beside each other.
+func shut(one: Vector2i, other: Vector2i) -> bool:
+	if not door.is_finite() or (one != ring and other != ring):
+		return false
+	return one + other == ring * 2 - Vector2i(out_of(door.z).round())
 
 
 ## Whether something is still under her at `at`, also while the mirror moves.

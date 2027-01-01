@@ -3,9 +3,10 @@
     python land.py sculpt N WORK          hi and low shapes
     python land.py bake N WORK colour|dusk|morning_z|morning_x [size] [samples]
     python land.py export N WORK OUT
+    python land.py far N OUT               only landN_far.exr, from OUT/landN_map.png
 
 The trees throw their shade on it, so a bake needs FIRS, the folder that
-`python sculpt.py FOLDER` wrote.
+`python sculpt.py FOLDER` wrote, and the door, too (`door.py sculpt FOLDER`).
 
 x is the game's x, y its -z. The places of the grid keep their middles; the shore goes
 its own way round them. A place to stand on has a shallow hollow, like an old step under
@@ -28,7 +29,9 @@ class Land:
         stage = json.load(open(os.path.join(HERE, "..", "..", "stones", "stages.json")))["stages"][n - 1]
         rows = stage["map"]
         self.n, self.w, self.h = n, len(rows[0]), len(rows)
-        self.cells = {(x, -z): k for z, row in enumerate(rows) for x, k in enumerate(row) if k in "@*#T"}
+        self.door = stage.get("door")
+        # Where a door leads out there is snow, and no paving for a ring.
+        self.cells = {(x, -z): ("#" if k == "*" and self.door else k) for z, row in enumerate(rows) for x, k in enumerate(row) if k in "@*#T"}
         self.low = np.array([-0.5 - PAD, 0.5 - self.h - PAD])
         self.size = np.array([self.w + 2 * PAD, self.h + 2 * PAD])
         nx, ny = np.round(self.size / STEP).astype(int)
@@ -57,6 +60,12 @@ class Land:
         d = signed(d < 0.32, STEP) + 0.32
         wide = signed(signed(full, STEP) < 0.40, STEP) + 0.40 - 0.045
         d = smax(d, wide, 0.05)
+        if self.door:
+            # A door is wider than a place: the shore goes round its foot.
+            angle = self.door[2] * np.pi / 2
+            ax, ay = np.cos(angle), np.sin(angle)
+            along = np.clip((x - self.door[0]) * ax + (y + self.door[1]) * ay, -0.52, 0.52)
+            d = smin(d, np.hypot(x - self.door[0] - ax * along, y + self.door[1] - ay * along) - 0.37 + 0.05 * noise(x * 1.7 + s, y * 1.7), 0.18)
         # Two places that only touch at a corner are not joined.
         for cx, cy in self.cells:
             for a in (-1, 1):
@@ -87,6 +96,12 @@ class Land:
                 q = np.maximum(q, 0)
                 top = top - rng.uniform(0.020, 0.032) * np.exp(-0.9 * q ** 2.4)
         self.top = smax(top, np.full_like(top, 0.010), 0.012).astype(np.float32)
+        self.high = 0.15
+        if self.door:
+            import door
+            u, v = x - self.door[0], y + self.door[1]
+            self.top = self.top + door.drift(u * ay - v * ax, u * ax + v * ay).astype(np.float32)
+            self.high = 0.34
 
     def look(self, table, x, y):
         return map_coordinates(table, [(x - self.low[0]) / STEP - 0.5, (y - self.low[1]) / STEP - 0.5], order=1, mode="nearest")
@@ -130,7 +145,10 @@ class Land:
 
     def mesh(self, g):
         lo = np.array([min(c[0] for c in self.cells) - 0.62, min(c[1] for c in self.cells) - 0.62, -0.36])
-        hi = np.array([max(c[0] for c in self.cells) + 0.62, max(c[1] for c in self.cells) + 0.62, 0.15])
+        hi = np.array([max(c[0] for c in self.cells) + 0.62, max(c[1] for c in self.cells) + 0.62, self.high])
+        if self.door:
+            at = np.array([self.door[0], -self.door[1]])
+            lo[:2], hi[:2] = np.minimum(lo[:2], at - 1.02), np.maximum(hi[:2], at + 1.02)
         axes = [np.arange(a, b, g, dtype=np.float32) for a, b in zip(lo, hi)]
         out = []
         for part in np.array_split(axes[0], max(1, len(axes[0]) // 60)):
@@ -210,6 +228,14 @@ def do_bake(n, work, when, size=1536, samples=48):
             fir.location = (cx, cy, 0.03)
             fir.data.materials.append(None)
             hi.append(fir)
+    if land.door:
+        q = np.load(os.path.join(os.environ["FIRS"], "door.npz"))
+        door = laid(kit, "Door", q["v"], q["f"])
+        for key in ("snow", "number", "joint"):
+            kit.attribute(door, key, q[key])
+        door.location, door.rotation_euler = (land.door[0], -land.door[1], 0.02), (0, 0, (land.door[2] - 1) * np.pi / 2)
+        door.data.materials.append(None)
+        hi.append(door)
     stone = kit.stone_and_snow()
     for obj in hi:
         obj.data.materials.clear()
@@ -280,8 +306,33 @@ def do_export(n, work, out):
     k = 4
     flat = [np.clip(t, 0, 1)[k // 2::k, k // 2::k].T[::-1] for t in (0.5 - land.d, (np.where(land.bare > 0.5, 0.006, land.top) + 0.05) / 0.25)]
     Image.fromarray(np.round(np.dstack(flat + [flat[0] * 0]) * 255).astype(np.uint8)).save(name + "_map.png")
+    far(bpy, flat[0], name + "_far.exr")
+
+
+def far(bpy, inside, out, room=3, dots=25):
+    """How far the water is from the shore, in places, for the lines of the lake. It is
+    softer farther out, and it needs halves: in bytes the lines would have steps."""
+    land = np.pad(inside, room * dots) > 0.5
+    d = signed(land, 1.0 / dots)
+    near, mid, wide = (gaussian_filter(d, s * dots) for s in (0.06, 0.20, 0.42))
+    a, b = np.clip(d / 0.35, 0, 1), np.clip((d - 0.35) / 0.8, 0, 1)
+    d = (near * (1 - a) + a * (mid * (1 - b) + wide * b))[::2, ::2].astype(np.float32)
+    image = bpy.data.images.new("far", d.shape[1], d.shape[0], float_buffer=True, alpha=False)
+    image.colorspace_settings.name = "Non-Color"
+    image.pixels.foreach_set(np.dstack([d, d, d, d * 0 + 1])[::-1].astype(np.float32).ravel())
+    scene = bpy.context.scene
+    how = scene.render.image_settings
+    how.file_format, how.color_mode, how.color_depth, how.exr_codec = "OPEN_EXR", "BW", "16", "ZIP"
+    scene.view_settings.view_transform = "Raw"
+    image.save_render(os.path.abspath(out), scene=scene)
+
+
+def do_far(n, out):
+    from PIL import Image
+    name = os.path.join(out, f"land{n}")
+    far(make.bpy, np.asarray(Image.open(name + "_map.png").convert("RGB"))[..., 0] / 255.0, name + "_far.exr")
 
 
 if __name__ == "__main__":
     what, n, rest = sys.argv[1], int(sys.argv[2]), sys.argv[3:]
-    {"sculpt": do_sculpt, "bake": do_bake, "export": do_export}[what](n, *[int(r) if r.isdigit() else r for r in rest])
+    {"sculpt": do_sculpt, "bake": do_bake, "export": do_export, "far": do_far}[what](n, *[int(r) if r.isdigit() else r for r in rest])

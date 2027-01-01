@@ -17,7 +17,7 @@ const WAYS := [
 	[2, [[2.5, 0.5, 1, 1, 2], [2.5, 3.5, 1, 4, 3]]],
 	[2, [[2.5, 3.5, 1, 4, 4], [3.5, 2.5, 0, 3, 0]]],
 	[3, [[3.5, 1.5, 2, 3, 3], [2.5, 1.5, 2, 2, 3], [1.5, 1.5, 2, 3, 0]]],
-	[4, [[2.5, 3.5, 1, 1, 3], [2.5, 2.5, 1, 1, 2], [2.5, 1.5, 1, 1, 1], [2.5, 0.5, 1, 0, 0]]],
+	[4, [[3.5, 3.5, 1, 2, 3], [3.5, 2.5, 1, 2, 2], [3.5, 1.5, 1, 2, 1], [3.5, 0.5, 1, 1, 0]]],
 	[4, [[1.5, 2.5, 0, 2, 0], [2.5, 2.5, 0, 3, 0], [3.5, 2.5, 0, 5, 1], [4.5, 2.5, 2, 4, 5]]],
 ]
 var failures := 0
@@ -63,6 +63,11 @@ func _rule() -> void:
 	check(not rule.carries(Vector3(-0.5, 1.5, 0.0), on), "until its edge has passed")
 	check(rule.carries(Vector3(9.0, 9.0, 1.0), Vector2(0, 0)), "a real stone always does")
 	check(rule.rest(Vector3(-4.0, 1.9, -0.1)).is_equal_approx(Vector3(-0.5, 1.5, 0.0)), "it rests on a corner of the stage")
+	var far := Vector3(9.0, 9.0, 0.0)
+	var door := StoneRule.from_map({"map": ["#*@"], "mirror": [0.5, 1.5, 0], "door": [0.4, 0.0, 1]})
+	check(door.path(far, Vector2i(2, 0), Vector2i(1, 0)).size() == 1, "she walks up to the front of a door")
+	check(door.path(far, Vector2i(1, 0), Vector2i(0, 0)).is_empty(), "and not past it")
+	check(door.path(far, Vector2i(0, 0), Vector2i(1, 0)).is_empty(), "nor through it from behind")
 
 
 ## The fewest moves of the mirror from the start to the ring. She may stay on gold

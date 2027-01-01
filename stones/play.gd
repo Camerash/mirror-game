@@ -33,6 +33,11 @@ const DARK_AFTER := 0.50
 const DARK_SECONDS := 0.28
 const LIGHT_SECONDS := 0.45
 const ENDS_AFTER := 2.1
+## She stands still before the door for so long, and then goes in, more slowly.
+const WAITS := 1.0
+const ENTERS := 0.62
+## So long the picture stays after she went in.
+const AFTER_HER := 1.0
 ## She is shown what a touch can do when nothing has happened for so long.
 const HINT_FIRST := 3.2
 ## Sooner when the way is open and she only has to go.
@@ -312,6 +317,9 @@ func tap(at: Vector2) -> void:
 		if far < near:
 			near = far
 			best = one
+	# The door stands before what is behind it: a touch on it means to go there.
+	if not before_glass and _door_at(at) and free.has(rule.ring):
+		best = rule.ring
 	if best.x > -99 and not (before_glass and best == _next()):
 		place.answer_tap(Vector2(best))
 		walk(best)
@@ -326,12 +334,26 @@ func tap(at: Vector2) -> void:
 	if on_glass(at, 8.0):
 		push(at)
 		return
+	if _door_at(at):
+		place.answer_tap(Vector2(rule.ring))
+		_look_at(Vector2(rule.door.x, rule.door.y))
+		return
 	# She looks at a stone that she cannot reach yet.
 	for one: Vector2i in rule.ground(rests):
 		if Vector2(one).distance_to(ground) < NEAR:
 			place.answer_tap(Vector2(one))
 			_look_at(Vector2(one))
 			return
+
+
+## Whether a touch is on the stone door.
+func _door_at(at: Vector2) -> bool:
+	if not rule.door.is_finite():
+		return false
+	var spot := Vector2(rule.door.x, rule.door.y)
+	var foot := place.eye.shown(spot, 0.2)
+	var top := place.eye.shown(spot, StonePlace.DOOR.y - 0.3)
+	return Geometry2D.get_closest_point_to_segment(at, foot, top).distance_to(at) < foot.distance_to(top) * 0.26
 
 
 func _fir_at(at: Vector2) -> Dictionary:
@@ -472,6 +494,8 @@ func _put(state: Dictionary) -> void:
 	_slides = false
 	_fall = {}
 	place.reached = 0.0
+	_enters = false
+	place.take_her(false)
 	place.her.reset_motion()
 	place.follow(glass, 0.0, 0.0, 0.0)
 	place.her.position = Vector3(cell.x, place.height(Vector2(cell)), cell.y)
@@ -617,7 +641,8 @@ func _walk(delta: float) -> void:
 	if not _route.is_empty():
 		var here := Vector2(her.position.x, her.position.z)
 		var from := here
-		var step := SPEED * delta
+		var fast := SPEED * (ENTERS if _enters else 1.0)
+		var step := fast * delta
 		while not _route.is_empty() and step > 0.0:
 			var to := _route[0]
 			var far := here.distance_to(to)
@@ -629,7 +654,7 @@ func _walk(delta: float) -> void:
 				here += (to - here).normalized() * step
 				step = 0.0
 		var way := (here - from).normalized()
-		velocity = Vector3(way.x, 0.0, way.y) * SPEED
+		velocity = Vector3(way.x, 0.0, way.y) * fast
 		var last := here
 		for point: Vector2 in _route:
 			left += last.distance_to(point)
@@ -637,13 +662,16 @@ func _walk(delta: float) -> void:
 		her.position.x = here.x
 		her.position.z = here.y
 		var on := Vector2i(here.round())
-		if on != cell and rule.ground(rests).has(on):
+		if not _enters and on != cell and rule.ground(rests).has(on):
 			cell = on
 		if _route.is_empty():
-			cell = _goal
 			velocity = Vector3.ZERO
-			_arrive()
+			if not _enters:
+				cell = _goal
+				_arrive()
 	var high := place.height(Vector2(her.position.x, her.position.z))
+	if _enters:
+		high = maxf(high, place.height(Vector2(cell)))
 	her.position.y = lerpf(her.position.y, high, 1.0 - exp(-delta * 16.0))
 	if her.motion != null:
 		var watches: bool = _drag.get("moves", false) or not _swing.is_empty() or _hand.holds > 0.3
@@ -654,11 +682,17 @@ func _walk(delta: float) -> void:
 		her.motion.look_much = lerpf(her.motion.look_much, 1.0 if _looks > 0.0 and _route.is_empty() else 0.0, 1.0 - exp(-delta * 6.0))
 		her.motion.glad = lerpf(her.motion.glad, 1.0 if _done >= 0.0 else 0.0, 1.0 - exp(-delta * 3.0))
 	if _done >= 0.0 and _route.is_empty():
-		her.turn_to(atan2(place.eye.global_basis.z.x, place.eye.global_basis.z.z), delta, 0.16)
+		var face := Vector2(place.eye.global_basis.z.x, place.eye.global_basis.z.z)
+		if rule.door.is_finite():
+			face = -StoneRule.out_of(rule.door.z)
+		her.turn_to(atan2(face.x, face.y), delta, 0.16)
 	her.update_motion(delta, velocity, true, false, left if left > 0.0 else INF)
 
 
 var _looks := 0.0
+## Whether she goes through the door, and when she was gone.
+var _enters := false
+var _gone := INF
 
 
 func _look_at(at: Vector2) -> void:
@@ -672,7 +706,7 @@ func _arrive() -> void:
 	_know()
 	if cell == rule.ring:
 		_done = 0.0
-		place.light_way(rule.reach(rests, cell), Vector2(cell))
+		place.light_way(rule.reach(rests, cell), Vector2(cell), rule.door.is_finite())
 		place.ice.ring(Vector3(cell.x, StonePlace.WATER, cell.y))
 		sounds.play("goal", -2.0)
 		stage_done.emit(index)
@@ -683,8 +717,24 @@ func _end(delta: float) -> void:
 	if _done < 0.0 or _busy_dark:
 		return
 	_done += delta
-	if _done > ENDS_AFTER and index + 1 < stages.size():
+	var ends := ENDS_AFTER
+	if rule.door.is_finite():
+		if not _enters and _done > WAITS:
+			_enter()
+		if _enters and _route.is_empty():
+			_gone = minf(_gone, _done)
+		ends = _gone + AFTER_HER
+	if _done > ends and index + 1 < stages.size():
 		_through_dark(open.bind(index + 1), 1.6)
+
+
+## She goes through the door, and the light in it takes her.
+func _enter() -> void:
+	_enters = true
+	_gone = INF
+	place.take_her(true)
+	var on := Vector2(rule.door.x, rule.door.y)
+	_route = [on, on - StoneRule.out_of(rule.door.z) * 0.55]
 
 
 ## Whether the back of the mirror stands before her or before where she can go.

@@ -19,6 +19,15 @@ uniform vec4 prints_at = vec4(0.0, 0.0, 1.0, 1.0);
 // How far a fir leans at its top (x, z), and how much more room its branches need.
 instance uniform vec2 sway = vec2(0.0);
 instance uniform float wide = 0.0;
+#include "res://stones/door.gdshaderinc"
+#ifdef DOOR
+// Where its lines are cut, seen on its face (`door_lines.png`).
+uniform sampler2D cut_lines : filter_linear_mipmap, repeat_disable;
+#endif
+#ifdef LAND
+// The door that stands on this land: its place (x, z) and the way it looks.
+uniform vec4 door_at = vec4(0.0);
+#endif
 
 varying vec3 world;
 varying vec3 way;
@@ -107,6 +116,18 @@ float glints(vec3 p, vec3 n, vec3 half_way, float much) {
 	}
 	return all * much;
 }
+
+#ifdef LAND
+// The snow that the mirror sees wakes: a low sun out of the glass, rose with a soft border.
+vec3 wakes(vec3 seen, vec3 at, vec3 from, vec3 n, float snow, float sparkle) {
+	float there = smoothstep(-0.12, 0.26, looks(at, 0.35) + (texture(noises, from.xz * 0.42).x - 0.5) * 0.30) * smoothstep(-0.02, 0.05, -at.z) * 0.80;
+	vec3 out_ = normalize((inverse(to_pane) * vec4(0.0, 0.0, 1.0, 0.0)).xyz);
+	float drift = texture(noises, vec2(at.x * 0.55, at.z * 0.085 + 0.2)).z * 0.6 + texture(noises, vec2(at.x * 1.4, at.z * 0.16)).x * 0.4;
+	float low = clamp(0.46 + 1.25 * (dot(n, normalize(out_ + vec3(0.0, 0.42, 0.0))) - 0.36) + 1.15 * (drift - 0.5), 0.0, 1.35) * mix(1.15, 0.70, clamp(-at.z / deep, 0.0, 1.0));
+	vec3 risen = dot(seen, vec3(0.30, 0.50, 0.20)) * (vec3(1.02, 0.86, 0.96) + mix(vec3(1.10, 0.56, 0.36), vec3(1.10, 0.68, 0.36), low) * low * 0.92);
+	return mix(seen, risen, there * mix(0.55, 1.0, snow)) + vec3(2.8, 1.9, 1.2) * sparkle * there * 1.4;
+}
+#endif
 
 void vertex() {
 	white = COLOR.rgb;
@@ -229,8 +250,10 @@ void fragment() {
 		// The last of the sky along the edges that turn away.
 		seen += vec3(0.055, 0.085, 0.140) * pow(1.0 - clamp(dot(up, eye), 0.0, 1.0), 2.5);
 		// The glass shines on what it sees.
+#ifndef LAND
 		float warm = spill(at, normalize((to_pane * vec4(up, 0.0)).xyz)) + in_strip(at, -1.0, 0.09) * (0.03 + 0.05 * held);
 		seen += body * morning_color * vec3(1.0, 0.86, 0.68) * warm * mix(7.0, 2.6, snow);
+#endif
 	}
 	if (snow > 0.02) {
 		// The snow is never smooth: soft drifts of the wind, and its grain.
@@ -271,6 +294,11 @@ void fragment() {
 		vec3 through = mirrored ? vec3(0.85, 0.44, 0.20) : vec3(0.06, 0.10, 0.17);
 		seen += through * snow * (white.y * (0.10 + 0.34 * clamp(0.55 - 0.55 * dot(n, sun), 0.0, 1.0)) * (1.0 - 0.7 * step_.r) + step_.g * 0.04);
 		seen += (mirrored ? vec3(2.6, 2.0, 1.35) * lit : vec3(0.75, 0.92, 1.25)) * glints(here, n, normalize(sun + eye), snow * (1.0 - step_.r));
+#ifdef LAND
+		if (!mirrored) {
+			seen = wakes(seen, at, from, n, snow, glints(here, n, normalize(sun + eye), snow));
+		}
+#endif
 		// Loose snow runs over it with the wind, in gusts.
 		vec2 wind = vec2(from.x * 0.92 + from.z * 0.38, from.z * 0.92 - from.x * 0.38);
 		wind.y += (texture(noises, vec2(wind.x * 0.30 - TIME * 0.05, wind.y * 0.22)).r - 0.5) * 0.34;
@@ -309,6 +337,31 @@ void fragment() {
 	}
 	float lights = 0.0;
 #endif
-	seen = mix(seen, seen * vec3(1.9, 1.55, 1.15) + vec3(0.110, 0.070, 0.028), lights);
+#ifdef DOOR
+	// The light in it lies on the sides of the way through, and runs out through its lines
+	// as a wave on the lake does: hardly at all, until somebody stands before it.
+	float off_ = from_door(vec2(here.z, here.y)), side_ = abs(here.x);
+	// It stands out from the dark lake: old stone takes more of the sky than the land does.
+	float grey_ = dot(seen, vec3(0.30, 0.50, 0.20));
+	seen = mix(mix(seen, grey_ * vec3(0.86, 0.99, 1.22), 0.55) * 1.45 + vec3(0.006, 0.010, 0.018), seen * mix(1.0, 1.36, smoothstep(0.14, 0.36, grey_)), snow);
+	float in_way = smoothstep(0.030, -0.005, off_) * (1.0 - 0.55 * smoothstep(0.0, 0.17, side_));
+	seen += DOOR_PALE * in_way * (0.15 + 0.20 * woken) * smoothstep(1.5, 0.2, here.y);
+	float line_ = texture(cut_lines, vec2(here.z / 1.28 + 0.5, 1.0 - here.y / 2.56)).r * smoothstep(0.115, 0.145, side_);
+	float laps = pow(0.5 + 0.5 * sin(off_ * 11.0 - door_time * 0.85), 3.0);
+	float reach_ = smoothstep(0.0, 0.25, woken * 1.05 - off_);
+	seen *= 1.0 - 0.30 * line_;
+	seen += DOOR_PALE * line_ * (exp(-off_ * 4.2) * (0.05 + 0.26 * laps) + reach_ * (0.55 + 0.35 * laps));
+	seen += DOOR_PALE * 0.10 * exp(-max(off_, 0.0) * 9.0) * (0.5 + woken) * smoothstep(0.115, 0.145, side_);
+#endif
+	seen = mix(seen, mix(seen * vec3(1.9, 1.55, 1.15) + vec3(0.110, 0.070, 0.028), seen * vec3(1.25, 1.38, 1.42) + DOOR_PALE * 0.05, wave_pale), lights);
+#ifdef LAND
+	if (!mirrored && door_at.zw != vec2(0.0)) {
+		// The light in the door falls out on the snow.
+		vec2 off_ = world.xz - door_at.xy;
+		float ahead = dot(off_, door_at.zw), aside = dot(off_, vec2(-door_at.w, door_at.z));
+		float falls = smoothstep(0.34 + 0.30 * abs(ahead), 0.10, abs(aside)) * exp(-abs(ahead) * mix(2.1, 1.5, woken)) * mix(0.45, 1.0, smoothstep(-0.1, 0.1, ahead));
+		seen += seen * DOOR_PALE * falls * (0.85 + 0.9 * woken) * clamp(0.3 + up.y, 0.0, 1.0);
+	}
+#endif
 	ALBEDO = film(seen);
 }

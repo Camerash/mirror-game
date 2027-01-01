@@ -18,6 +18,8 @@ uniform vec3 dusk_way = vec3(-0.55, 0.78, -0.30);
 // How much of the morning is on her where a place says so itself (`stones/`); below
 // zero the mirror's light says it.
 uniform float lit = -1.0;
+// Where a door takes her: what is past this plane (its way out, and how far) is gone.
+uniform vec3 leaves = vec3(0.0, 0.0, -1000.0);
 
 varying vec3 world;
 varying vec3 way;
@@ -93,6 +95,9 @@ void vertex() {
 
 void fragment() {
 	vec3 at = at_pane(world);
+	if (dot(world.xz, leaves.xy) < leaves.z) {
+		discard;
+	}
 	if (reflection && in_morning(world, CAMERA_POSITION_WORLD, FRAGCOORD.xy) == 0) {
 		discard;
 	}
@@ -163,6 +168,8 @@ void fragment() {
 		}
 	}
 	seen = mix(seen, sunlit, risen);
+	// Its light takes her before she is gone.
+	seen = mix(seen, vec3(0.78, 0.93, 0.98), 0.88 * smoothstep(0.46, 0.0, dot(world.xz, leaves.xy) - leaves.z));
 	ALBEDO = film(seen);
 #ifdef BEHIND
 	// Not her soles in the snow, nor her image in the water, nor what is under it.

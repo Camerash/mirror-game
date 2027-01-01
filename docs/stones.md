@@ -33,8 +33,29 @@ The rest of the rule as the owner played it:
   it. She has no reflection.
 - When the stone under her goes, she falls, the picture goes dark, and she and the mirror
   are back at the move before. No move is refused. Undo and Start again are always there.
-- The stage ends when she stands on the real ring. OPEN by the owner's word: whether to
-  complete the ring is the goal of the game.
+- The stage ends when she stands on the real ring; in stage 9 she goes out through a door.
+
+## The goal: a way out (owner, 2026-12-31)
+
+"It can be something not so tangible. Just like Monument valley, maybe just an exit." Her
+sister "should only be hinted at. Not the goal for all stages." Of the exits drawn for it
+the owner refused the ripple that stands up and asked to try the old stone door
+(2027-01-01). It is ON TRIAL in stage 9; the other stages keep the ring until the owner
+decides.
+
+- One tall worn stone with a low arch, on real land, facing the way she comes. Its light is
+  pale: neither the dusk nor the gold of the mirror. Its image is a gold stone with nothing
+  in it, so only the real one leads out.
+- She comes to it, the light runs out through the lines cut round it, she stands still for a
+  second, and then she walks in and the light takes her. A touch on the door sends her there.
+  She cannot pass it from behind.
+
+## One stage first (owner, 2027-01-01)
+
+"Keep refining this until we build into other stages, because [...] the other stage are not
+ready yet. The other stage are just like trial versions, and I don't think the puzzle
+themselves are very satisfactory. So let's try to focus on refining this on a single stage
+first." The one stage is 9. Do not work on the other nine.
 
 Proposal of the agent, built: if the mirror slides along itself and the same image stays
 under her, she keeps standing. In the sketch every move made her fall. It changes the
@@ -56,6 +77,16 @@ frame for these stages.
 - The image is the same bank in gold morning light, cut by what the ice can see. Its cut
   edge is a rounded shore too.
 - The ice is clearer before her, the ring and a tree, so that they are seen through its front.
+- Where the reflection is bounded, the lake says it (2027-01-01, ON TRIAL). Fine lines lie
+  round the land, and round its image just the same, and lap slowly outward, as rings on
+  still water do. They belong to the lake, never to the mirror. Where the mirror looks, its
+  morning lies on them: the dark water turns violet, rose and peach, most by the land that it
+  sees and by its image, and it has no edge. The snow that it sees wakes in rose. When a new
+  way opens, a wave runs through the lines.
+  It comes from the owner's choice of "the lines concept" ("mystic and mythology [...] Dune";
+  "make the lines animated and more natural"; "Morning in the water is good and close too").
+  Refused on the way: a lane of light with sharp edges, and lines that look as if the ice
+  shoots them out ("more organic or more free-formed instead of like a technical indicator").
 
 ![The approved look: the drawing, and stages in the game](art/two-lights/built-stones.jpg)
 
@@ -75,9 +106,10 @@ ring.
 | 5 | 1 | The frosted back: turn the view to see the front |
 | 6, 7 | 2 | Two bridges, one after the other, with real land between |
 | 8 | 3 | Stand on the image while the mirror slides along |
-| 9, 10 | 4 | The same, further; in 10 a turn at the end |
+| 9 | 4 | The same, further. The stage that is being refined, with the door |
+| 10 | 4 | The same, with a turn at the end |
 
-They are there to feel the rule. Better puzzles are the next step (owner).
+They are there to feel the rule; the owner does not find them satisfactory as puzzles.
 
 ## How it teaches
 
@@ -96,8 +128,7 @@ intuitive". There are no words. All of this is a proposal until the owner has pl
   It rests on the nearest corner.
 - A touch on one side of the mirror pushes that side away, like a door. The two buttons do
   the same. The same side of the screen always goes on turning it the same way.
-- While the mirror moves, the band of light on the water shows all that the glass sees and
-  where images can stand.
+- The morning on the water shows what the glass sees and where images can stand.
 - When a new way opens, a ring of light runs out from there (the ripple the owner loves).
 - A touch on a tree shakes it; at a stone that she cannot reach she only looks.
 - Every stone and image stays in the picture and clear of the buttons: when the mirror comes
@@ -116,10 +147,16 @@ intuitive". There are no words. All of this is a proposal until the owner has pl
 - `ice.gdshaderinc` draws the ice in three passes: its inside, its front over water and air,
   and a thin one over land and her (stencil). The front reads the picture behind it 16 times
   to blur it. This is the part to measure first on a phone.
+- `lake.gdshaderinc` draws the lines and the morning on the water. They follow the distance to
+  the shore (`landN_far.exr`, halves, since bytes give the lines steps), taken once for the
+  land and once through the glass. All stages share the water, so all of them have it.
+- `door.gdshader` is the stone with the light in its lines (`door_lines.png`),
+  `door_light.gdshader` the mist in the doorway. A stage has a door when `stages.json` says
+  where (`door`).
 - `her_behind.gdshader` draws the part of her that something hides.
 - `art_sources/stones/`: `land.py` makes the bank of one stage from its map (shape, bake,
   export), so a new or changed map needs its land made again; `make.py` and `sculpt.py` make
-  the firs, `ice.py` the sheet of ice. The start of each file says how to run it. `frost.png`
+  the firs, `door.py` the door, `ice.py` the sheet of ice. The start of each file says how to run it. `frost.png`
   holds frost and cracks for the ice; its frost comes from a Gemini Flash drawing. The files
   of the game are in `assets/sets/stones/` (about 13 MB). They are imported without coarser
   copies for small pictures: with them the cut edges of the gold get teeth.

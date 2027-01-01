@@ -220,16 +220,14 @@ Proposal, not yet agreed: a few characters stand in some stage areas. Walking up
 
 [The earlier story comparison](docs/story-directions.md) is kept as background.
 
-## On trial: the mirror divides the place
+## On trial: the stones
 
-Proposal by the agent, not agreed (2026-12-29). The owner asked for one stage in the Two lights look to find out how the puzzle would work, and then for absolutes to anchor it: `levels/25_isles.json`; the reasons and the solution are in [the direction](docs/direction.md). Only this stage plays by these rules.
+The isles (the mirror divides the whole place) were refused on 2026-12-30. The rule that replaced them is approved ("The rule plays great") and plays in `stones/`; the older stages keep the rules above until the owner decides how the two join. [Its record](docs/stones.md) has the details.
 
-- Land is absolute: the mirror never changes it. Built things, here the bridges, are what it reflects. She has no reflection (owner, 2026-12-29: "Maybe we should not have her reflection").
-- The mirror has no edge as a rule: past its plane there are the land and the reflections of the built things before it. Elsewhere it copies a bounded column.
-- It stands only on places made for it (`stands`, joined by `ways`), at 45 degrees, and does not turn, lift or change its size. The finger slides it along the ways, and it glides to the nearest place when it is let go.
-- She stops only on land, and the mirror moves only while she stands still. So no ground ever goes from under her, and there is no fall in this stage.
-- One button raises it and takes it down. Undo stays.
-- The stage ends when she stands at the ring and the glass comes to her. That is only an end for the trial: whether the ring is the goal is open (owner, 2026-12-29).
+- Agreed: blue land is real and never changes. A small mirror, two places wide, slides freely and turns to four sides. It reflects only the real land straight before it, up to three places deep; she walks on the image. A tree blocks. No move is refused; when the ground under her goes, she falls and is back at the move before. The view stays at 45 degrees and turns to four sides.
+- Agreed (owner, 2026-12-31): the goal is a way out, as in Monument Valley. Her sister is only hinted at, and she is not the goal of every stage.
+- On trial in one stage: the way out is an old stone door with pale light in it.
+- Agreed (owner, 2027-01-01): refine one stage until it is right before building the others. The present ten are trial versions and their puzzles are not good enough yet.
 
 ## Later exploration
 

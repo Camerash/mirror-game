@@ -14,7 +14,7 @@ const WAYS := [
 	[[2.5, 0.5, 1, 1, 2], [2.5, 3.5, 1, 4, 3]],
 	[[2.5, 3.5, 1, 4, 4], [3.5, 2.5, 0, 3, 0]],
 	[[3.5, 1.5, 2, 3, 3], [2.5, 1.5, 2, 2, 3], [1.5, 1.5, 2, 3, 0]],
-	[[2.5, 3.5, 1, 1, 3], [2.5, 2.5, 1, 1, 2], [2.5, 1.5, 1, 1, 1], [2.5, 0.5, 1, 0, 0]],
+	[[3.5, 3.5, 1, 2, 3], [3.5, 2.5, 1, 2, 2], [3.5, 1.5, 1, 2, 1], [3.5, 0.5, 1, 1, 0]],
 	[[1.5, 2.5, 0, 2, 0], [2.5, 2.5, 0, 3, 0], [3.5, 2.5, 0, 5, 1], [4.5, 2.5, 2, 4, 5]],
 ]
 ## Where she stands on an image in the tests of falls.
@@ -35,6 +35,7 @@ func run() -> void:
 	await frames(3)
 	for index: int in WAYS.size():
 		await _whole_stage(index)
+	await _out()
 	await _doors()
 	await _views()
 	await _falls()
@@ -62,6 +63,33 @@ func _whole_stage(index: int) -> void:
 		await calm()
 		check(play.cell == Vector2i(step[3], step[4]), name + "she walked to %d, %d and is at %s" % [step[3], step[4], play.cell])
 	check(play._done >= 0.0, name + "it is done")
+
+
+## Where a stone door stands she goes out through it, and the next stage begins. Until the
+## dark comes, a step back brings her back.
+func _out() -> void:
+	var index := 8
+	for goes_back: bool in [true, false]:
+		await _open(index, 2)
+		var last: Array = WAYS[index].back()
+		play._put({"cell": Vector2i(2, 1), "yaw": 0.0, "glass": Vector3(last[0], last[1], last[2] * StoneRule.QUARTER)})
+		await tap(play.place.eye.shown(Vector2(play.rule.door.x, play.rule.door.y), 1.0))
+		check(not play._route.is_empty(), "a touch on the door sends her to it")
+		await calm()
+		check(play._done >= 0.0 and play.cell == play.rule.ring, "she comes to the door")
+		var near := play.place.her.position.x
+		for tick: int in 60:
+			if near - play.place.her.position.x < 0.7:
+				await frames(1)
+		check(near - play.place.her.position.x > 0.7, "she goes through it")
+		check(play.index == index, "and the picture stays for a moment")
+		if goes_back:
+			play.undo()
+			await calm()
+			check(play.cell == Vector2i(2, 1) and play._done < 0.0 and not play._enters, "back again before the door")
+			continue
+		await frames(60)
+		check(play.index == index + 1, "then the next stage opens")
 
 
 ## A touch on a side of the glass pushes that side away, from wherever it is seen.

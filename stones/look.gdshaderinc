@@ -13,6 +13,9 @@ uniform float deep = 3.0;
 uniform float held = 0.0;
 // A wave of light over what she can now walk to: where from (x, z), how far, how bright.
 uniform vec4 wave = vec4(0.0);
+// 0: it has the light of the morning. 1: it has that of the door.
+uniform float wave_pale = 0.0;
+const vec3 DOOR_PALE = vec3(0.780, 0.930, 0.980);
 
 float stone_near(vec2 at) {
 	return texture(cells, (at - cells_at.xy) / cells_at.zw).r;
@@ -27,6 +30,13 @@ bool stone_at(vec2 at, float slack) {
 vec3 behind_glass(vec3 world) {
 	vec3 at = at_pane(world);
 	return (inverse(to_pane) * vec4(at.xy, -at.z, 1.0)).xyz;
+}
+
+// How far inside what the mirror sees, and where its images can stand, a point is; its
+// corners are round by `round_`.
+float looks(vec3 at, float round_) {
+	vec2 q = vec2(abs(at.x) - (1.0 - round_), abs(at.z) - (deep - round_));
+	return round_ - length(max(q, vec2(0.0))) - min(max(q.x, q.y), 0.0);
 }
 
 // 1 on what the glass sees (`side` -1) or where its images can stand (`side` 1).

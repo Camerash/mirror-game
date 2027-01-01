@@ -17,16 +17,21 @@ the control and stage more intuitive."
 - Look (owner, 2026-12-31: "The look is okay"): whole banks of snowy land, and one sheet of
   pond ice as the mirror. Built into all ten stages, with new layouts. A map that changes
   needs its land made again (`art_sources/stones/land.py`).
-- Next (owner): better puzzles and tutorials, and more intuitive controls and stages. The
-  owner has not yet played the stages with this look.
-- OPEN: whether to complete the ring is the goal; how these stages join the bridge, the
-  title and the older stages (they use the old rule); her sister.
+- **Work on one stage only: stage 9** (owner, 2027-01-01: "the other stage are not ready yet
+  [...] focus on refining this on a single stage first"). Start it with `-- --stones=9`. Two
+  things are ON TRIAL in it and wait for the owner's word: the lines of the lake with the
+  morning on them, and the old stone door as the way out.
+- After that (owner): better puzzles and tutorials, more intuitive controls and stages.
+- The goal (owner, 2026-12-31): an exit, as in Monument Valley; her sister only hinted at, and
+  not in every stage. Before, whether to complete the ring is the goal was open.
+- OPEN: how these stages join the bridge, the title and the older stages (old rule).
 - Refused on the way, do not offer again: square tiles ("very rigid"), separate round
   stones ("disjointed"), ice ground beside the ice mirror ("too much"), a straight-on view,
   the mirror carried by her, a mirror across the whole screen, set spots for the mirror,
-  bulky islands, the isles.
-- Speed on a real graphics chip is not measured. MSAA is 4 here, and the ice reads the
-  picture behind it 16 times: measure that first.
+  bulky islands, the isles, a lane of light with sharp edges, lines that look as if the ice
+  shoots out rays ("a technical indicator"), a ripple that stands up as the exit.
+- Speed on a real graphics chip is not measured. MSAA is 4 here, the ice reads the picture
+  behind it 16 times, and the lake now computes its lines for each dot: measure these first.
 
 ## Before that: the world comes first (owner, 2026-11-16)
 
