@@ -1,6 +1,6 @@
 #include "rule.h"
 // generate SEED SECONDS W H BANKS MAXBANK TREES STONES RAFTS BUTTONS MINBEST KIND
-// KIND f: needs the turned arrow. b: the raft is sent twice or more. r: by the real arrow and by the turned one. k: needs an arrow kept by the mirror and a turned one. t: the raft clears a tree's image
+// KIND f: needs the turned arrow. b: the raft is sent twice or more. r: by the real arrow and by the turned one. k: needs an arrow kept by the mirror and a turned one. a: no raft; a stone misleads (were it land, the stage would need fewer moves)
 int main(int c,char**v){mt19937 rng(atoi(v[1]));double secs=atof(v[2]);int WW=atoi(v[3]),HH=atoi(v[4]),nb=atoi(v[5]),mb=atoi(v[6]),nt=atoi(v[7]),ns=atoi(v[8]),nraft=atoi(v[9]),nbt=atoi(v[10]),mn=atoi(v[11]);char kd=v[12][0];
   auto t0=chrono::steady_clock::now();long made=0,good=0,cheat=0;set<string> seen;
   while(chrono::duration<double>(chrono::steady_clock::now()-t0).count()<secs){made++;int w=max(4,WW-int(rng()%3)),h=max(3,HH-int(rng()%3));vector<string> m(h,string(w,'.'));
@@ -15,7 +15,11 @@ int main(int c,char**v){mt19937 rng(atoi(v[1]));double secs=atof(v[2]);int WW=at
     if((int)all.size()<nt+nbt+1)continue;shuffle(all.begin(),all.end(),rng);int a=0;auto put=[&](char ch){m[all[a][1]][all[a][0]]=ch;a++;};put('@');for(int i=0;i<nbt;i++){int d=rs[rng()%rs.size()].d;put(d?(rng()%2?'^':'v'):(rng()%2?'<':'>'));}for(int k=0;k<nt;k++)put('T');
     // no raft may run through the door
     string key;for(auto&s:m)key+=s+"/";for(auto&r:rs)key+=to_string(r.x)+","+to_string(r.z)+","+to_string(r.d)+","+to_string(r.n)+","+to_string(r.pos)+" ";if(!seen.insert(key).second)continue;
-    Map M{w,h,m,int(rng()%(w+1)),int(rng()%(h+1)),int(rng()%4),rs};auto best=[&](How q){return solve(World(M,q),false).best;};How q;q.moves=false;if(best(q)>=0)continue;
+    Map M{w,h,m,int(rng()%(w+1)),int(rng()%(h+1)),int(rng()%4),rs};auto best=[&](How q){return solve(World(M,q),false).best;};if(kd=='a'){ // a stone that misleads
+      How q;int b0=best(q);if(b0<mn)continue;auto with=[&](char from,char to){Map t=M;for(auto&r:t.c)for(auto&e:r)if(e==from)e=to;return solve(World(t,How()),false).best;};
+      int asland=with('S','#'),none=with('S','.');if(asland<0||asland>=b0||none==b0)continue;q.stand='C';if(best(q)!=b0)continue;World W(M,How());Out A=solve(W,true);good++;
+      printf("%d %d %d %d %d best%d land%d none%d dead%d try%.1f n%d %s ;; %s\n",w,h,M.mx,M.mz,M.md,b0,asland,none,A.states?100*A.dead/A.states:0,A.tries,(int)all.size(),key.c_str(),show(W,A).c_str());fflush(stdout);continue;}
+    How q;q.moves=false;if(best(q)>=0)continue;
     q=How();Out o=solve(World(M,q),false);if(o.best<mn)continue;
     q=How();q.flip=false;int nf=best(q);if(nf>=0)continue;
     if(kd=='b'&&o.presses+o.gold+o.kept<2)continue;if(kd=='r'&&(!o.presses||!o.gold))continue;

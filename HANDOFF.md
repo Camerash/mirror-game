@@ -26,8 +26,14 @@ the control and stage more intuitive."
   the mirror; "fresh snow" was refused. The contraption is the owner's arrow button, whose image sends a
   raft the other way. A sketch with six stages: `docs/trials/mirrored_button.html`; the rule and the
   numbers: `docs/stones.md`, "Better stages". It waits for the owner's word; then it goes into the engine.
-- **A look for absolutes** is open again (owner). Three were shown: old stone, old stone with a raft of
-  logs (the agent's choice), old stone with light (`docs/art/two-lights/absolute-looks.jpg`). Waits for the owner.
+- **A look for absolutes**: the owner likes old stone and lit stone; a raft lights up and moves only when its button
+  is pressed. But stone in the shape of the land "looked exactly the same as the other structures that we can mirror", and
+  the stage did not convince. So three hewn shapes stand in a new trial stage (`docs/art/two-lights/absolute-shapes.jpg`,
+  `docs/trials/absolute_looks.patch`, stages 11 and 12; "A look for absolutes" in `docs/stones.md`). Waits for the owner.
+- **Half steps and 45 degree turns** (owner: try both): a sketch with nine stages, `docs/trials/finer_moves.html`; "Finer
+  moves of the mirror" in `docs/stones.md`. Not in the game until the owner has played it.
+- **Speed**: the owner sees about 30 pictures a second on the iPhone. A first round is in, with the same picture; two
+  steps that change it a little wait for the owner. "Speed" in `docs/stones.md`. Startup on the phone: after the art (owner).
 - **Not decided** (owner, twice): whether the mirror may move while she stands on gold. No new stage
   may need it. `tools/puzzles/` checks a stage both ways.
 - The old stone door in stage 9 is still on trial as the way out; the others keep the ring.
@@ -46,8 +52,7 @@ the control and stage more intuitive."
   the mirror carried by her, a mirror across the whole screen, set spots for the mirror,
   bulky islands, the isles, a lane of light with sharp edges, lines that look as if the ice
   shoots out rays ("a technical indicator"), a ripple that stands up as the exit.
-- Speed on a real graphics chip is not measured. MSAA is 4 here, the ice reads the picture
-  behind it 16 times, and the lake now computes its lines for each dot: measure these first.
+- Speed on a real graphics chip is not measured yet: `tools/mockups/speed.json` does it on the phone by itself.
 
 ## Before that: the world comes first (owner, 2026-11-16)
 

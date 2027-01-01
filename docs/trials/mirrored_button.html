@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8">
 <title>The mirrored button</title>
-<meta name="claude:search" content="A playable sketch of six puzzle stages on a winter lake. A button with an arrow sends a stone raft along its line. In the mirror the arrow points the other way, and so the raft goes the other way. Dark stone is never mirrored. With undo, hints and a switch for one open rule.">
+<meta name="claude:search" content="A playable sketch of eight puzzle stages on a winter lake, in two parts. First old stone, which the mirror never copies. Then a button with an arrow that sends a stone raft, and its reflection that sends it the other way. With undo, hints and a switch for one open rule.">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;600;700&display=swap">
 <style>
@@ -14,12 +14,13 @@ h2{font-size:clamp(23px,5.4vw,30px);line-height:1.15;margin:44px 0 10px;font-wei
 p{margin:0 0 12px;max-width:64ch}
 b.b{color:#fff}b.g{color:var(--gold)}
 .game{background:var(--deep);border-radius:18px;margin:14px auto 0;padding:12px;max-width:660px}
+#tabs{display:flex;gap:10px 14px;flex-wrap:wrap}.part{flex:2 1 120px}.part+.part{flex:6 1 290px}.part>span{display:block;font-size:14px;line-height:1.3;font-weight:600;color:var(--blue);margin:0 2px 4px}
 .row{display:flex;gap:8px}.row button{flex:1}
 button{font:600 15px/1.15 Figtree,system-ui,sans-serif;color:var(--ink);background:#33476a;border:0;border-radius:12px;min-height:46px;padding:6px 8px;cursor:pointer}
 button[aria-pressed=true]{background:var(--ink);color:var(--deep)}
 button:disabled{opacity:.38;cursor:default}
 button:focus-visible{outline:3px solid #fff;outline-offset:2px}
-#say{min-height:4.5em;margin:12px 4px 0}
+#say{min-height:3em;margin:12px 4px 0}
 canvas{display:block;width:100%;height:370px;touch-action:pan-y;--m:linear-gradient(90deg,transparent,#000 16px,#000 calc(100% - 16px),transparent);-webkit-mask-image:var(--m);mask-image:var(--m)}
 fieldset{border:0;margin:14px 0 0;padding:0}legend{padding:0 4px 8px;font-weight:600}
 .cols{display:grid;gap:8px 32px;grid-template-columns:minmax(0,1fr)}
@@ -33,9 +34,9 @@ h3{font-size:19px;margin:10px 0 2px}
 @media(min-width:760px){.cols{grid-template-columns:repeat(2,minmax(0,1fr))}}
 </style></head><body><main>
 <h1>The mirrored button</h1>
-<p>A button sends the <b class="b">stone raft</b> the way its arrow points. In the mirror the arrow is turned round, so the <b class="g">golden button</b> sends the raft the other way.</p>
+<p>Play the first part before you read on. Does it show you, without words, what the mirror cannot copy?</p>
 <section class="game" aria-label="Playable sketch">
-<div class="row" id="tabs"></div>
+<div id="tabs"></div>
 <p id="say" aria-live="polite"></p>
 <canvas id="play" aria-label="The stage. Drag the mirror to move it. Tap one side of the mirror to push that side away. Tap a place to walk there. Swipe sideways on the water to turn the view."></canvas>
 <div class="row"><button id="left" aria-label="Turn the mirror to the left"><svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true" style="vertical-align:middle"><path d="M4.5 9.5A8 8 0 1 1 4 13" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/><path d="M4 3.6v6.4h6.4" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg></button><button id="right" aria-label="Turn the mirror to the right"><svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true" style="vertical-align:middle;transform:scaleX(-1)"><path d="M4.5 9.5A8 8 0 1 1 4 13" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/><path d="M4 3.6v6.4h6.4" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg></button><button id="undo">Undo</button><button id="again">Restart</button><button id="hint">Hint</button></div>
@@ -44,8 +45,10 @@ h3{font-size:19px;margin:10px 0 2px}
 
 <h2>The rules in it</h2>
 <div class="cols">
-<div><h3>Dark stone is absolute</h3><p>The raft and the place of the door are old, dark stone. The mirror never copies, moves or covers them. She can stand there safely while you move the mirror.</p></div>
+<div><h3>Old stone is absolute</h3><p>It is cut and stepped, and no snow lies on it. The mirror never copies, moves or covers it. Where its reflection would be, the lake stays dark. She can stand on it safely while you move the mirror.</p></div>
+<div><h3>The arrow button</h3><p>A button sends the <b class="b">stone raft</b> the way its arrow points. In the mirror the arrow is turned round, so the <b class="g">golden button</b> sends the raft the other way.</p></div>
 <div><h3>The mirror turns only some arrows</h3><p>An arrow that points at the mirror or away from it turns round. An arrow that runs along the mirror stays as it is, as with a real mirror.</p></div>
+<div><h3>The raft sleeps</h3><p>It is old stone too. Its lines light up when she steps on a button, then it goes, and it is dark again when it has arrived.</p></div>
 <div><h3>One button, two ways</h3><p>The real button can send the raft only one way. For the other way you need its reflection, in a place that she can reach.</p></div>
 <div><h3>Your open question stays open</h3><p>Every stage needs the same number of mirror moves with both choices of the switch.</p></div>
 </div>
@@ -56,17 +59,20 @@ const $=i=>document.getElementById(i),K=(x,z)=>x+','+z,D=[[1,0],[0,1],[-1,0],[0,
 /* A stage as a map: @ her, # land, T land with a tree, < > ^ v land with a button; * the door and S a stone, which are never mirrored.
    x runs to the lower right, z to the lower left. The mirror is two places wide and stands on a corner between places:
    [x, z, side]. Side 0 looks along z, side 1 along x. A raft: [x, z, along z or not, how many places, where it is]. */
+const NONE=[-50,-50,0,2,0];
 const LV=[
- {say:'Walk onto the button. Then try the one in the mirror.',map:['.>#@','....','..*.'],raft:[0,1,0,3,0],mirror:[.5,-.5,1],see:[]},
- {say:'The button itself is out of reach.',map:['*...','....','.@.>'],raft:[0,1,0,3,2],mirror:[.5,1.5,0],see:[[1.5,1.5,1]]},
- {say:'The raft does not reach all the way.',map:['.*....','.<...@','.#....'],raft:[2,2,0,2,0],mirror:[3.5,.5,1],see:[[2.5,1.5,3],[1.5,1.5,3]]},
- {say:'A small one, but the order matters.',map:['.*..','....','#..@','.<.#'],raft:[0,1,0,2,0],mirror:[2.5,1.5,1],see:[[1.5,2.5,3],[.5,2.5,1],[-.5,1.5,0]]},
- {say:'The mirror does not turn every arrow.',map:['...*.','.#...','#....','v...@'],raft:[2,0,1,4,0],mirror:[1.5,-.5,0],see:[[1.5,2.5,3],[.5,2.5,3],[-.5,1.5,0],[.5,.5,0]]},
- {say:'The hardest one.',map:['.....','....*','.....','^#...','#.@#.'],raft:[4,2,1,2,0],mirror:[1.5,1.5,0],see:[[1.5,2.5,3],[.5,2.5,0],[2.5,3.5,0],[2.5,2.5,3]]}];
+ {part:'Old stone',say:'Bring her to the door.',map:['..@.','....','*#S#'],raft:NONE,mirror:[1.5,1.5,0],see:[[1.5,.5,2]]},
+ {part:'Old stone',say:'Bring her to the door.',map:['*.#.','....','.#S@'],raft:NONE,mirror:[1.5,1.5,0],see:[[1.5,.5,2],[1.5,-.5,1]]},
+ {part:'Arrow button',say:'Walk onto the button. Then try the one in the mirror.',map:['.>#@','....','..*.'],raft:[0,1,0,3,0],mirror:[.5,-.5,1],see:[]},
+ {part:'Arrow button',say:'The button itself is out of reach.',map:['*...','....','.@.>'],raft:[0,1,0,3,2],mirror:[.5,1.5,0],see:[[1.5,1.5,1]]},
+ {part:'Arrow button',say:'The raft does not reach all the way.',map:['.*....','.<...@','.#....'],raft:[2,2,0,2,0],mirror:[3.5,.5,1],see:[[2.5,1.5,3],[1.5,1.5,3]]},
+ {part:'Arrow button',say:'A small one, but the order matters.',map:['.*..','....','#..@','.<.#'],raft:[0,1,0,2,0],mirror:[2.5,1.5,1],see:[[1.5,2.5,3],[.5,2.5,1],[-.5,1.5,0]]},
+ {part:'Arrow button',say:'The mirror does not turn every arrow.',map:['...*.','.#...','#....','v...@'],raft:[2,0,1,4,0],mirror:[1.5,-.5,0],see:[[1.5,2.5,3],[.5,2.5,3],[-.5,1.5,0],[.5,.5,0]]},
+ {part:'Arrow button',say:'The hardest one.',map:['.....','....*','.....','^#...','#.@#.'],raft:[4,2,1,2,0],mirror:[1.5,1.5,0],see:[[1.5,2.5,3],[.5,2.5,0],[2.5,3.5,0],[2.5,2.5,3]]}];
 const ARROW={'>':[1,0],'<':[-1,0],'v':[0,1],'^':[0,-1]};
 const railAt=(l,p)=>{const [x,z,d]=l.raft;return [x+(d?0:p),z+(d?p:0)]},railKey=(l,g)=>K(...railAt(l,g?l.raft[3]-1:0));
 for(const l of LV){l.H=l.map.length;l.W=l.map[0].length;l.all=[];l.abs=new Set();l.btn=new Map();l.map.forEach((r,z)=>[...r].forEach((c,x)=>{if(c==='.')return;if(c==='*'||c==='S'){l.abs.add(K(x,z));if(c==='*')l.ring=[x,z];return}l.all.push([x,z,c==='T']);if(ARROW[c])l.btn.set(K(x,z),ARROW[c]);if(c==='@')l.her=[x,z]}));l.real=new Map(l.all.map(b=>[K(b[0],b[1]),b[2]]));for(const m of [l.mirror,...l.see])m[2]*=QT;
- l.every=[...l.all,...[...l.abs].map(k=>[...k.split(',').map(Number),true]),...[0,l.raft[3]-1].map(p=>[...railAt(l,p),false])]}
+ l.every=[...l.all,...[...l.abs].map(k=>[...k.split(',').map(Number),true]),...(l.raft===NONE?[]:[0,l.raft[3]-1].map(p=>[...railAt(l,p),false]))]}
 /* where something real stands: land, stone, and the raft (0 or 1: at which end) */
 const solid=(l,g)=>new Set([...l.real.keys(),...l.abs,railKey(l,g)]);
 /* the mirror's own directions: u along the glass (-1 to 1), v out of the glass toward what it sees */
@@ -108,10 +114,16 @@ const C={blue:['#a9bce4','#4a5d89','#26344f'],gold:['#e8b767','#b4742c','#6d4318
 function sides(loops,col,low=0,a=1){const {c}=V,t=.2;c.globalAlpha=a;for(let i=6;i>=1;i--){path(loops,low-t*i/6);c.fillStyle=C[col][i>3?2:1];c.fill()}c.globalAlpha=1}
 function top(loops,col,low=0,a=1){const {c}=V;c.globalAlpha=a;path(loops,low);c.fillStyle=C[col][0];c.fill();c.globalAlpha=1}
 /* old stone: no snow stays on it, and no light of the mirror */
-const STONE=['#68718c','#39415a','#1f273b','#98a3c0'];
-function slab(x,z,wide=.43){const {c,u}=V,ps=[[[x-wide,z-wide],[x+wide,z-wide],[x+wide,z+wide],[x-wide,z+wide]]];for(let i=6;i>=1;i--){path(ps,-.24*i/6,.09);c.fillStyle=STONE[i>3?2:1];c.fill()}path(ps,0,.09);c.fillStyle=STONE[0];c.fill();c.strokeStyle=STONE[3];c.lineWidth=Math.max(1,u*.022);c.stroke();const q=wide*.68;path([[[x-q,z-q],[x+q,z-q],[x+q,z+q],[x-q,z+q]]],0,.06);c.strokeStyle='rgba(24,31,50,.55)';c.lineWidth=Math.max(1,u*.03);c.stroke()}
+const STONE=['#727b92','#454d64','#232b3f','#98a3c0','#5c657c'],HIGH=.2;
+const square=(x,z,w)=>[[x-w,z-w],[x+w,z-w],[x+w,z+w],[x-w,z+w]];
+/* a cut block with a step: hard edges and no snow. `lit` runs in its lines from the rim to the middle */
+function slab(x,z,lit=0){const {c,u}=V,block=(w,from,to)=>{for(let i=7;i>=0;i--){path([square(x,z,w)],to-(to-from)*i/7,.04);c.fillStyle=i?(i>3?STONE[2]:STONE[1]):STONE[0];c.fill()}},cut=(w,y,k)=>{path([square(x,z,w)],y,.03);c.strokeStyle='rgba(28,35,54,.6)';c.lineWidth=Math.max(1,u*.028);c.stroke();if(k>0){c.save();c.globalAlpha=k;c.strokeStyle='#e4f8ff';c.shadowColor='#9fe0ff';c.shadowBlur=u*.3;c.lineWidth=Math.max(1.4,u*.045);c.stroke();c.stroke();c.restore()}},on=d=>Math.max(0,Math.min(1,lit*2.2-d));
+ block(.46,-.24,.045);path([square(x,z,.46)],.045,.04);c.strokeStyle=STONE[3];c.lineWidth=Math.max(1,u*.016);c.stroke();cut(.395,.045,on(0));block(.31,.045,HIGH);path([square(x,z,.31)],HIGH,.04);c.strokeStyle=STONE[3];c.lineWidth=Math.max(1,u*.016);c.stroke();cut(.245,HIGH,on(.6));cut(.15,HIGH,on(1.1))}
+/* a stone before the glass: no image, and the light of the glass does not pass it */
+function gone(m,ps){const {c}=V,a=axes(m);for(const p of ps){const q=local(m,p[0],p[1],a);if(q[1]<.1||Math.abs(q[0])>1.4)continue;const lo=Math.max(-1,q[0]-.46),hi=Math.min(1,q[0]+.46);if(hi-lo<.05)continue;
+  for(let i=0;i<7;i++){const e=i*.28,w=i*.02;for(const s of [1,-1]){path([[[lo+w,s*(q[1]-.46)],[hi-w,s*(q[1]-.46)],[hi-w,s*(q[1]+.46+e)],[lo+w,s*(q[1]+.46+e)]].map(o=>spot(m,...o,a))],-.2,.05);c.globalAlpha=.30;c.fillStyle='#121c31';c.fill()}}}c.globalAlpha=1}
 /* the line in the water that the raft runs on */
-function line(l){const {c,u}=V,[a,b]=[railAt(l,0),railAt(l,l.raft[3]-1)],w=l.raft[2]?[1,0]:[0,1];c.lineCap='round';for(const s of [-.2,.2]){c.beginPath();c.moveTo(...V.at(a[0]+w[0]*s,a[1]+w[1]*s,-.2));c.lineTo(...V.at(b[0]+w[0]*s,b[1]+w[1]*s,-.2));c.strokeStyle='#56648a';c.lineWidth=Math.max(1.2,u*.035);c.stroke()}c.lineCap='butt'}
+function line(l){if(l.raft===NONE)return;const {c,u}=V,[a,b]=[railAt(l,0),railAt(l,l.raft[3]-1)],w=l.raft[2]?[1,0]:[0,1];c.lineCap='round';for(const s of [-.2,.2]){c.beginPath();c.moveTo(...V.at(a[0]+w[0]*s,a[1]+w[1]*s,-.2));c.lineTo(...V.at(b[0]+w[0]*s,b[1]+w[1]*s,-.2));c.strokeStyle='#56648a';c.lineWidth=Math.max(1.2,u*.035);c.stroke()}c.lineCap='butt'}
 /* a button: a low round plate with an arrow cut into it */
 function plate(x,z,w,gold,low,a=1){const {c,u}=V,h=low?.015:.085,ring=(r,y)=>{c.beginPath();for(let i=0;i<=28;i++){const g=i/28*6.2832,q=V.at(x+Math.cos(g)*r,z+Math.sin(g)*r,y);i?c.lineTo(...q):c.moveTo(...q)}c.closePath()};c.globalAlpha=a;for(let i=0;i<=3;i++){ring(.34,h*i/3);c.fillStyle=gold?(i<3?'#9a6224':'#ffe2a0'):(i<3?'#5b6f9f':'#e9f0ff');c.fill()}
  const n=[-w[1],w[0]],p=(f,s)=>V.at(x+w[0]*f+n[0]*s,z+w[1]*f+n[1]*s,h);c.beginPath();[[.25,0],[.03,.19],[.03,.075],[-.23,.075],[-.23,-.075],[.03,-.075],[.03,-.19]].forEach((q,i)=>i?c.lineTo(...p(...q)):c.moveTo(...p(...q)));c.closePath();c.fillStyle=gold?(low?'#d2473c':'#8a4f16'):(low?'#d2473c':'#33477a');c.fill();c.globalAlpha=1}
@@ -134,7 +146,7 @@ function girl(x,z,y=0,a=1,face=3){const {c,u,at}=V,[X,Y]=at(x,z,y);if(a<=0)retur
  c.fillStyle='#f4ead9';c.beginPath();c.arc(X,Y-u*.58,u*.15,Math.PI,0);c.fill();c.beginPath();c.arc(X,Y-u*.75,u*.055,0,7);c.fill();c.globalAlpha=1}
 
 /* the way out: an old stone door with light in it */
-function door(x,z,gold,open,a=1){const {c,u,at}=V,[X,Y]=at(x,z),w=u*.30,h=u*1.02,r=u*.17;c.save();c.globalAlpha=a;const arch=(w,h)=>{c.beginPath();c.moveTo(X-w,Y);c.lineTo(X-w,Y-h+w);c.arc(X,Y-h+w,w,Math.PI,0);c.lineTo(X+w,Y);c.closePath()};
+function door(x,z,gold,open,a=1){const {c,u,at}=V,[X,Y]=at(x,z,gold?0:HIGH),w=u*.30,h=u*1.02,r=u*.17;c.save();c.globalAlpha=a;const arch=(w,h)=>{c.beginPath();c.moveTo(X-w,Y);c.lineTo(X-w,Y-h+w);c.arc(X,Y-h+w,w,Math.PI,0);c.lineTo(X+w,Y);c.closePath()};
  arch(w,h);c.fillStyle=gold?'#a8682a':'#5b688c';c.fill();c.beginPath();c.moveTo(X-w*1.02,Y-h+w*.95);c.arc(X,Y-h+w,w*1.02,Math.PI,0);c.arc(X,Y-h+w*1.28,w*.98,-.16,Math.PI+.16,true);c.fillStyle=gold?'#ffe6b0':'#e9f0ff';c.fill();
  const g=c.createLinearGradient(0,Y-h,0,Y);g.addColorStop(0,gold?'#6d4018':'#dff6ff');g.addColorStop(1,gold?'#8a5420':open?'#fff':'#8fc4e0');arch(r,h*.80);if(!gold){c.shadowColor='#c9f0ff';c.shadowBlur=open?26:10}c.fillStyle=g;c.fill();c.restore()}
 /* the glass is an arch; y is a little up while the mirror is in motion, so that it passes over the stones */
@@ -144,9 +156,11 @@ function brace(m,lift){const {c,u}=V;glass(m,lift,-.17);c.strokeStyle='rgba(190,
 
 function pool(m,far,al){const {c}=V,a=axes(m);for(let i=0;i<16;i++){const w=1.42-i*.045,f=far*(4.2-i*.22);c.globalAlpha=al*.36;path([[[-w,0],[w,0],[w,f],[-w,f]].map(q=>spot(m,...q,a))],-.2,.5);c.fillStyle='#ffb46e';c.fill()}c.globalAlpha=1}
 const now=()=>performance.now()/1000,still=matchMedia('(prefers-reduced-motion:reduce)').matches;
+/* how high she stands: a step up onto old stone */
+const rise=l=>{let h=0;for(const p of [...[...l.abs].map(k=>k.split(',').map(Number)),railAt(l,S.raft)])h=Math.max(h,HIGH*Math.max(0,Math.min(1,(.62-Math.max(Math.abs(S.her[0]-p[0]),Math.abs(S.her[1]-p[1])))/.24)));return h};
 function draw(){const l=LV[n];V=view(l);const {c,u}=V,m=S.mirror,a=axes(m),f=S.falls,t=still?2:now(),L=p=>local(m,p[0],p[1],a),isDoor=k=>k===K(...l.ring);
  const shake=(x,z)=>S.shake&&S.shake.k===K(x,z)?Math.sin(S.shake.t*26)*.09*Math.max(0,1-S.shake.t/.6):0;
- const back=toward(...a.v)<0,all=l.all.map(b=>K(b[0],b[1])),her=[S.her[0],S.her[1],f!=null?-2.4*f*f:0,(f!=null?Math.max(0,1-f*1.5):1)*(1-(S.gone||0)),((S.face-Math.round(S.view/QT))%4+4)%4];
+ const back=toward(...a.v)<0,all=l.all.map(b=>K(b[0],b[1])),her=[S.her[0],S.her[1],rise(l)+(f!=null?-2.4*f*f:0),(f!=null?Math.max(0,1-f*1.5):1)*(1-(S.gone||0)),((S.face-Math.round(S.view/QT))%4+4)%4];
  const half=(loops,front)=>loops.map(o=>clip(o,p=>(front?1:-1)*L(p)[1]+.004)).filter(o=>o.length>2);
  const seen=loops=>loops.map(o=>{let q=o.map(L);for(const g of [p=>1-p[0],p=>p[0]+1,p=>p[1]])q=clip(q,g);return q.map(p=>spot(m,p[0],-p[1],a))}).filter(o=>o.length>2);
  const land=outline(all,.045),raft=railAt(l,S.raft),full=solid(l,S.goal),on=K(...S.her.map(Math.round)),there=S.path.length===0||S.sail;
@@ -160,13 +174,13 @@ function draw(){const l=LV[n];V=view(l);const {c,u}=V,m=S.mirror,a=axes(m),f=S.f
   top(real,'blue');
   for(const q of S.prints)if(!q.beyond&&inFront(q.p)===front)print(q.p,q.w,0);
   for(const [k,w] of l.btn){const p=k.split(',').map(Number);if(inFront(p)===front)plate(...p,w,0,on===k&&there&&Math.hypot(S.her[0]-p[0],S.her[1]-p[1])<.3)}
-  const stones=[...l.abs].map(k=>k.split(',').map(Number));stones.push(raft);stones.sort((p,q)=>dep(...p)-dep(...q));for(const p of stones)if(inFront(p)===front||p===raft&&Math.abs(L(p)[1])<.02&&front)slab(...p);
+  const stones=[...l.abs].map(k=>k.split(',').map(Number));stones.push(raft);stones.sort((p,q)=>dep(...p)-dep(...q));for(const p of stones)if(inFront(p)===front||p===raft&&Math.abs(L(p)[1])<.02&&front)slab(...p,p===raft&&l.raft!==NONE?S.glow:0);
   for(const [x,z,tr] of l.all)if(inFront([x,z])===front&&tr)ups.push([dep(x,z)+.45,()=>{tree(x,z,0,1,shake(x,z));if(S.shake&&S.shake.k===K(x,z))flakes(x,z,S.shake.t)}]);
   if(inFront(l.ring)===front)ups.push([dep(...l.ring)+.1,()=>door(...l.ring,0,S.lit)]);
   if(gold)for(const [x,z,tr] of l.all){if(!tr)continue;const q=L([x,z]);if(q[1]<.2||Math.abs(q[0])>.9)continue;const o=spot(m,q[0],-q[1],a);if(full.has(K(...o.map(Math.round))))continue;ups.push([dep(...o)+.44,()=>tree(...o,1,Math.min(1,(.9-Math.abs(q[0]))*4),shake(...o)+shake(x,z))])}
   if(inFront(S.her)===front)ups.push([dep(her[0],her[1])+.3,()=>girl(...her)]);
   ups.sort((p,q)=>p[0]-q[0]).forEach(e=>e[1]())};
- line(l);pool(m,1,.045);pool(m,-1,.040);
+ line(l);pool(m,1,.045);pool(m,-1,.040);gone(m,[...[...l.abs].map(k=>k.split(',').map(Number)),...(l.raft===NONE?[]:[raft])]);
  const farIsFront=back,far=()=>group(farIsFront),near=()=>group(!farIsFront);far();
  c.save();glass(m,S.lift);c.clip();const t0=V.at(m[0],m[1],TALL)[1],b=V.at(m[0],m[1])[1]+u*.4,g=c.createLinearGradient(0,t0,0,b);g.addColorStop(0,back?'rgba(126,142,178,.88)':'#c39674');g.addColorStop(1,back?'rgba(78,94,132,.84)':'#6e5248');c.fillStyle=g;c.fillRect(0,0,V.w,V.h);if(!back)far();c.restore();if(back)brace(m,S.lift);
  glass(m,S.lift,.045);c.strokeStyle='#7f8ba6';c.lineWidth=u*.13;c.stroke();c.strokeStyle=S.hot?'#fff':'#e6ecf8';c.lineWidth=u*.08;c.stroke();
@@ -186,8 +200,9 @@ const sends=(l,m,g,k)=>{const w=arrowAt(l,m,g,k),d=l.raft[2];if(!w||!w[d])return
 /* the shortest way, but round a button whenever there is a way round it */
 function way(from,to,ok=stones()){const l=LV[n],far={[K(...from)]:0},prev={[K(...from)]:null},open=[from];while(open.length){open.sort((p,q)=>far[K(...p)]-far[K(...q)]);const p=open.shift();if(K(...p)===K(...to)){const r=[];let c=p;while(c){r.push(c);c=prev[K(...c)]}return r.reverse().slice(1)}for(const [i,j] of D){const t=[p[0]+i,p[1]+j],k=K(...t);if(!ok.has(k))continue;const d=far[K(...p)]+1+(k!==K(...to)&&arrowAt(l,S.mirror,S.goal,k)?100:0);if(!(k in far)||d<far[k]){far[k]=d;prev[k]=p;open.push(t)}}}return null}
 const say=t=>$('say').textContent=t,copy=()=>({her:[...S.her],mirror:[...S.mirror],face:S.face,goal:S.goal,raft:S.goal?LV[n].raft[3]-1:0,prints:S.prints.slice()});
-function tabs(){$('tabs').innerHTML=LV.map((l,i)=>`<button data-i="${i}" aria-pressed="${i===n}" aria-label="Stage ${i+1}${done.has(i)?', solved':''}">${i+1}${done.has(i)?' ✓':''}</button>`).join('')}
-function load(i){n=i;const l=LV[i];S={her:[...l.her],mirror:[...l.mirror],face:3,path:[],lift:0,view:0,goal:l.raft[4]?1:0,raft:l.raft[4],sail:false,prints:[],step:0,side:1};hist=[];drag=null;say(l.say);tabs();kick()}
+const PARTS=[...new Set(LV.map(l=>l.part))],nth=i=>LV.slice(0,i+1).filter(l=>l.part===LV[i].part).length;
+function tabs(){$('tabs').innerHTML=PARTS.map(p=>`<div class="part"><span>${p}</span><div class="row">`+LV.map((l,i)=>l.part!==p?'':`<button data-i="${i}" aria-pressed="${i===n}" aria-label="${p}, stage ${nth(i)}${done.has(i)?', solved':''}">${nth(i)}${done.has(i)?' ✓':''}</button>`).join('')+'</div></div>').join('')}
+function load(i){n=i;const l=LV[i];S={her:[...l.her],mirror:[...l.mirror],face:3,path:[],lift:0,view:0,goal:l.raft[4]?1:0,raft:l.raft[4],sail:false,glow:0,prints:[],step:0,side:1};hist=[];drag=null;say(l.say);tabs();kick()}
 const FELL='Nothing carried her any more. She is back where she was.';
 const busy=()=>S.falls!=null||S.lit||S.vto!=null&&Math.abs(S.vto-S.view)>.2||S.path.length>0||S.sail||!!S.to||!!S.turn;
 const onGold=()=>!solid(LV[n],S.goal).has(K(...S.her.map(Math.round)));
@@ -241,14 +256,15 @@ function frame(t){anim=0;const dt=Math.min(.05,(t-last)/1000||.016);last=t;let g
  const up=(drag&&drag.moved)||S.turn?.13:0;if(Math.abs(S.lift-up)>.002){S.lift+=(up-S.lift)*(1-Math.exp(-dt*16));go=true}else S.lift=up;
  if(S.vto!=null){const d=S.vto-S.view;go=true;if(Math.abs(d)<.004){S.view=((Math.round(S.vto/QT)%4)+4)%4*QT;S.vto=null}else S.view+=d*(1-Math.exp(-dt*11))}
  if(S.shake){S.shake.t+=dt;go=true;if(S.shake.t>.8)S.shake=null}
- if(S.sail){const g=S.goal?LV[n].raft[3]-1:0,d=g-S.raft,s=dt*2.3;go=true;if(Math.abs(d)<=s){S.raft=g;S.sail=false;if(S.path.length&&!stones().has(K(...S.path[0])))S.path=way(S.her.map(Math.round),S.path[S.path.length-1])||[]}else S.raft+=Math.sign(d)*s}
+ S.glow=Math.max(0,Math.min(1,S.glow+(S.sail?dt/.35:-dt/.9)));if(S.glow>0)go=true;
+ if(S.sail&&S.glow<1)go=true;else if(S.sail){const g=S.goal?LV[n].raft[3]-1:0,d=g-S.raft,s=dt*2.3;go=true;if(Math.abs(d)<=s){S.raft=g;S.sail=false;if(S.path.length&&!stones().has(K(...S.path[0])))S.path=way(S.her.map(Math.round),S.path[S.path.length-1])||[]}else S.raft+=Math.sign(d)*s}
  if(S.path.length&&!S.sail){const l=LV[n],[a,b]=S.path[0],dx=a-S.her[0],dz=b-S.her[1],d=Math.hypot(dx,dz),s=dt*2.9;if(d>.01)S.face=Math.abs(dz)>=Math.abs(dx)?(dz>0?1:3):(dx>0?0:2);if(d<=s){S.her=[a,b];S.path.shift();const g=sends(l,S.mirror,S.goal,K(a,b));if(g!==S.goal){S.goal=g;S.sail=true}}else{S.her=[S.her[0]+dx/d*s,S.her[1]+dz/d*s];S.step+=s;if(S.step>.26){S.step=0;tread([dx/d,dz/d])}}go=true;
-  if(!S.path.length&&!S.sail&&K(...S.her)===K(...l.ring)){S.lit=1;S.face=1;done.add(n);tabs();say(n<LV.length-1?'She is through. Tap for stage '+(n+2)+'.':'She is through. That was the last one.')}}
+  if(!S.path.length&&!S.sail&&K(...S.her)===K(...l.ring)){S.lit=1;S.face=1;done.add(n);tabs();say(n<LV.length-1?'She is through. Tap for the next stage.':'She is through. That was the last one.')}}
  if(S.lit&&(S.gone||0)<1){S.gone=Math.min(1,(S.gone||0)+dt/.9);go=true}
  if(S.falls!=null){S.falls+=dt;go=true;if(S.falls>.95){const b=S.back;S.falls=null;S.turn=null;S.to=null;S.sail=false;Object.assign(S,b,{back:null})}}
  draw();if(go||drag||S.tip||!still)kick()}
 /* the sparkle needs only a few pictures in a second when nothing else moves */
-const quiet=()=>!drag&&!S.to&&!S.turn&&!S.path.length&&S.falls==null&&S.vto==null&&!swipe&&!S.sail&&!S.shake&&!S.tip&&!(S.lit&&S.gone<1);
+const quiet=()=>!drag&&!S.to&&!S.turn&&!S.path.length&&S.falls==null&&S.vto==null&&!swipe&&!S.sail&&!(S.glow>0)&&!S.shake&&!S.tip&&!(S.lit&&S.gone<1);
 let wait=0;const kick=()=>{if(anim)return;if(S&&quiet()&&!wait&&last&&Math.abs(S.lift)<.003){wait=setTimeout(()=>{wait=0;if(!anim)anim=requestAnimationFrame(frame)},60);return}anim=requestAnimationFrame(frame);if(wait){clearTimeout(wait);wait=0}};
 load(0);const ro=new ResizeObserver(()=>{if(S)draw()});ro.observe(cv);
 window.sketch={draw,get S(){return S},get V(){return V},busy,load,done,LV,goldOf,solid,spot,local,K,D,QT,look,solve,tap,turn,stones,set slides(v){slides=v},get hist(){return hist}};

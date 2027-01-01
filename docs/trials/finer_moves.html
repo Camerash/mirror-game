@@ -1,0 +1,298 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<title>Finer mirror moves</title>
+<meta name="claude:search" content="A playable sketch that tries two finer moves of the mirror on a winter lake: half steps and turns of 45 degrees. Stages that need each one, switches to compare them with the present whole steps and quarter turns, undo and hints, and four small drawings of the places that a reflection can reach.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;600;700&display=swap">
+<style>
+:root{--bg:#1c2942;--deep:#121c31;--ink:#eef3fc;--blue:#b3c6ec;--gold:#ffd08a}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);color-scheme:dark;font:16px/1.5 Figtree,system-ui,sans-serif;overflow-x:clip}
+main{max-width:1000px;margin:auto;padding:18px 16px 56px}
+h1{font-size:clamp(30px,7vw,42px);line-height:1.05;margin:0 0 8px;font-weight:700}
+h2{font-size:clamp(23px,5.4vw,30px);line-height:1.15;margin:44px 0 10px;font-weight:700}
+p{margin:0 0 12px;max-width:64ch}
+b.b{color:#fff}b.g{color:var(--gold)}
+.game{background:var(--deep);border-radius:18px;margin:14px auto 0;padding:12px;max-width:660px}
+#tabs{display:flex;gap:10px 14px;flex-wrap:wrap}.part{flex:1 1 170px}.part>span{display:block;font-size:14px;line-height:1.3;font-weight:600;color:var(--blue);margin:0 2px 4px}
+.row{display:flex;gap:8px}.row button{flex:1}
+button{font:600 15px/1.15 Figtree,system-ui,sans-serif;color:var(--ink);background:#33476a;border:0;border-radius:12px;min-height:46px;padding:6px 8px;cursor:pointer}
+button[aria-pressed=true]{background:var(--ink);color:var(--deep)}
+button:disabled{opacity:.38;cursor:default}
+button:focus-visible{outline:3px solid #fff;outline-offset:2px}
+#say{min-height:3em;margin:12px 4px 0}
+canvas{display:block;width:100%;height:370px;touch-action:pan-y;--m:linear-gradient(90deg,transparent,#000 16px,#000 calc(100% - 16px),transparent);-webkit-mask-image:var(--m);mask-image:var(--m)}
+fieldset{border:0;margin:14px 0 0;padding:0}legend{padding:0 4px 8px;font-weight:600}
+.cards{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px;max-width:640px}.cards figure{margin:0}.cards svg{display:block;width:100%;background:var(--deep);border-radius:12px;padding:5px}.cards figcaption{margin-top:6px;font-size:15px;line-height:1.35}
+.cols{display:grid;gap:8px 32px;grid-template-columns:minmax(0,1fr)}
+h3{font-size:19px;margin:10px 0 2px}
+.bars{display:grid;grid-template-columns:minmax(0,1fr);gap:14px;max-width:640px;margin:16px 0 8px}
+.bars i{display:block;height:20px;border-radius:10px;background:var(--gold)}
+.bars .p i{background:#5d76a8}
+.bars span{display:block;margin-bottom:4px}
+@media(max-width:440px){.game .row button{font-size:14px;padding:6px 3px}}
+@media(min-width:620px){.cards{grid-template-columns:repeat(4,minmax(0,1fr));max-width:none}canvas{height:470px}#say{min-height:3em}}
+@media(min-width:760px){.cols{grid-template-columns:repeat(2,minmax(0,1fr))}}
+</style></head><body><main>
+<h1>Finer mirror moves</h1>
+<p>Each stage here needs one of the two ideas. Turn an idea off below the stage to see what the present mirror can do there.</p>
+<section class="game" aria-label="Playable sketch">
+<div id="tabs"></div>
+<p id="say" aria-live="polite"></p>
+<canvas id="play" aria-label="The stage. Drag the mirror to move it. Tap one side of the mirror to push that side away. Tap a place to walk there. Swipe sideways on the water to turn the view."></canvas>
+<div class="row"><button id="left" aria-label="Turn the mirror to the left"><svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true" style="vertical-align:middle"><path d="M4.5 9.5A8 8 0 1 1 4 13" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/><path d="M4 3.6v6.4h6.4" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg></button><button id="right" aria-label="Turn the mirror to the right"><svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true" style="vertical-align:middle;transform:scaleX(-1)"><path d="M4.5 9.5A8 8 0 1 1 4 13" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/><path d="M4 3.6v6.4h6.4" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg></button><button id="undo">Undo</button><button id="again">Restart</button><button id="hint">Hint</button></div>
+<fieldset><legend>One step of the mirror</legend><div class="row"><button id="whole">A whole place</button><button id="halves">Half a place</button></div></fieldset>
+<fieldset><legend>One turn of the mirror</legend><div class="row"><button id="quarter">90°</button><button id="slants">45°</button></div></fieldset>
+<fieldset><legend>When the mirror moves while she stands on gold</legend><div class="row"><button id="under" aria-pressed="true">The gold slides under her</button><button id="falls" aria-pressed="false">She falls</button></div></fieldset>
+</section>
+
+<h2>Where the reflection of one piece of land can lie</h2>
+<p>Blue is the land. Gold is every place that its reflection can reach, with one mirror.</p>
+<div class="cards"><figure><svg viewBox="0 0 140 140" role="img" aria-label="Now: Every second place in a straight line"><rect x="1.5" y="1.5" width="17" height="17" rx="5" fill="#22314f"/><rect x="21.5" y="1.5" width="17" height="17" rx="5" fill="#22314f"/><rect x="41.5" y="1.5" width="17" height="17" rx="5" fill="#22314f"/><rect x="61.5" y="1.5" width="17" height="17" rx="5" fill="#f0bd66"/><rect x="81.5" y="1.5" width="17" height="17" rx="5" fill="#22314f"/><rect x="101.5" y="1.5" width="17" height="17" rx="5" fill="#22314f"/><rect x="121.5" y="1.5" width="17" height="17" rx="5" fill="#22314f"/><rect x="1.5" y="21.5" width="17" height="17" rx="5" fill="#22314f"/><rect x="21.5" y="21.5" width="17" height="17" rx="5" fill="#22314f"/><rect x="41.5" y="21.5" width="17" height="17" rx="5" fill="#22314f"/><rect x="61.5" y="21.5" width="17" height="17" rx="5" fill="#22314f"/><rect x="81.5" y="21.5" width="17" height="17" rx="5" fill="#22314f"/><rect x="101.5" y="21.5" width="17" height="17" rx="5" fill="#22314f"/><rect x="121.5" y="21.5" width="17" height="17" rx="5" fill="#22314f"/><rect x="1.5" y="41.5" width="17" height="17" rx="5" fill="#22314f"/><rect x="21.5" y="41.5" width="17" height="17" rx="5" fill="#22314f"/><rect x="41.5" y="41.5" width="17" height="17" rx="5" fill="#22314f"/><rect x="61.5" y="41.5" width="17" height="17" rx="5" fill="#f0bd66"/><rect x="81.5" y="41.5" width="17" height="17" rx="5" fill="#22314f"/><rect x="101.5" y="41.5" width="17" height="17" rx="5" fill="#22314f"/><rect x="121.5" y="41.5" width="17" height="17" rx="5" fill="#22314f"/><rect x="1.5" y="61.5" width="17" height="17" rx="5" fill="#f0bd66"/><rect x="21.5" y="61.5" width="17" height="17" rx="5" fill="#22314f"/><rect x="41.5" y="61.5" width="17" height="17" rx="5" fill="#f0bd66"/><rect x="61.5" y="61.5" width="17" height="17" rx="5" fill="#a9bce4"/><rect x="81.5" y="61.5" width="17" height="17" rx="5" fill="#f0bd66"/><rect x="101.5" y="61.5" width="17" height="17" rx="5" fill="#22314f"/><rect x="121.5" y="61.5" width="17" height="17" rx="5" fill="#f0bd66"/><rect x="1.5" y="81.5" width="17" height="17" rx="5" fill="#22314f"/><rect x="21.5" y="81.5" width="17" height="17" rx="5" fill="#22314f"/><rect x="41.5" y="81.5" width="17" height="17" rx="5" fill="#22314f"/><rect x="61.5" y="81.5" width="17" height="17" rx="5" fill="#f0bd66"/><rect x="81.5" y="81.5" width="17" height="17" rx="5" fill="#22314f"/><rect x="101.5" y="81.5" width="17" height="17" rx="5" fill="#22314f"/><rect x="121.5" y="81.5" width="17" height="17" rx="5" fill="#22314f"/><rect x="1.5" y="101.5" width="17" height="17" rx="5" fill="#22314f"/><rect x="21.5" y="101.5" width="17" height="17" rx="5" fill="#22314f"/><rect x="41.5" y="101.5" width="17" height="17" rx="5" fill="#22314f"/><rect x="61.5" y="101.5" width="17" height="17" rx="5" fill="#22314f"/><rect x="81.5" y="101.5" width="17" height="17" rx="5" fill="#22314f"/><rect x="101.5" y="101.5" width="17" height="17" rx="5" fill="#22314f"/><rect x="121.5" y="101.5" width="17" height="17" rx="5" fill="#22314f"/><rect x="1.5" y="121.5" width="17" height="17" rx="5" fill="#22314f"/><rect x="21.5" y="121.5" width="17" height="17" rx="5" fill="#22314f"/><rect x="41.5" y="121.5" width="17" height="17" rx="5" fill="#22314f"/><rect x="61.5" y="121.5" width="17" height="17" rx="5" fill="#f0bd66"/><rect x="81.5" y="121.5" width="17" height="17" rx="5" fill="#22314f"/><rect x="101.5" y="121.5" width="17" height="17" rx="5" fill="#22314f"/><rect x="121.5" y="121.5" width="17" height="17" rx="5" fill="#22314f"/></svg><figcaption><b>Now</b><br>Every second place in a straight line</figcaption></figure><figure><svg viewBox="0 0 140 140" role="img" aria-label="Half steps: Every place in a straight line"><rect x="1.5" y="1.5" width="17" height="17" rx="5" fill="#22314f"/><rect x="21.5" y="1.5" width="17" height="17" rx="5" fill="#22314f"/><rect x="41.5" y="1.5" width="17" height="17" rx="5" fill="#22314f"/><rect x="61.5" y="1.5" width="17" height="17" rx="5" fill="#f0bd66"/><rect x="81.5" y="1.5" width="17" height="17" rx="5" fill="#22314f"/><rect x="101.5" y="1.5" width="17" height="17" rx="5" fill="#22314f"/><rect x="121.5" y="1.5" width="17" height="17" rx="5" fill="#22314f"/><rect x="1.5" y="21.5" width="17" height="17" rx="5" fill="#22314f"/><rect x="21.5" y="21.5" width="17" height="17" rx="5" fill="#22314f"/><rect x="41.5" y="21.5" width="17" height="17" rx="5" fill="#22314f"/><rect x="61.5" y="21.5" width="17" height="17" rx="5" fill="#f0bd66"/><rect x="81.5" y="21.5" width="17" height="17" rx="5" fill="#22314f"/><rect x="101.5" y="21.5" width="17" height="17" rx="5" fill="#22314f"/><rect x="121.5" y="21.5" width="17" height="17" rx="5" fill="#22314f"/><rect x="1.5" y="41.5" width="17" height="17" rx="5" fill="#22314f"/><rect x="21.5" y="41.5" width="17" height="17" rx="5" fill="#22314f"/><rect x="41.5" y="41.5" width="17" height="17" rx="5" fill="#22314f"/><rect x="61.5" y="41.5" width="17" height="17" rx="5" fill="#f0bd66"/><rect x="81.5" y="41.5" width="17" height="17" rx="5" fill="#22314f"/><rect x="101.5" y="41.5" width="17" height="17" rx="5" fill="#22314f"/><rect x="121.5" y="41.5" width="17" height="17" rx="5" fill="#22314f"/><rect x="1.5" y="61.5" width="17" height="17" rx="5" fill="#f0bd66"/><rect x="21.5" y="61.5" width="17" height="17" rx="5" fill="#f0bd66"/><rect x="41.5" y="61.5" width="17" height="17" rx="5" fill="#f0bd66"/><rect x="61.5" y="61.5" width="17" height="17" rx="5" fill="#a9bce4"/><rect x="81.5" y="61.5" width="17" height="17" rx="5" fill="#f0bd66"/><rect x="101.5" y="61.5" width="17" height="17" rx="5" fill="#f0bd66"/><rect x="121.5" y="61.5" width="17" height="17" rx="5" fill="#f0bd66"/><rect x="1.5" y="81.5" width="17" height="17" rx="5" fill="#22314f"/><rect x="21.5" y="81.5" width="17" height="17" rx="5" fill="#22314f"/><rect x="41.5" y="81.5" width="17" height="17" rx="5" fill="#22314f"/><rect x="61.5" y="81.5" width="17" height="17" rx="5" fill="#f0bd66"/><rect x="81.5" y="81.5" width="17" height="17" rx="5" fill="#22314f"/><rect x="101.5" y="81.5" width="17" height="17" rx="5" fill="#22314f"/><rect x="121.5" y="81.5" width="17" height="17" rx="5" fill="#22314f"/><rect x="1.5" y="101.5" width="17" height="17" rx="5" fill="#22314f"/><rect x="21.5" y="101.5" width="17" height="17" rx="5" fill="#22314f"/><rect x="41.5" y="101.5" width="17" height="17" rx="5" fill="#22314f"/><rect x="61.5" y="101.5" width="17" height="17" rx="5" fill="#f0bd66"/><rect x="81.5" y="101.5" width="17" height="17" rx="5" fill="#22314f"/><rect x="101.5" y="101.5" width="17" height="17" rx="5" fill="#22314f"/><rect x="121.5" y="101.5" width="17" height="17" rx="5" fill="#22314f"/><rect x="1.5" y="121.5" width="17" height="17" rx="5" fill="#22314f"/><rect x="21.5" y="121.5" width="17" height="17" rx="5" fill="#22314f"/><rect x="41.5" y="121.5" width="17" height="17" rx="5" fill="#22314f"/><rect x="61.5" y="121.5" width="17" height="17" rx="5" fill="#f0bd66"/><rect x="81.5" y="121.5" width="17" height="17" rx="5" fill="#22314f"/><rect x="101.5" y="121.5" width="17" height="17" rx="5" fill="#22314f"/><rect x="121.5" y="121.5" width="17" height="17" rx="5" fill="#22314f"/></svg><figcaption><b>Half steps</b><br>Every place in a straight line</figcaption></figure><figure><svg viewBox="0 0 140 140" role="img" aria-label="45° turns: Also every place on a slant"><rect x="1.5" y="1.5" width="17" height="17" rx="5" fill="#f0bd66"/><rect x="21.5" y="1.5" width="17" height="17" rx="5" fill="#22314f"/><rect x="41.5" y="1.5" width="17" height="17" rx="5" fill="#22314f"/><rect x="61.5" y="1.5" width="17" height="17" rx="5" fill="#f0bd66"/><rect x="81.5" y="1.5" width="17" height="17" rx="5" fill="#22314f"/><rect x="101.5" y="1.5" width="17" height="17" rx="5" fill="#22314f"/><rect x="121.5" y="1.5" width="17" height="17" rx="5" fill="#f0bd66"/><rect x="1.5" y="21.5" width="17" height="17" rx="5" fill="#22314f"/><rect x="21.5" y="21.5" width="17" height="17" rx="5" fill="#f0bd66"/><rect x="41.5" y="21.5" width="17" height="17" rx="5" fill="#22314f"/><rect x="61.5" y="21.5" width="17" height="17" rx="5" fill="#22314f"/><rect x="81.5" y="21.5" width="17" height="17" rx="5" fill="#22314f"/><rect x="101.5" y="21.5" width="17" height="17" rx="5" fill="#f0bd66"/><rect x="121.5" y="21.5" width="17" height="17" rx="5" fill="#22314f"/><rect x="1.5" y="41.5" width="17" height="17" rx="5" fill="#22314f"/><rect x="21.5" y="41.5" width="17" height="17" rx="5" fill="#22314f"/><rect x="41.5" y="41.5" width="17" height="17" rx="5" fill="#f0bd66"/><rect x="61.5" y="41.5" width="17" height="17" rx="5" fill="#f0bd66"/><rect x="81.5" y="41.5" width="17" height="17" rx="5" fill="#f0bd66"/><rect x="101.5" y="41.5" width="17" height="17" rx="5" fill="#22314f"/><rect x="121.5" y="41.5" width="17" height="17" rx="5" fill="#22314f"/><rect x="1.5" y="61.5" width="17" height="17" rx="5" fill="#f0bd66"/><rect x="21.5" y="61.5" width="17" height="17" rx="5" fill="#22314f"/><rect x="41.5" y="61.5" width="17" height="17" rx="5" fill="#f0bd66"/><rect x="61.5" y="61.5" width="17" height="17" rx="5" fill="#a9bce4"/><rect x="81.5" y="61.5" width="17" height="17" rx="5" fill="#f0bd66"/><rect x="101.5" y="61.5" width="17" height="17" rx="5" fill="#22314f"/><rect x="121.5" y="61.5" width="17" height="17" rx="5" fill="#f0bd66"/><rect x="1.5" y="81.5" width="17" height="17" rx="5" fill="#22314f"/><rect x="21.5" y="81.5" width="17" height="17" rx="5" fill="#22314f"/><rect x="41.5" y="81.5" width="17" height="17" rx="5" fill="#f0bd66"/><rect x="61.5" y="81.5" width="17" height="17" rx="5" fill="#f0bd66"/><rect x="81.5" y="81.5" width="17" height="17" rx="5" fill="#f0bd66"/><rect x="101.5" y="81.5" width="17" height="17" rx="5" fill="#22314f"/><rect x="121.5" y="81.5" width="17" height="17" rx="5" fill="#22314f"/><rect x="1.5" y="101.5" width="17" height="17" rx="5" fill="#22314f"/><rect x="21.5" y="101.5" width="17" height="17" rx="5" fill="#f0bd66"/><rect x="41.5" y="101.5" width="17" height="17" rx="5" fill="#22314f"/><rect x="61.5" y="101.5" width="17" height="17" rx="5" fill="#22314f"/><rect x="81.5" y="101.5" width="17" height="17" rx="5" fill="#22314f"/><rect x="101.5" y="101.5" width="17" height="17" rx="5" fill="#f0bd66"/><rect x="121.5" y="101.5" width="17" height="17" rx="5" fill="#22314f"/><rect x="1.5" y="121.5" width="17" height="17" rx="5" fill="#f0bd66"/><rect x="21.5" y="121.5" width="17" height="17" rx="5" fill="#22314f"/><rect x="41.5" y="121.5" width="17" height="17" rx="5" fill="#22314f"/><rect x="61.5" y="121.5" width="17" height="17" rx="5" fill="#f0bd66"/><rect x="81.5" y="121.5" width="17" height="17" rx="5" fill="#22314f"/><rect x="101.5" y="121.5" width="17" height="17" rx="5" fill="#22314f"/><rect x="121.5" y="121.5" width="17" height="17" rx="5" fill="#f0bd66"/></svg><figcaption><b>45° turns</b><br>Also every place on a slant</figcaption></figure><figure><svg viewBox="0 0 140 140" role="img" aria-label="Both: Every place in all eight directions"><rect x="1.5" y="1.5" width="17" height="17" rx="5" fill="#f0bd66"/><rect x="21.5" y="1.5" width="17" height="17" rx="5" fill="#22314f"/><rect x="41.5" y="1.5" width="17" height="17" rx="5" fill="#22314f"/><rect x="61.5" y="1.5" width="17" height="17" rx="5" fill="#f0bd66"/><rect x="81.5" y="1.5" width="17" height="17" rx="5" fill="#22314f"/><rect x="101.5" y="1.5" width="17" height="17" rx="5" fill="#22314f"/><rect x="121.5" y="1.5" width="17" height="17" rx="5" fill="#f0bd66"/><rect x="1.5" y="21.5" width="17" height="17" rx="5" fill="#22314f"/><rect x="21.5" y="21.5" width="17" height="17" rx="5" fill="#f0bd66"/><rect x="41.5" y="21.5" width="17" height="17" rx="5" fill="#22314f"/><rect x="61.5" y="21.5" width="17" height="17" rx="5" fill="#f0bd66"/><rect x="81.5" y="21.5" width="17" height="17" rx="5" fill="#22314f"/><rect x="101.5" y="21.5" width="17" height="17" rx="5" fill="#f0bd66"/><rect x="121.5" y="21.5" width="17" height="17" rx="5" fill="#22314f"/><rect x="1.5" y="41.5" width="17" height="17" rx="5" fill="#22314f"/><rect x="21.5" y="41.5" width="17" height="17" rx="5" fill="#22314f"/><rect x="41.5" y="41.5" width="17" height="17" rx="5" fill="#f0bd66"/><rect x="61.5" y="41.5" width="17" height="17" rx="5" fill="#f0bd66"/><rect x="81.5" y="41.5" width="17" height="17" rx="5" fill="#f0bd66"/><rect x="101.5" y="41.5" width="17" height="17" rx="5" fill="#22314f"/><rect x="121.5" y="41.5" width="17" height="17" rx="5" fill="#22314f"/><rect x="1.5" y="61.5" width="17" height="17" rx="5" fill="#f0bd66"/><rect x="21.5" y="61.5" width="17" height="17" rx="5" fill="#f0bd66"/><rect x="41.5" y="61.5" width="17" height="17" rx="5" fill="#f0bd66"/><rect x="61.5" y="61.5" width="17" height="17" rx="5" fill="#a9bce4"/><rect x="81.5" y="61.5" width="17" height="17" rx="5" fill="#f0bd66"/><rect x="101.5" y="61.5" width="17" height="17" rx="5" fill="#f0bd66"/><rect x="121.5" y="61.5" width="17" height="17" rx="5" fill="#f0bd66"/><rect x="1.5" y="81.5" width="17" height="17" rx="5" fill="#22314f"/><rect x="21.5" y="81.5" width="17" height="17" rx="5" fill="#22314f"/><rect x="41.5" y="81.5" width="17" height="17" rx="5" fill="#f0bd66"/><rect x="61.5" y="81.5" width="17" height="17" rx="5" fill="#f0bd66"/><rect x="81.5" y="81.5" width="17" height="17" rx="5" fill="#f0bd66"/><rect x="101.5" y="81.5" width="17" height="17" rx="5" fill="#22314f"/><rect x="121.5" y="81.5" width="17" height="17" rx="5" fill="#22314f"/><rect x="1.5" y="101.5" width="17" height="17" rx="5" fill="#22314f"/><rect x="21.5" y="101.5" width="17" height="17" rx="5" fill="#f0bd66"/><rect x="41.5" y="101.5" width="17" height="17" rx="5" fill="#22314f"/><rect x="61.5" y="101.5" width="17" height="17" rx="5" fill="#f0bd66"/><rect x="81.5" y="101.5" width="17" height="17" rx="5" fill="#22314f"/><rect x="101.5" y="101.5" width="17" height="17" rx="5" fill="#f0bd66"/><rect x="121.5" y="101.5" width="17" height="17" rx="5" fill="#22314f"/><rect x="1.5" y="121.5" width="17" height="17" rx="5" fill="#f0bd66"/><rect x="21.5" y="121.5" width="17" height="17" rx="5" fill="#22314f"/><rect x="41.5" y="121.5" width="17" height="17" rx="5" fill="#22314f"/><rect x="61.5" y="121.5" width="17" height="17" rx="5" fill="#f0bd66"/><rect x="81.5" y="121.5" width="17" height="17" rx="5" fill="#22314f"/><rect x="101.5" y="121.5" width="17" height="17" rx="5" fill="#22314f"/><rect x="121.5" y="121.5" width="17" height="17" rx="5" fill="#f0bd66"/></svg><figcaption><b>Both</b><br>Every place in all eight directions</figcaption></figure></div>
+<h2>How the two ideas work here</h2>
+<div class="cols">
+<div><h3>Half a place, only through the glass</h3><p>When the mirror moves one place, the reflection moves two. So it jumps over every second place. With half steps it moves one place at a time. Along the glass the steps stay whole, because a half step there would only cut the land in two.</p></div>
+<div><h3>A slanted mirror turns the land</h3><p>A bank that lies one way comes out lying the other way. A straight mirror can never do that.</p></div>
+<div><h3>The glass may stand on land</h3><p>With both ideas the mirror can stand across the middle of a place. She walks through it there, but she does not stop in the glass.</p></div>
+<div><h3>It makes room</h3><p>The mirror never comes to rest on her, on a tree, on old stone or on the door. It goes to the nearest free place instead.</p></div>
+</div>
+
+</main>
+<script>
+{
+const $=i=>document.getElementById(i),K=(x,z)=>x+','+z,D=[[1,0],[0,1],[-1,0],[0,-1]],DEEP=24,QT=Math.PI/2;
+/* A stage as a map: @ her, # land, T land with a tree, < > ^ v land with a button; * the door and S a stone, which are never mirrored.
+   x runs to the lower right, z to the lower left. The mirror is two places wide and stands on a corner between places:
+   [x, z, side]. Side 0 looks along z, side 1 along x. A raft: [x, z, along z or not, how many places, where it is]. */
+const NONE=[-50,-50,0,2,0];
+const LV=[
+ {part:'Half steps',half:1,say:'Bring her to the door.',map:['@..*','....','.##.'],mirror:[1.5,1.5,0],see:[[1.5,1,0]]},
+ {part:'Half steps',half:1,say:'The grey stone has no reflection. She can stand on it.',map:['.#S#','@...','..*.','..#.'],mirror:[1.5,1.5,0],see:[[.5,-.5,1],[1,1.5,3]]},
+ {part:'Half steps',half:1,say:'Bring her to the door.',map:['#S#.','...@','.*..','.#..'],mirror:[1.5,1.5,1],see:[[1.5,-.5,3],[2,1.5,1]]},
+ {part:'45° turns',diag:1,say:'Bring her to the door.',map:['#..*','#...','@...'],mirror:[1.5,1.5,3],see:[[.5,.5,3.5]]},
+ {part:'45° turns',diag:1,say:'Bring her to the door.',map:['###*','....','....','#S@.'],mirror:[1.5,1.5,0],see:[[.5,.5,1.5]]},
+ {part:'45° turns',diag:1,say:'Bring her to the door.',map:['..*.','...#','@..#','S..#'],mirror:[1.5,1.5,2],see:[[2.5,2.5,1.5],[2.5,.5,0]]},
+ {part:'Both',half:1,diag:1,say:'Bring her to the door.',map:['*..@','..S.','..#.','..#.'],mirror:[1.5,1.5,0],see:[[1,2,.5]]},
+ {part:'Both',half:1,diag:1,say:'Bring her to the door.',map:['*##.','....','...@','#S..'],mirror:[1.5,1.5,0],see:[[1.5,1,2],[1,1,1.5]]},
+ {part:'Both',half:1,diag:1,say:'Bring her to the door.',map:['*..#','....','....','.@#S'],mirror:[1.5,1.5,0],see:[[2,2,3.5],[1.5,1.5,0]]}];
+for(const l of LV)l.raft=NONE;
+
+const ARROW={'>':[1,0],'<':[-1,0],'v':[0,1],'^':[0,-1]};
+const railAt=(l,p)=>{const [x,z,d]=l.raft;return [x+(d?0:p),z+(d?p:0)]},railKey=(l,g)=>K(...railAt(l,g?l.raft[3]-1:0));
+for(const l of LV){l.H=l.map.length;l.W=l.map[0].length;l.all=[];l.abs=new Set();l.btn=new Map();l.map.forEach((r,z)=>[...r].forEach((c,x)=>{if(c==='.')return;if(c==='*'||c==='S'){l.abs.add(K(x,z));if(c==='*')l.ring=[x,z];return}l.all.push([x,z,c==='T']);if(ARROW[c])l.btn.set(K(x,z),ARROW[c]);if(c==='@')l.her=[x,z]}));l.real=new Map(l.all.map(b=>[K(b[0],b[1]),b[2]]));for(const m of [l.mirror,...l.see])m[2]*=QT;
+ l.every=[...l.all,...[...l.abs].map(k=>[...k.split(',').map(Number),true]),...(l.raft===NONE?[]:[0,l.raft[3]-1].map(p=>[...railAt(l,p),false]))]}
+/* where something real stands: land, stone, and the raft (0 or 1: at which end) */
+const solid=(l,g)=>new Set([...l.real.keys(),...l.abs,railKey(l,g)]);
+/* the mirror's own directions: u along the glass (-1 to 1), v out of the glass toward what it sees */
+const axes=m=>{const s=Math.sin(m[2]),c=Math.cos(m[2]);return {u:[c,-s],v:[s,c]}};
+const local=(m,x,z,a=axes(m))=>[(x-m[0])*a.u[0]+(z-m[1])*a.u[1],(x-m[0])*a.v[0]+(z-m[1])*a.v[1]];
+const spot=(m,u,v,a=axes(m))=>[m[0]+a.u[0]*u+a.v[0]*v,m[1]+a.u[1]*u+a.v[1]*v];
+
+/* whether the mirror stands at 45 degrees to the places */
+const slant=m=>{const q=Math.round(m[2]/QT*2);return (q&1)===1};
+/* where the mirror can come to rest. Through the glass it may go half steps, along it whole ones; slanted, it
+   needs both halves or none. It never rests on her, on a tree, on old stone or on the door. */
+const odd=v=>(Math.round(v*2)&1)===1;
+const fits=(x,z,q)=>{const a=odd(x),b=odd(z);if(q&1)return diag&&(half?a===b:a&&b);return q%4===0?a&&(b||half):b&&(a||half)};
+const pane=(m,x,z)=>{const [u,v]=local(m,x,z);return Math.abs(v)<.02&&Math.abs(u)<(slant(m)?.75:.99)};
+const blocked=(l,m,her)=>{if(her&&pane(m,...her))return true;for(const k of l.abs)if(pane(m,...k.split(',').map(Number)))return true;for(const [x,z,t] of l.all)if(t&&pane(m,x,z))return true;return false};
+const eighth=m=>((Math.round(m[2]/QT*2)%8)+8)%8;
+function rest(l,at,her){const q=eighth(at);let best=[99];for(let z=-1;z<=2*l.H-1;z++)for(let x=-1;x<=2*l.W-1;x++){const m=[x/2,z/2,at[2]];if(!fits(m[0],m[1],q))continue;const d=Math.hypot(m[0]-at[0],m[1]-at[1])+(x+z*.5)*1e-5;if(d<best[0]&&!blocked(l,m,her))best=[d,m]}return best[1]||at}
+/* gold: what the mirror shows of the land, where nothing real stands. Stone is never mirrored. */
+const goldOf=(l,m,g)=>{const a=axes(m),o=[],full=solid(l,g);for(const [x,z,t] of l.all){const [u,v]=local(m,x,z,a);if(Math.abs(u)<(slant(m)?.75:.99)&&v>.01&&v<DEEP){const p=spot(m,u,-v,a).map(Math.round);if(!full.has(K(...p)))o.push([...p,t,x,z])}}return o};
+/* an arrow in the mirror: what points at the glass or away from it turns round, what runs along it stays */
+const turned=(m,w)=>{const v=axes(m).v,d=w[0]*v[0]+w[1]*v[1];return [Math.round(w[0]-2*d*v[0]),Math.round(w[1]-2*d*v[1])]};
+/* ---- drawing: the game's camera, 45 degrees to the stones and 30 degrees down ---- */
+const R=Math.SQRT1_2,UP=.866,TALL=2.08,SIDE=1.58,HALF=.44;
+let V;const cv=$('play');
+/* the view can stand on any of the four sides; psi is how far the stage has turned round its middle */
+let psi=0,vc=1,vs=0,mid=[0,0];
+const look=(p,l)=>{psi=p;vc=Math.cos(p);vs=Math.sin(p);mid=[(l.W-1)/2,(l.H-1)/2]};
+const eye=(x,z)=>{const X=x-mid[0],Z=z-mid[1];return [X*vc+Z*vs,Z*vc-X*vs]};
+const dep=(x,z)=>{const e=eye(x,z);return e[0]+e[1]},toward=(x,z)=>x*(vc-vs)+z*(vc+vs);
+const flat=(x,z,y=0)=>{const [a,b]=eye(x,z);return [(a-b)*R,(a+b)*R*.5-y*UP]};
+function view(l){const r=cv.getBoundingClientRect(),d=Math.min(devicePixelRatio||1,3);if(cv.width!==Math.round(r.width*d)||cv.height!==Math.round(r.height*d)){cv.width=Math.round(r.width*d);cv.height=Math.round(r.height*d)}
+ if(!l.box){l.box=[0,1,2,3].map(k=>{look(k*QT,l);const P=[];for(const [x,z,t] of l.every){for(const [i,j] of [[-.5,-.5],[.5,-.5],[.5,.5],[-.5,.5]])P.push(flat(x+i,z+j),flat(x+i*.8,z+j*.8,-.2));P.push(flat(x,z,t?1.05:.75))}for(const m of [l.mirror,...l.see]){for(const [x,z] of goldOf(l,m,l.raft[4]?1:0))for(const [i,j] of [[-.5,-.5],[.5,-.5],[.5,.5],[-.5,.5]])P.push(flat(x+i,z+j));for(const u of [-1.08,1.08])P.push(flat(...spot(m,u,0)),flat(...spot(m,u,0),SIDE));P.push(flat(m[0],m[1],TALL+.1))}
+  const xs=P.map(p=>p[0]),ys=P.map(p=>p[1]);return [Math.min(...xs),Math.max(...xs),Math.min(...ys),Math.max(...ys)]})}
+ look(S.view,l);const q=((S.view/QT)%4+4)%4,k0=Math.floor(q),f=q-k0,A=l.box[k0%4],B=l.box[(k0+1)%4],mix=(i,j)=>(A[i]+A[j])/2*(1-f)+(B[i]+B[j])/2*f;
+ const u=Math.min(...l.box.map(b=>Math.min((r.width-34)/(b[1]-b[0]),(r.height-16)/(b[3]-b[2]))),92),ox=r.width/2-mix(0,1)*u,oy=r.height/2-mix(2,3)*u;
+ const c=cv.getContext('2d');c.setTransform(d,0,0,d,0,0);c.clearRect(0,0,r.width,r.height);c.lineJoin='round';
+ const move=(a,b)=>{const p=a/u/R,q=b/u/R/.5,x=(p+q)/2,z=(q-p)/2;return [x*vc-z*vs,x*vs+z*vc]};
+ return {c,u,w:r.width,h:r.height,at:(x,z,y=0)=>{const p=flat(x,z,y);return [ox+p[0]*u,oy+p[1]*u]},move,back:(a,b)=>{const p=move(a-ox,b-oy);return [p[0]+mid[0],p[1]+mid[1]]}}}
+
+/* ---- shapes ---- */
+/* the outline of some places as loops of points, a little inside them */
+function outline(keys,inset){const E=new Map(),has=new Set(keys);for(const k of has){const [x,z]=k.split(',').map(Number),c=[[x-.5,z-.5],[x+.5,z-.5],[x+.5,z+.5],[x-.5,z+.5]];[[0,-1],[1,0],[0,1],[-1,0]].forEach(([i,j],e)=>{if(has.has(K(x+i,z+j)))return;const a=c[e],b=c[(e+1)%4],q=K(...a);if(!E.has(q))E.set(q,[]);E.get(q).push({a,b,n:[-i,-j]})})}
+ const loops=[];for(const list of E.values())while(list.length){let e=list.pop();const first=e,es=[e];for(;;){const next=E.get(K(...e.b));if(!next||!next.length)break;let j=0;if(next.length>1)j=Math.max(0,next.findIndex(f=>f.b[0]-f.a[0]===e.n[0]&&f.b[1]-f.a[1]===e.n[1]));const f=next.splice(j,1)[0];es.push(f);e=f;if(K(...e.b)===K(...first.a))break}
+  const P=[];es.forEach((f,i)=>{const g=es[(i+es.length-1)%es.length];if(g.n[0]===f.n[0]&&g.n[1]===f.n[1])return;P.push([f.a[0]+(f.n[0]+g.n[0])*inset,f.a[1]+(f.n[1]+g.n[1])*inset])});loops.push(P)}return loops}
+function path(loops,y=0,r=.16){const {c}=V;c.beginPath();for(const ps of loops){const q=ps.map(p=>V.at(p[0],p[1],y)),n=q.length;if(n<3)continue;const m=i=>[(q[i%n][0]+q[(i+1)%n][0])/2,(q[i%n][1]+q[(i+1)%n][1])/2];c.moveTo(...m(n-1));for(let i=0;i<n;i++){const a=m(i+n-1),b=m(i),s=Math.min(Math.hypot(q[i][0]-a[0],q[i][1]-a[1]),Math.hypot(q[i][0]-b[0],q[i][1]-b[1]));if(s<.5||ps[i][2]){c.lineTo(...q[i]);c.lineTo(...b);continue}c.arcTo(...q[i],...b,Math.min(r*V.u,s*.55));c.lineTo(...b)}c.closePath()}}
+function clip(ps,f){const o=[];ps.forEach((p,i)=>{const q=ps[(i+1)%ps.length],a=f(p),b=f(q);if(a>=0)o.push(p);if(a>=0!==b>=0){const t=a/(a-b);o.push([p[0]+(q[0]-p[0])*t,p[1]+(q[1]-p[1])*t,1])}});return o}
+const C={blue:['#a9bce4','#4a5d89','#26344f'],gold:['#e8b767','#b4742c','#6d4318'],blueF:['#f6f9ff','#c3d2f2','#9db2df'],goldF:['#fff0c4','#f0c27a','#cf9647'],blueT:['#8ea4d2'],goldT:['#c98f45']};
+/* land: first all the sides, then all the tops, as every top has the same height */
+function sides(loops,col,low=0,a=1){const {c}=V,t=.2;c.globalAlpha=a;for(let i=6;i>=1;i--){path(loops,low-t*i/6);c.fillStyle=C[col][i>3?2:1];c.fill()}c.globalAlpha=1}
+function top(loops,col,low=0,a=1){const {c}=V;c.globalAlpha=a;path(loops,low);c.fillStyle=C[col][0];c.fill();c.globalAlpha=1}
+/* old stone: no snow stays on it, and no light of the mirror */
+const STONE=['#727b92','#454d64','#232b3f','#98a3c0','#5c657c'],HIGH=.2;
+const square=(x,z,w)=>[[x-w,z-w],[x+w,z-w],[x+w,z+w],[x-w,z+w]];
+/* a cut block with a step: hard edges and no snow. `lit` runs in its lines from the rim to the middle */
+function slab(x,z,lit=0){const {c,u}=V,block=(w,from,to)=>{for(let i=7;i>=0;i--){path([square(x,z,w)],to-(to-from)*i/7,.04);c.fillStyle=i?(i>3?STONE[2]:STONE[1]):STONE[0];c.fill()}},cut=(w,y,k)=>{path([square(x,z,w)],y,.03);c.strokeStyle='rgba(28,35,54,.6)';c.lineWidth=Math.max(1,u*.028);c.stroke();if(k>0){c.save();c.globalAlpha=k;c.strokeStyle='#e4f8ff';c.shadowColor='#9fe0ff';c.shadowBlur=u*.3;c.lineWidth=Math.max(1.4,u*.045);c.stroke();c.stroke();c.restore()}},on=d=>Math.max(0,Math.min(1,lit*2.2-d));
+ block(.46,-.24,.045);path([square(x,z,.46)],.045,.04);c.strokeStyle=STONE[3];c.lineWidth=Math.max(1,u*.016);c.stroke();cut(.395,.045,on(0));block(.31,.045,HIGH);path([square(x,z,.31)],HIGH,.04);c.strokeStyle=STONE[3];c.lineWidth=Math.max(1,u*.016);c.stroke();cut(.245,HIGH,on(.6));cut(.15,HIGH,on(1.1))}
+/* a stone before the glass: no image, and the light of the glass does not pass it */
+function gone(m,ps){const {c}=V,a=axes(m);for(const p of ps){const q=local(m,p[0],p[1],a);if(q[1]<.1||Math.abs(q[0])>1.4)continue;const lo=Math.max(-1,q[0]-.46),hi=Math.min(1,q[0]+.46);if(hi-lo<.05)continue;
+  for(let i=0;i<7;i++){const e=i*.28,w=i*.02;for(const s of [1,-1]){path([[[lo+w,s*(q[1]-.46)],[hi-w,s*(q[1]-.46)],[hi-w,s*(q[1]+.46+e)],[lo+w,s*(q[1]+.46+e)]].map(o=>spot(m,...o,a))],-.2,.05);c.globalAlpha=.30;c.fillStyle='#121c31';c.fill()}}}c.globalAlpha=1}
+/* the line in the water that the raft runs on */
+function line(l){if(l.raft===NONE)return;const {c,u}=V,[a,b]=[railAt(l,0),railAt(l,l.raft[3]-1)],w=l.raft[2]?[1,0]:[0,1];c.lineCap='round';for(const s of [-.2,.2]){c.beginPath();c.moveTo(...V.at(a[0]+w[0]*s,a[1]+w[1]*s,-.2));c.lineTo(...V.at(b[0]+w[0]*s,b[1]+w[1]*s,-.2));c.strokeStyle='#56648a';c.lineWidth=Math.max(1.2,u*.035);c.stroke()}c.lineCap='butt'}
+/* a button: a low round plate with an arrow cut into it */
+function plate(x,z,w,gold,low,a=1){const {c,u}=V,h=low?.015:.085,ring=(r,y)=>{c.beginPath();for(let i=0;i<=28;i++){const g=i/28*6.2832,q=V.at(x+Math.cos(g)*r,z+Math.sin(g)*r,y);i?c.lineTo(...q):c.moveTo(...q)}c.closePath()};c.globalAlpha=a;for(let i=0;i<=3;i++){ring(.34,h*i/3);c.fillStyle=gold?(i<3?'#9a6224':'#ffe2a0'):(i<3?'#5b6f9f':'#e9f0ff');c.fill()}
+ const n=[-w[1],w[0]],p=(f,s)=>V.at(x+w[0]*f+n[0]*s,z+w[1]*f+n[1]*s,h);c.beginPath();[[.25,0],[.03,.19],[.03,.075],[-.23,.075],[-.23,-.075],[.03,-.075],[.03,-.19]].forEach((q,i)=>i?c.lineTo(...p(...q)):c.moveTo(...p(...q)));c.closePath();c.fillStyle=gold?(low?'#d2473c':'#8a4f16'):(low?'#d2473c':'#33477a');c.fill();c.globalAlpha=1}
+/* a foot: two soft ovals along her way, in the plane of the snow */
+function print(p,way,gold){const {c}=V,n=[-way[1],way[0]],o=(a,b,r)=>{c.beginPath();for(let i=0;i<10;i++){const g=i*.6283,x=p[0]+way[0]*(a+Math.cos(g)*r*1.25)+n[0]*(b+Math.sin(g)*r),z=p[1]+way[1]*(a+Math.cos(g)*r*1.25)+n[1]*(b+Math.sin(g)*r),q=V.at(x,z);i?c.lineTo(...q):c.moveTo(...q)}c.fill()};c.fillStyle=gold?'rgba(122,70,22,.55)':'rgba(42,60,104,.60)';o(.035,0,.042);o(-.05,0,.03)}
+/* a full tree: its branches cover the whole stone, so there is nowhere left to stand */
+const LEAF={blue:[['#24365c','#33486f'],['#2d4169','#3f5681'],['#374d78','#5a72a0'],['#42598a','#dbe6fb']],gold:[['#8a5420','#a5692b'],['#a16428','#bd7f38'],['#b87a35','#d69a4c'],['#cb8f45','#ffe6b4']]};
+function tree(x,z,gold,a=1,shake=0){const {c,u,at}=V,[X,Y]=at(x,z),W=[.52,.43,.32,.20],B=[-.05,.14,.35,.56],T=[.52,.68,.84,1.02],col=LEAF[gold?'gold':'blue'];c.save();c.globalAlpha=a;
+ for(let i=0;i<4;i++){const s=shake*(.3+i*.3),cx=X+u*s,w=u*W[i],b=Y-u*B[i],t=Y-u*T[i],n=5-Math.min(i,2);
+  c.fillStyle=col[i][0];c.beginPath();c.moveTo(cx-w,b);for(let k=0;k<n;k++){const p=-1+2*(k+.5)/n,q=-1+2*(k+1)/n,low=v=>b+Math.sqrt(Math.max(0,1-v*v))*w*.44;c.quadraticCurveTo(cx+p*w,low(p)+u*.075,cx+q*w,k<n-1?low(q)-u*.015:b)}c.lineTo(cx+u*shake*.12,t);c.closePath();c.fill();
+  /* snow on the side the light comes from */
+  c.fillStyle=col[Math.min(3,i+1)][1];c.globalAlpha=a*(i===3?.95:.55);c.beginPath();c.moveTo(cx-w*.92,b-u*.01);c.quadraticCurveTo(cx-w*.5,b+w*.12,cx-w*.12,b+w*.1);c.quadraticCurveTo(cx-w*.2,b-w*.5,cx+u*shake*.12,t);c.closePath();c.fill();c.globalAlpha=a}
+ c.restore()}
+function flakes(x,z,t,gold){const {c,u,at}=V,[X,Y]=at(x,z);c.fillStyle=gold?'#ffe6b4':'#eef4ff';for(let i=0;i<9;i++){const p=(i*.618)%1-.5,h=.25+((i*.37)%1)*.6,y=Y-u*(h-1.5*t*t);if(y>Y+u*.12)continue;c.globalAlpha=Math.max(0,1-t*1.3);c.beginPath();c.arc(X+u*p*(.8+t*.5),y,u*(.022+.02*((i*.53)%1)),0,7);c.fill()}c.globalAlpha=1}
+function girl(x,z,y=0,a=1,face=3){const {c,u,at}=V,[X,Y]=at(x,z,y);if(a<=0)return;c.globalAlpha=a*.3;c.fillStyle='#0c1526';c.beginPath();c.ellipse(X,Y,u*.17,u*.085,0,0,7);c.fill();c.globalAlpha=a;const side=face===1||face===2?-1:1;
+ c.fillStyle='#2c3448';c.fillRect(X-u*.09,Y-u*.13,u*.065,u*.14);c.fillRect(X+u*.025,Y-u*.13,u*.065,u*.14);
+ c.fillStyle='#6fb0c0';c.beginPath();c.moveTo(X-u*.10,Y-u*.44);c.lineTo(X+u*.10,Y-u*.44);c.lineTo(X+u*.18,Y-u*.10);c.lineTo(X-u*.18,Y-u*.10);c.fill();
+ c.fillStyle='#d2473c';c.beginPath();c.arc(X+side*u*.17,Y-u*.2,u*.045,0,7);c.fill();
+ c.fillStyle='#2b1f22';c.beginPath();c.arc(X,Y-u*.54,u*.145,0,7);c.fill();if(face<2){c.fillStyle='#f3d8c4';c.beginPath();c.arc(X+(face?-1:1)*u*.045,Y-u*.515,u*.095,0,7);c.fill()}
+ c.fillStyle='#f4ead9';c.beginPath();c.arc(X,Y-u*.58,u*.15,Math.PI,0);c.fill();c.beginPath();c.arc(X,Y-u*.75,u*.055,0,7);c.fill();c.globalAlpha=1}
+
+/* the way out: an old stone door with light in it */
+function door(x,z,gold,open,a=1){const {c,u,at}=V,[X,Y]=at(x,z,gold?0:HIGH),w=u*.30,h=u*1.02,r=u*.17;c.save();c.globalAlpha=a;const arch=(w,h)=>{c.beginPath();c.moveTo(X-w,Y);c.lineTo(X-w,Y-h+w);c.arc(X,Y-h+w,w,Math.PI,0);c.lineTo(X+w,Y);c.closePath()};
+ arch(w,h);c.fillStyle=gold?'#a8682a':'#5b688c';c.fill();c.beginPath();c.moveTo(X-w*1.02,Y-h+w*.95);c.arc(X,Y-h+w,w*1.02,Math.PI,0);c.arc(X,Y-h+w*1.28,w*.98,-.16,Math.PI+.16,true);c.fillStyle=gold?'#ffe6b0':'#e9f0ff';c.fill();
+ const g=c.createLinearGradient(0,Y-h,0,Y);g.addColorStop(0,gold?'#6d4018':'#dff6ff');g.addColorStop(1,gold?'#8a5420':open?'#fff':'#8fc4e0');arch(r,h*.80);if(!gold){c.shadowColor='#c9f0ff';c.shadowBlur=open?26:10}c.fillStyle=g;c.fill();c.restore()}
+/* the glass is an arch; y is a little up while the mirror is in motion, so that it passes over the stones */
+function glass(m,lift,grow=0){const {c,at}=V,a=axes(m),w=1+grow,s=SIDE,t=TALL+grow,p=(u,y)=>at(...spot(m,u,0,a),y+lift);c.beginPath();c.moveTo(...p(-w,-grow));c.lineTo(...p(-w,s));c.bezierCurveTo(...p(-w,t-(t-s)*.25),...p(-w*.68,t),...p(0,t));c.bezierCurveTo(...p(w*.68,t),...p(w,t-(t-s)*.25),...p(w,s));c.lineTo(...p(w,-grow));c.closePath()}
+/* the back is a plain panel with a raised edge */
+function brace(m,lift){const {c,u}=V;glass(m,lift,-.17);c.strokeStyle='rgba(190,203,230,.55)';c.lineWidth=u*.045;c.stroke()}
+
+function pool(m,far,al){const {c}=V,a=axes(m);for(let i=0;i<16;i++){const w=1.42-i*.045,f=far*(4.2-i*.22);c.globalAlpha=al*.36;path([[[-w,0],[w,0],[w,f],[-w,f]].map(q=>spot(m,...q,a))],-.2,.5);c.fillStyle='#ffb46e';c.fill()}c.globalAlpha=1}
+const now=()=>performance.now()/1000,still=matchMedia('(prefers-reduced-motion:reduce)').matches;
+/* how high she stands: a step up onto old stone */
+const rise=l=>{let h=0;for(const p of [...[...l.abs].map(k=>k.split(',').map(Number)),railAt(l,S.raft)])h=Math.max(h,HIGH*Math.max(0,Math.min(1,(.62-Math.max(Math.abs(S.her[0]-p[0]),Math.abs(S.her[1]-p[1])))/.24)));return h};
+function draw(){const l=LV[n];V=view(l);const {c,u}=V,m=S.mirror,a=axes(m),f=S.falls,t=still?2:now(),L=p=>local(m,p[0],p[1],a),isDoor=k=>k===K(...l.ring);
+ const shake=(x,z)=>S.shake&&S.shake.k===K(x,z)?Math.sin(S.shake.t*26)*.09*Math.max(0,1-S.shake.t/.6):0;
+ const back=toward(...a.v)<0,all=l.all.map(b=>K(b[0],b[1])),her=[S.her[0],S.her[1],rise(l)+(f!=null?-2.4*f*f:0),(f!=null?Math.max(0,1-f*1.5):1)*(1-(S.gone||0)),((S.face-Math.round(S.view/QT))%4+4)%4];
+ /* land is drawn in two parts only where the glass really stands in it */
+ const half=(loops,front)=>loops.map(o=>{const cut=clip(o,p=>(front?1:-1)*L(p)[1]+.004);if(cut.some(p=>p[2])&&!cut.some(p=>p[2]&&Math.abs(L(p)[0])<1.3)&&!crosses(o))return front?[]:o;return cut}).filter(o=>o.length>2);
+ const crosses=o=>o.some((p,i)=>{const q=o[(i+1)%o.length],a=L(p),b=L(q);if((a[1]>0)===(b[1]>0))return false;return Math.abs(a[0]+(b[0]-a[0])*a[1]/(a[1]-b[1]))<1.3});
+ const seen=loops=>loops.map(o=>{let q=o.map(L);for(const g of [p=>1-p[0],p=>p[0]+1,p=>p[1]])q=clip(q,g);return q.map(p=>spot(m,p[0],-p[1],a))}).filter(o=>o.length>2);
+ const land=outline(all,.045),raft=railAt(l,S.raft),full=solid(l,S.goal),on=K(...S.her.map(Math.round)),there=S.path.length===0||S.sail;
+ const show=p=>{const q=L(p);return q[1]>.02&&Math.abs(q[0])<.97?spot(m,q[0],-q[1],a):null};
+ const inFront=p=>L(p)[1]>0;
+ const group=(front,past=-99)=>{const gold=!front&&past<-9,ups=[];if(past<-9){
+  const real=half(land,front);
+  if(gold)sides(seen(land),'gold');sides(real,'blue');if(gold)top(seen(land),'gold');
+  if(gold){for(const q of S.prints){const o=show(q.p);if(!o)continue;const w=show([q.p[0]+q.w[0]*.01,q.p[1]+q.w[1]*.01]);if(w&&!full.has(K(...o.map(Math.round))))print(o,[(w[0]-o[0])*100,(w[1]-o[1])*100],1)}
+   for(const [k,w] of l.btn){const p=k.split(',').map(Number),q=L(p);if(q[1]<.3||Math.abs(q[0])>.75)continue;const o=spot(m,q[0],-q[1],a),e=K(...o.map(Math.round));if(full.has(e)&&Math.hypot(o[0]-Math.round(o[0]),o[1]-Math.round(o[1]))<.3)continue;const d=L([p[0]+w[0],p[1]+w[1]]),z=spot(m,d[0],-d[1],a);plate(...o,[z[0]-o[0],z[1]-o[1]],1,on===e&&there&&Math.hypot(S.her[0]-o[0],S.her[1]-o[1])<.3,Math.min(1,(.75-Math.abs(q[0]))*6))}}
+  top(real,'blue');
+  for(const q of S.prints)if(!q.beyond&&inFront(q.p)===front)print(q.p,q.w,0);
+  for(const [k,w] of l.btn){const p=k.split(',').map(Number);if(inFront(p)===front)plate(...p,w,0,on===k&&there&&Math.hypot(S.her[0]-p[0],S.her[1]-p[1])<.3)}}
+  const stones=[...l.abs].map(k=>k.split(',').map(Number));stones.push(raft);stones.sort((p,q)=>dep(...p)-dep(...q));for(const p of stones)if(dep(...p)>past)if(inFront(p)===front||p===raft&&Math.abs(L(p)[1])<.02&&front)slab(...p,p===raft&&l.raft!==NONE?S.glow:0);
+  for(const [x,z,tr] of l.all)if(inFront([x,z])===front&&tr)ups.push([dep(x,z)+.45,()=>{tree(x,z,0,1,shake(x,z));if(S.shake&&S.shake.k===K(x,z))flakes(x,z,S.shake.t)}]);
+  if(inFront(l.ring)===front)ups.push([dep(...l.ring)+.1,()=>door(...l.ring,0,S.lit)]);
+  if(gold)for(const [x,z,tr] of l.all){if(!tr)continue;const q=L([x,z]);if(q[1]<.2||Math.abs(q[0])>.9)continue;const o=spot(m,q[0],-q[1],a);if(full.has(K(...o.map(Math.round))))continue;ups.push([dep(...o)+.44,()=>tree(...o,1,Math.min(1,(.9-Math.abs(q[0]))*4),shake(...o)+shake(x,z))])}
+  if(inFront(S.her)===front)ups.push([dep(her[0],her[1])+.3,()=>girl(...her)]);
+  ups.filter(e=>e[0]>past).sort((p,q)=>p[0]-q[0]).forEach(e=>e[1]())};
+ line(l);pool(m,1,.045);pool(m,-1,.040);gone(m,[...[...l.abs].map(k=>k.split(',').map(Number)),...(l.raft===NONE?[]:[raft])]);
+ const edge=Math.abs(toward(...a.v))<.16,farIsFront=back,far=()=>group(farIsFront),near=()=>group(!farIsFront);far();
+ /* seen from its edge the glass is a thin line that stands on all the land; only what is nearer covers it */
+ if(edge)near();
+ c.save();glass(m,S.lift);c.clip();const t0=V.at(m[0],m[1],TALL)[1],b=V.at(m[0],m[1])[1]+u*.4,g=c.createLinearGradient(0,t0,0,b);g.addColorStop(0,back?'rgba(126,142,178,.88)':'#c39674');g.addColorStop(1,back?'rgba(78,94,132,.84)':'#6e5248');c.fillStyle=g;c.fillRect(0,0,V.w,V.h);if(!back)far();c.restore();if(back)brace(m,S.lift);
+ glass(m,S.lift,.045);c.strokeStyle='#7f8ba6';c.lineWidth=u*.13;c.stroke();c.strokeStyle=S.hot?'#fff':'#e6ecf8';c.lineWidth=u*.08;c.stroke();
+ if(edge){const past=dep(m[0],m[1])+.8;group(false,past);group(true,past)}else near();
+ if(S.tip){const k=.55+.45*Math.sin(t*3.2);c.save();c.globalAlpha=k;c.strokeStyle='#fff';c.lineWidth=u*.05;c.setLineDash([u*.12,u*.1]);if(S.tip.m){glass(S.tip.m,0,.05);c.stroke();const e=axes(S.tip.m).v,o=V.at(...spot(S.tip.m,0,.12)),p=V.at(...spot(S.tip.m,0,.75));c.setLineDash([]);c.beginPath();c.moveTo(...o);c.lineTo(...p);const d=Math.atan2(p[1]-o[1],p[0]-o[0]);for(const s of [-1,1]){c.moveTo(...p);c.lineTo(p[0]-Math.cos(d+s*.6)*u*.16,p[1]-Math.sin(d+s*.6)*u*.16)}c.stroke()}else{const [X,Y]=V.at(...S.tip.to);c.beginPath();c.ellipse(X,Y,u*.34,u*.17,0,0,7);c.stroke()}c.restore()}
+ $('undo').disabled=!hist.length||f!=null}
+
+/* ---- the stage ---- */
+let half=false,diag=false;
+let swipe=null,n=0,S,hist=[],anim=0,drag=null,down=null,last=0,slides=true;const done=new Set();
+const free=(l,g,m)=>new Set([...l.all.filter(b=>!b[2]).map(b=>K(b[0],b[1])),...l.abs,railKey(l,g),...goldOf(l,m,g).filter(b=>!b[2]).map(b=>K(b[0],b[1]))]);
+const stones=()=>free(LV[n],S.goal,S.mirror);
+const trees=()=>{const l=LV[n];return new Set([...l.all,...goldOf(l,S.mirror,S.goal)].filter(b=>b[2]).map(b=>K(b[0],b[1])))};
+/* the arrow at a place as it lies there, or nothing */
+const arrowAt=(l,m,g,k)=>{if(l.btn.has(k))return l.btn.get(k);if(solid(l,g).has(k))return null;const b=goldOf(l,m,g).find(b=>K(b[0],b[1])===k),w=b&&l.btn.get(K(b[3],b[4]));return w?turned(m,w):null};
+/* the end that the raft goes to when she steps on `k`. It never runs over her. */
+const sends=(l,m,g,k)=>{const w=arrowAt(l,m,g,k),d=l.raft[2];if(!w||!w[d])return g;const to=w[d]>0?1:0;if(to!==g)for(let p=0;p<l.raft[3];p++)if(K(...railAt(l,p))===k)return g;return to};
+/* the shortest way, but round a button whenever there is a way round it */
+function way(from,to,ok=stones()){const l=LV[n],far={[K(...from)]:0},prev={[K(...from)]:null},open=[from];while(open.length){open.sort((p,q)=>far[K(...p)]-far[K(...q)]);const p=open.shift();if(K(...p)===K(...to)){const r=[];let c=p;while(c){r.push(c);c=prev[K(...c)]}return r.reverse().slice(1)}for(const [i,j] of D){const t=[p[0]+i,p[1]+j],k=K(...t);if(!ok.has(k))continue;const d=far[K(...p)]+1+(k!==K(...to)&&arrowAt(l,S.mirror,S.goal,k)?100:0);if(!(k in far)||d<far[k]){far[k]=d;prev[k]=p;open.push(t)}}}return null}
+const say=t=>$('say').textContent=t,copy=()=>({her:[...S.her],mirror:[...S.mirror],home:[...S.home],face:S.face,goal:S.goal,raft:S.goal?LV[n].raft[3]-1:0,prints:S.prints.slice()});
+const PARTS=[...new Set(LV.map(l=>l.part))],nth=i=>LV.slice(0,i+1).filter(l=>l.part===LV[i].part).length;
+function tabs(){$('tabs').innerHTML=PARTS.map(p=>`<div class="part"><span>${p}</span><div class="row">`+LV.map((l,i)=>l.part!==p?'':`<button data-i="${i}" aria-pressed="${i===n}" aria-label="${p}, stage ${nth(i)}${done.has(i)?', solved':''}">${nth(i)}${done.has(i)?' ✓':''}</button>`).join('')+'</div></div>').join('')}
+function load(i,keep){n=i;const l=LV[i];if(!keep){half=!!l.half;diag=!!l.diag}marks();S={home:[...l.mirror],her:[...l.her],mirror:[...l.mirror],face:3,path:[],lift:0,view:0,goal:l.raft[4]?1:0,raft:l.raft[4],sail:false,glow:0,prints:[],step:0,side:1};hist=[];drag=null;say(l.say);tabs();kick()}
+const FELL='Nothing carried her any more. She is back where she was.';
+const busy=()=>S.falls!=null||S.lit||S.vto!=null&&Math.abs(S.vto-S.view)>.2||S.path.length>0||S.sail||!!S.to||!!S.turn;
+const onGold=()=>!solid(LV[n],S.goal).has(K(...S.her.map(Math.round)));
+/* whether there is still gold under her feet */
+const carried=()=>{const l=LV[n],[u,v]=local(S.mirror,...S.her);if(v>-.01||Math.abs(u)>1.001)return false;const k=K(...spot(S.mirror,u,-v).map(Math.round));return l.real.get(k)===false};
+const fall=b=>{S.falls=0;S.back=b;S.hot=false;S.to=null;S.path=[];drag=null;say(FELL)};
+const drops=b=>{if(S.falls==null&&onGold()&&(slides?!carried():Math.hypot(S.mirror[0]-b.mirror[0],S.mirror[1]-b.mirror[1])>.3||Math.abs(S.mirror[2]-b.mirror[2])>.2)){fall(b);return true}return false};
+function turn(d){if(busy()||drag)return;S.tip=null;const to=S.mirror[2]+d*QT*(diag?.5:1),h=S.home||S.mirror,at=rest(LV[n],[h[0],h[1],to],S.her.map(Math.round));S.turn={from:S.mirror[2],to,a:[S.mirror[0],S.mirror[1]],b:at,t:0,before:copy()};kick()}
+/* a tap on one side of the mirror pushes that side away, like a door */
+const push=p=>{const m=S.mirror,e=V.at(...spot(m,1,0))[0]>V.at(m[0],m[1])[0]?1:-1,side=p[0]>=V.at(m[0],m[1])[0]?e:-e;return toward(-Math.sin(m[2])*side,-Math.cos(m[2])*side)>0?-1:1};
+$('tabs').onclick=e=>{const b=e.target.closest('button');if(b)load(+b.dataset.i)};
+const undo=()=>{if(busy()&&!S.lit||!hist.length)return;Object.assign(S,hist.pop(),{path:[],lit:0,gone:0,tip:null,sail:false});say(LV[n].say);kick()};
+$('undo').onclick=undo;
+$('again').onclick=()=>{const v=S.view,t=S.vto;load(n,true);S.view=v;S.vto=t};$('left').onclick=()=>turn(1);$('right').onclick=()=>turn(-1);
+function marks(){for(const [id,on] of [['whole',!half],['halves',half],['quarter',!diag],['slants',diag]])$(id).setAttribute('aria-pressed',on)}
+for(const [id,f] of [['whole',()=>half=false],['halves',()=>half=true],['quarter',()=>diag=false],['slants',()=>diag=true]])$(id).onclick=()=>{f();marks();const v=S.view;load(n,true);S.view=v};
+for(const [id,v] of [['under',true],['falls',false]])$(id).onclick=()=>{slides=v;$('under').setAttribute('aria-pressed',v);$('falls').setAttribute('aria-pressed',!v)};
+addEventListener('keydown',e=>{const k=e.key.toLowerCase();if(k==='r')turn(e.shiftKey?-1:1);if(k==='u')undo();if(k==='q'||k==='e'){S.vto=(Math.round((S.vto??S.view)/QT)+(k==='q'?1:-1))*QT;kick()}});
+
+/* ---- the hint: looks for the shortest way from here. It never moves the mirror while she stands on gold, and no stage needs it. ---- */
+function solve(l,her,mirror,goal){const poses=[],sets=new Map(),K8=m=>m[0]+','+m[1]+','+eighth(m);for(let z=-1;z<=2*l.H-1;z++)for(let x=-1;x<=2*l.W-1;x++)for(let q=0;q<8;q++){const m=[x/2,z/2,q*QT/2];if(fits(m[0],m[1],q)&&!blocked(l,m))poses.push(m)}
+ let P0=poses.findIndex(p=>K8(p)===K8(mirror));if(P0<0){P0=poses.length;poses.push([...mirror])}
+ const ground=(p,g)=>{const k=p*2+g;if(!sets.has(k))sets.set(k,free(l,g,poses[p]));return sets.get(k)},firm=[solid(l,0),solid(l,1)];
+ const s0=K(...her)+'|'+P0+'|'+goal,seen=new Map([[s0,null]]),hub=new Set();let now=[s0],moves=0,end=null;
+ while(now.length&&!end){const here=now.slice(),next=[];for(let i=0;i<here.length;i++){const s=here[i],[k,p,b]=s.split('|'),[x,z]=k.split(',').map(Number);if(k===K(...l.ring)){end=s;break}const g=ground(+p,+b);for(const [I,J] of D){const t=K(x+I,z+J);if(!g.has(t))continue;const nb=sends(l,poses[+p],+b,t),e=t+'|'+p+'|'+nb;if(!seen.has(e)){seen.set(e,s);here.push(e)}}}
+  if(end)break;for(const s of here){const [k,p,b]=s.split('|'),c=k.split(',').map(Number),h=k+b;if(!firm[+b].has(k)||hub.has(h)||pane(poses[+p],...c))continue;hub.add(h);for(let q=0;q<poses.length;q++){if(pane(poses[q],...c))continue;const e=k+'|'+q+'|'+b;if(!seen.has(e)){seen.set(e,s);next.push(e)}}}now=next;moves++}
+ if(!end)return null;const r=[];for(let s=end;s;s=seen.get(s)){const [k,p,b]=s.split('|');r.push({at:k.split(',').map(Number),p:+p,m:poses[+p],goal:+b})}r.reverse();return {moves,way:r}}
+$('hint').onclick=()=>{if(busy())return;const r=solve(LV[n],S.her.map(Math.round),S.mirror,S.goal);if(!r){say(onGold()?'Walk her to real land first, or undo.':'There is no way with these stops. Change the switches below.');return}
+ const w=r.way;let i=1;if(!w[1])return;if(w[1].p!==w[0].p){S.tip={m:w[1].m};say('Put the mirror here, so that it looks along the arrow.')}else{while(w[i+1]&&w[i+1].p===w[0].p&&w[i].goal===w[0].goal)i++;while(i>1&&pane(S.mirror,...w[i].at))i--;S.tip={to:w[i].at};say('She can walk to this place now.')}kick()};
+
+/* ---- the finger ---- */
+const pt=e=>{const r=cv.getBoundingClientRect();return [e.clientX-r.left,e.clientY-r.top]};
+const onGlass=([x,y],g=1)=>{const m=S.mirror,[[l,a],[r,b]]=[V.at(...spot(m,-1,0)),V.at(...spot(m,1,0))].sort((p,q)=>p[0]-q[0]),t=Math.min(1,Math.max(0,(x-l)/(r-l))),f=a+(b-a)*t;const w=Math.max(20*g,26*g-(r-l)/2);return x>l-w&&x<r+w&&y<f+14*g&&y>f-TALL*UP*V.u-14*g};
+const rail=(x,z)=>{if(slant(S.mirror))return [x,z];const a=Math.abs(x),b=Math.abs(z),s=Math.min(1,Math.max(0,(Math.min(a,b)-.3)/.35));return a>b?[x,z*s]:[x*s,z]};
+cv.addEventListener('touchstart',e=>{if(onGlass(pt(e.touches[0])))e.preventDefault()},{passive:false});
+cv.onpointerdown=e=>{down=pt(e);if(onGlass(down)&&!busy()){drag={from:[...S.mirror],before:copy(),moved:false};try{cv.setPointerCapture(e.pointerId)}catch{}}else swipe={from:S.vto??S.view,on:false}};
+cv.onpointermove=e=>{if(swipe&&down){const p=pt(e),dx=p[0]-down[0];if(!swipe.on&&Math.abs(dx)>10&&Math.abs(dx)>Math.abs(p[1]-down[1])){swipe.on=true;try{cv.setPointerCapture(e.pointerId)}catch{}}if(swipe.on){S.vto=null;S.view=swipe.from+QT*Math.max(-1,Math.min(1,dx/Math.min(230,V.w*.6)));kick()}return}
+ if(!drag){cv.style.cursor=onGlass(pt(e))?'grab':'default';return}const p=pt(e),[dx,dz]=rail(...V.move(p[0]-down[0],p[1]-down[1]));if(Math.hypot(p[0]-down[0],p[1]-down[1])>8)drag.moved=true;if(!drag.moved)return;
+ const l=LV[n],b=drag.before;S.hot=true;S.tip=null;const to=[Math.min(l.W-.5,Math.max(-.5,drag.from[0]+dx)),Math.min(l.H-.5,Math.max(-.5,drag.from[1]+dz))],was=[...S.mirror],steps=Math.max(1,Math.ceil(Math.hypot(to[0]-was[0],to[1]-was[1])/.2));
+ for(let i=1;i<=steps;i++){S.mirror=[was[0]+(to[0]-was[0])*i/steps,was[1]+(to[1]-was[1])*i/steps,drag.from[2]];if(drops(b))break}kick()};
+/* a tap: a place she can reach first, then a tree, then the glass itself */
+function tap(p){if(S.lit)return n<LV.length-1?load(n+1):0;S.tip=null;const w=V.back(...p),from=S.path.length?S.path[0]:S.her.map(Math.round),glassy=onGlass(p,0);let best=[glassy?.55:.75];for(const k of stones()){const q=k.split(',').map(Number);if(pane(S.mirror,...q))continue;const d=Math.hypot(q[0]-w[0],q[1]-w[1]);if(d<best[0])best=[d,q]}
+ const r=best[1]&&way(from,best[1]);if(r){if(!r.length)return glassy?turn(push(p)):0;if(!S.path.length)hist.push(copy());S.path=S.path.length?[S.path[0],...r]:r;return kick()}
+ for(const k of trees()){const [x,z]=k.split(',').map(Number),q=V.at(x,z,.4);if(Math.abs(p[0]-q[0])<V.u*.42&&Math.abs(p[1]-q[1])<V.u*.55&&!glassy){S.shake={k,t:0};say('A tree fills that place. She cannot stand there.');return kick()}}
+ if(onGlass(p,.4))return S.path.length?0:turn(push(p));if(best[1])say('There is no way there yet.')}
+cv.onpointerup=cv.onpointercancel=e=>{const p=pt(e);if(swipe){const w=swipe;swipe=null;if(w.on){const d=S.view-w.from;S.vto=w.from+(e.type!=='pointercancel'&&Math.abs(d)>QT*.2?Math.sign(d)*QT:0);down=null;return kick()}}
+ if(drag&&drag.moved){const g=drag;drag=null;S.hot=false;S.to=rest(LV[n],[S.mirror[0],S.mirror[1],g.from[2]],S.her.map(Math.round));S.home=[...S.to];S.before=g.before;if(K(S.to[0],S.to[1])!==K(g.from[0],g.from[1])){hist.push(g.before);say(LV[n].say)}kick();return}
+ drag=null;if(e.type==='pointercancel'||!down||S.falls!=null||S.to||S.turn||Math.hypot(p[0]-down[0],p[1]-down[1])>12)return;tap(p)};
+/* her foot comes down: on real land it stays there, and the mirror shows it; on gold only the other side has it */
+function tread(w){const [x,z]=S.her,b=onGold();S.side=-S.side;let p=[x-w[1]*.085*S.side,z+w[0]*.085*S.side],d=w;if(b){const [u,v]=local(S.mirror,...p),[i,j]=local(S.mirror,p[0]+w[0],p[1]+w[1]);p=spot(S.mirror,u,-v);const q=spot(S.mirror,i,-j);d=[q[0]-p[0],q[1]-p[1]]}S.prints.push({p,w:d,beyond:b});if(S.prints.length>260)S.prints.shift()}
+function frame(t){anim=0;const dt=Math.min(.05,(t-last)/1000||.016);last=t;let go=false;
+ if(S.to){const k=1-Math.exp(-dt*18),b=S.before;S.mirror=S.mirror.map((v,i)=>v+(S.to[i]-v)*k);go=true;if(Math.hypot(S.mirror[0]-S.to[0],S.mirror[1]-S.to[1])<.01){S.mirror=S.to;S.to=null}if(onGold()&&slides&&!carried()){if(hist[hist.length-1]===b)hist.pop();fall(b)}}
+ if(S.turn){const q=S.turn;q.t=Math.min(1,q.t+dt/.62);const e=q.t*q.t*(3-2*q.t);S.mirror=[q.a[0]+(q.b[0]-q.a[0])*e,q.a[1]+(q.b[1]-q.a[1])*e,q.from+(q.to-q.from)*e];go=true;if(S.falls==null&&drops(q.before))S.turn=null;else if(q.t>=1){S.mirror=[q.b[0],q.b[1],((Math.round(q.to/QT*2)%8)+8)%8*QT/2];S.turn=null;hist.push(q.before);say(LV[n].say)}}
+ const up=(drag&&drag.moved)||S.turn?.13:0;if(Math.abs(S.lift-up)>.002){S.lift+=(up-S.lift)*(1-Math.exp(-dt*16));go=true}else S.lift=up;
+ if(S.vto!=null){const d=S.vto-S.view;go=true;if(Math.abs(d)<.004){S.view=((Math.round(S.vto/QT)%4)+4)%4*QT;S.vto=null}else S.view+=d*(1-Math.exp(-dt*11))}
+ if(S.shake){S.shake.t+=dt;go=true;if(S.shake.t>.8)S.shake=null}
+ S.glow=Math.max(0,Math.min(1,S.glow+(S.sail?dt/.35:-dt/.9)));if(S.glow>0)go=true;
+ if(S.sail&&S.glow<1)go=true;else if(S.sail){const g=S.goal?LV[n].raft[3]-1:0,d=g-S.raft,s=dt*2.3;go=true;if(Math.abs(d)<=s){S.raft=g;S.sail=false;if(S.path.length&&!stones().has(K(...S.path[0])))S.path=way(S.her.map(Math.round),S.path[S.path.length-1])||[]}else S.raft+=Math.sign(d)*s}
+ if(S.path.length&&!S.sail){const l=LV[n],[a,b]=S.path[0],dx=a-S.her[0],dz=b-S.her[1],d=Math.hypot(dx,dz),s=dt*2.9;if(d>.01)S.face=Math.abs(dz)>=Math.abs(dx)?(dz>0?1:3):(dx>0?0:2);if(d<=s){S.her=[a,b];S.path.shift();const g=sends(l,S.mirror,S.goal,K(a,b));if(g!==S.goal){S.goal=g;S.sail=true}}else{S.her=[S.her[0]+dx/d*s,S.her[1]+dz/d*s];S.step+=s;if(S.step>.26){S.step=0;tread([dx/d,dz/d])}}go=true;
+  if(!S.path.length&&!S.sail&&K(...S.her)===K(...l.ring)){S.lit=1;S.face=1;done.add(n);tabs();say(n<LV.length-1?'She is through. Tap for the next stage.':'She is through. That was the last one.')}}
+ if(S.lit&&(S.gone||0)<1){S.gone=Math.min(1,(S.gone||0)+dt/.9);go=true}
+ if(S.falls!=null){S.falls+=dt;go=true;if(S.falls>.95){const b=S.back;S.falls=null;S.turn=null;S.to=null;S.sail=false;Object.assign(S,b,{back:null})}}
+ draw();if(go||drag||S.tip||!still)kick()}
+/* the sparkle needs only a few pictures in a second when nothing else moves */
+const quiet=()=>!drag&&!S.to&&!S.turn&&!S.path.length&&S.falls==null&&S.vto==null&&!swipe&&!S.sail&&!(S.glow>0)&&!S.shake&&!S.tip&&!(S.lit&&S.gone<1);
+let wait=0;const kick=()=>{if(anim)return;if(S&&quiet()&&!wait&&last&&Math.abs(S.lift)<.003){wait=setTimeout(()=>{wait=0;if(!anim)anim=requestAnimationFrame(frame)},60);return}anim=requestAnimationFrame(frame);if(wait){clearTimeout(wait);wait=0}};
+load(0);const ro=new ResizeObserver(()=>{if(S)draw()});ro.observe(cv);
+window.sketch={rest,fits,pane,eighth,get half(){return half},set half(v){half=v;marks()},get diag(){return diag},set diag(v){diag=v;marks()},draw,get S(){return S},get V(){return V},busy,load,done,LV,goldOf,solid,spot,local,K,D,QT,look,solve,tap,turn,stones,set slides(v){slides=v},get hist(){return hist}};
+}
+</script></body></html>

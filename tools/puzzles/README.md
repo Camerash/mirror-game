@@ -28,3 +28,18 @@ run over her somewhere, `idle` the land that the stage does not need. Then the w
 
 `generate` prints only stages that cannot be solved without a turned arrow and need the same number of moves
 with and without `C`. Most are dull. Play them in your head and keep the few with one clear thought.
+
+## Finer stops of the mirror (proposed)
+
+`finer_rule.h` is the same rule with half steps through the glass and turns of 45 degrees ("Finer moves of
+the mirror" in `docs/stones.md`). It knows stones and trees, but no buttons and rafts.
+
+```bash
+g++ -O2 -std=c++17 tools/puzzles/finer_check.cpp -o $W/finer_check
+$W/finer_check tools/puzzles/finer_moves.txt     # the nine stages of the sketch, with each set of stops
+g++ -O2 -std=c++17 tools/puzzles/finer_count.cpp -o $W/finer_count       # how many random stages each set opens
+g++ -O2 -std=c++17 tools/puzzles/finer_generate.cpp -o $W/finer_generate # stages that need the finer stops
+```
+
+A stage there: `width height x z side`, then the rows. The middle of the glass is counted as in
+`stones/stages.json`, and `side` in turns of 45 degrees, 0 along z and 2 along x.

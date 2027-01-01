@@ -1,362 +1,9 @@
-diff --git a/stones/rule.gd b/stones/rule.gd
-index 0a0830c..6210e18 100644
---- a/stones/rule.gd
-+++ b/stones/rule.gd
-@@ -39,6 +39,9 @@ var mirror := Vector3.ZERO
- var door := Vector3.INF
- ## What the stage is there to teach: "slide", "turn", "view" or nothing.
- var shows := ""
-+var abs_door := Vector3.INF
-+var raft: Array = []
-+var buttons: Array = []
- 
- 
- static func from_map(stage: Dictionary) -> StoneRule:
-@@ -60,6 +63,11 @@ static func from_map(stage: Dictionary) -> StoneRule:
- 		made.door = Vector3(stage["door"][0], stage["door"][1], float(stage["door"][2]) * QUARTER)
- 		made.stones[Vector2i(stage["door"][0], stage["door"][1])] = true
- 	made.shows = stage.get("shows", "")
-+	if stage.has("abs_door"):
-+		made.abs_door = Vector3(stage["abs_door"][0], stage["abs_door"][1], float(stage["abs_door"][2]) * QUARTER)
-+		made.ring = Vector2i(99, 99)
-+		made.raft = stage["raft"]
-+		made.buttons = stage["buttons"]
- 	return made
- 
- 
-diff --git a/stones/place.gd b/stones/place.gd
-index 8bc4dd5..2c97616 100644
---- a/stones/place.gd
-+++ b/stones/place.gd
-@@ -22,6 +22,8 @@ const IceClearShader := preload("res://stones/ice_clear.gdshader")
- const IceInnerShader := preload("res://stones/ice_inner.gdshader")
- const DoorShader := preload("res://stones/door.gdshader")
- const DoorLightShader := preload("res://stones/door_light.gdshader")
-+const AbsShader := preload("res://stones/abs.gdshader")
-+const AbsImageShader := preload("res://stones/abs_image.gdshader")
- const FlakeShader := preload("res://world/two_lights_flake.gdshader")
- const FigureShader := preload("res://stones/her.gdshader")
- const BehindShader := preload("res://stones/her_behind.gdshader")
-@@ -81,6 +83,11 @@ var _door := _material(DoorShader)
- var _door_light := _material(DoorLightShader)
- var _door_image := _material(ImageShader)
- var _ring := _material(RingShader)
-+var _abs := _material(AbsShader)
-+var _abs_image := _material(AbsImageShader)
-+var _rafts: Array[MeshInstance3D] = []
-+var _kinds: Array = []
-+var _plates: Array = []
- var _ring_image := _material(RingShader)
- var _land_real := _material(LandShader)
- var _land_image := _material(LandImageShader)
-@@ -146,6 +153,17 @@ func _ready() -> void:
- 	made = (load(FOLDER + "door.glb") as PackedScene).instantiate()
- 	_meshes["door"] = (made.find_children("*", "MeshInstance3D", true, false)[0] as MeshInstance3D).mesh
- 	made.free()
-+	made = (load(FOLDER + "abs.glb") as PackedScene).instantiate()
-+	for part: MeshInstance3D in made.find_children("*", "MeshInstance3D", true, false):
-+		_meshes[String(part.name)] = part.mesh
-+	made.free()
-+	_abs.set_shader_parameter("light", load(FOLDER + "abs_dusk.webp"))
-+	_abs.set_shader_parameter("scale", DUSK)
-+	_abs_image.set_shader_parameter("light", load(FOLDER + "abs_morning_z.webp"))
-+	_abs_image.set_shader_parameter("light_x", load(FOLDER + "abs_morning_x.webp"))
-+	_abs_image.set_shader_parameter("scale", MORNING)
-+	for material: ShaderMaterial in [_abs, _abs_image]:
-+		material.set_shader_parameter("slab_lines", load(FOLDER + "abs_lines.png"))
- 	her.scale = Vector3.ONE * HER
- 	her.size = HER
- 	_prints.larger = HER
-@@ -208,7 +226,7 @@ func _material(shader: Shader) -> ShaderMaterial:
- 
- ## Everything that has to know where the mirror is.
- func _all() -> Array[ShaderMaterial]:
--	var all: Array[ShaderMaterial] = [_real, _image, _land_real, _land_image, _ring, _ring_image, _door, _door_light, _door_image, _inner, _glass, _glass_clear, ice.material]
-+	var all: Array[ShaderMaterial] = [_abs, _abs_image, _real, _image, _land_real, _land_image, _ring, _ring_image, _door, _door_light, _door_image, _inner, _glass, _glass_clear, ice.material]
- 	all.append_array(_cloth)
- 	all.append_array(_flakes)
- 	return all
-@@ -354,6 +372,7 @@ func show_stage(stage: StoneRule) -> void:
- 		_stones.append(one)
- 		picture.set_pixel(cell.x + ROUND, cell.y + ROUND, Color.WHITE)
- 	_show_land(stage)
-+	_show_abs(stage)
- 	var way := StoneRule.out_of(stage.door.z) if stage.door.is_finite() else Vector2.ZERO
- 	_land_real.set_shader_parameter("door_at", Vector4(stage.door.x, stage.door.y, way.x, way.y) if way != Vector2.ZERO else Vector4.ZERO)
- 	take_her(false)
-@@ -361,7 +380,7 @@ func show_stage(stage: StoneRule) -> void:
- 	var pieces := _find_pieces(stage, picture.get_size())
- 	var ground := Rect2(-0.6, -0.6, stage.size.x + 0.2, stage.size.y + 0.2)
- 	_prints.show_place(ground, PRINT_DOTS)
--	for material: ShaderMaterial in [_real, _image, _land_real, _land_image, _ring_image, _door, _door_image, _glass, _glass_clear, ice.material]:
-+	for material: ShaderMaterial in [_real, _image, _land_real, _land_image, _abs, _abs_image, _ring_image, _door, _door_image, _glass, _glass_clear, ice.material]:
- 		material.set_shader_parameter("cells", cells)
- 		material.set_shader_parameter("pieces", pieces)
- 		material.set_shader_parameter("cells_at", Vector4(-0.5 - ROUND, -0.5 - ROUND, picture.get_width(), picture.get_height()))
-@@ -372,6 +391,62 @@ func show_stage(stage: StoneRule) -> void:
- 	FirstLook.meet(self, later + [_mirror, _kicks[0], _drops], eye)
- 
- 
-+func _piece(mesh: Mesh, at: Vector3, turn: float, kind: float, look: int) -> MeshInstance3D:
-+	var made := _put(mesh, _abs)
-+	made.transform = Transform3D(Basis(Vector3.UP, turn), at)
-+	made.set_instance_shader_parameter("kind", kind)
-+	_kinds.append([made, look])
-+	return made
-+
-+
-+func _show_abs(stage: StoneRule) -> void:
-+	_rafts.clear()
-+	_kinds.clear()
-+	_plates.clear()
-+	if stage.raft.is_empty():
-+		return
-+	var d := stage.abs_door
-+	var stands := Transform3D(Basis(Vector3.UP, d.z - PI * 0.5), Vector3(d.x, 0.045, d.y))
-+	_put(_meshes["door"], _door).transform = stands
-+	var mist := QuadMesh.new()
-+	mist.size = DOORWAY
-+	mist.center_offset.y = DOORWAY.y * 0.5
-+	_put(mist, _door_light).transform = stands * Transform3D(Basis(Vector3.UP, PI * 0.5), Vector3.ZERO)
-+	_piece(_meshes["slab"], Vector3(d.x, 0.0, d.y), PI * 0.5, 0.0, 2)
-+	_rafts = [_piece(_meshes["slab"], Vector3.ZERO, 0.0, 0.0, 0), _piece(_meshes["logs"], Vector3.ZERO, 0.0, 1.0, 1)]
-+	var ends: Array[Vector3] = []
-+	for e: float in [-0.60, stage.raft[3] - 1 + 0.60]:
-+		ends.append(Vector3(stage.raft[0] + e, -0.10, stage.raft[1]))
-+		for look: int in 2:
-+			var post := CapsuleMesh.new()
-+			post.radius = 0.068 if look == 0 else 0.046
-+			post.height = 0.62 if look == 0 else 0.70
-+			post.rings = 5
-+			post.radial_segments = 9 if look == 0 else 14
-+			_piece(post, ends[-1] + Vector3(0, 0.0, 0), 0.4, 3.0 + look, look)
-+	var rope := CylinderMesh.new()
-+	rope.top_radius = 0.013
-+	rope.bottom_radius = 0.013
-+	rope.height = ends[0].distance_to(ends[1])
-+	rope.radial_segments = 8
-+	for look: int in 2:
-+		var line := _piece(rope, (ends[0] + ends[1]) * 0.5 + Vector3(0, 0.02, 0), 0.0, 5.0, look)
-+		line.rotation = Vector3(0, 0, PI * 0.5)
-+	for one: Array in stage.buttons:
-+		var at := Vector2(one[0], one[1])
-+		var uv := (at - _map_at.position) / _map_at.size
-+		var high := lerpf(HIGH.x, HIGH.y, _map.get_pixel(int(uv.x * _map.get_width()), int(uv.y * _map.get_height())).g)
-+		var base := Transform3D(Basis(Vector3.UP, -float(one[2]) * StoneRule.QUARTER), Vector3(at.x, high - 0.005, at.y))
-+		var real := _piece(_meshes["plate"], Vector3.ZERO, 0.0, 2.0, 2)
-+		real.transform = base
-+		var holder := Node3D.new()
-+		_set.add_child(holder)
-+		var image := _put(_meshes["plate"], _abs_image)
-+		image.set_instance_shader_parameter("kind", 2.0)
-+		image.reparent(holder, false)
-+		_plates.append([at, base, holder, image])
-+
-+
- ## The land of a stage is one mesh with its own light. It is there twice: as it is, and
- ## turned over by the mirror.
- func _show_land(stage: StoneRule) -> void:
-@@ -422,6 +497,11 @@ func corners(glass: Vector3) -> PackedVector3Array:
- 		for off: Vector2 in [Vector2(-0.5, -0.5), Vector2(0.5, -0.5), Vector2(0.5, 0.5), Vector2(-0.5, 0.5)]:
- 			points.append(Vector3(cell.x + off.x, WATER, cell.y + off.y))
- 		points.append(Vector3(cell.x, 1.10 if one["tree"] else (DOOR_HIGH if one["door"] else 0.8 * HER + 0.05), cell.y))
-+	if not rule.raft.is_empty():
-+		for cell: Vector2 in [Vector2(rule.abs_door.x, rule.abs_door.y), Vector2(rule.raft[0], rule.raft[1]), Vector2(rule.raft[0] + 2, rule.raft[1])]:
-+			for off: Vector2 in [Vector2(-0.5, -0.5), Vector2(0.5, -0.5), Vector2(0.5, 0.5), Vector2(-0.5, 0.5)]:
-+				points.append(Vector3(cell.x + off.x, WATER, cell.y + off.y))
-+		points.append(Vector3(rule.abs_door.x, DOOR_HIGH, rule.abs_door.y))
- 	# The images come and go all over the stage.
- 	for corner: Vector2 in [Vector2(-0.5, -0.5), Vector2(rule.size.x - 0.5, -0.5), Vector2(rule.size) - Vector2(0.5, 0.5), Vector2(-0.5, rule.size.y - 0.5)]:
- 		points.append(Vector3(corner.x, WATER, corner.y))
-@@ -478,6 +558,17 @@ func follow(glass: Vector3, lift: float, held: float, delta: float) -> void:
- 				bare[number] = maxf(bare[number], 1.0 - grown * (1.0 - drowned))
- 				stands.set_instance_shader_parameter("wide", FIR_WIDE * clampf(minf(off * 2.0, seen.y * 4.0), 0.0, 1.0))
- 	_land_image.set_shader_parameter("bare", bare)
-+	var look: float = _abs.get_shader_parameter("look") if _abs.get_shader_parameter("look") != null else 0.0
-+	var raft_at: float = _abs.get_shader_parameter("raft") if _abs.get_shader_parameter("raft") != null else 1.0
-+	for one: Array in _kinds:
-+		(one[0] as Node3D).visible = one[1] == 2 or (one[1] == 1) == (look == 1.0)
-+	for one: MeshInstance3D in _rafts:
-+		one.position = Vector3(rule.raft[0] + raft_at, 0.0, rule.raft[1])
-+	for one: Array in _plates:
-+		var image_at := StoneRule.image_of(glass, one[0])
-+		var b: Transform3D = one[1]
-+		(one[2] as Node3D).transform = Transform3D(over, Vector3(image_at.x, b.origin.y, image_at.y))
-+		(one[3] as Node3D).transform = Transform3D(over * over * b.basis, Vector3.ZERO)
- 	_shake(delta)
- 	_tap.w = maxf(_tap.w - delta / TAP_SECONDS, 0.0)
- 	if _wave.w > 0.0:
-@@ -512,10 +603,11 @@ func follow(glass: Vector3, lift: float, held: float, delta: float) -> void:
- 		material.set_shader_parameter("from_pane_late", from_late)
- 		material.set_shader_parameter("rested", _rested)
- 	_image.set_shader_parameter("over_x", sin(glass.z) * sin(glass.z))
-+	_abs_image.set_shader_parameter("over_x", sin(glass.z) * sin(glass.z))
- 	_door_image.set_shader_parameter("over_x", sin(glass.z) * sin(glass.z))
- 	_land_image.set_shader_parameter("over_x", sin(glass.z) * sin(glass.z))
- 	_ring.set_shader_parameter("reached", reached)
--	for material: ShaderMaterial in [_door, _door_light, _land_real]:
-+	for material: ShaderMaterial in [_abs, _door, _door_light, _land_real]:
- 		material.set_shader_parameter("woken", reached)
- 		material.set_shader_parameter("door_time", _time)
- 	_ring.set_shader_parameter("breath", 0.5 + 0.5 * sin(_time * 1.6))
-@@ -699,6 +791,10 @@ func carried(at: Vector3) -> bool:
- 
- ## How high the snow is at a place, on the land or on its image.
- func height(at: Vector2, glass: Vector3) -> float:
-+	if not rule.raft.is_empty():
-+		var raft_at: float = _abs.get_shader_parameter("raft") if _abs.get_shader_parameter("raft") != null else 1.0
-+		if at.distance_to(Vector2(rule.raft[0] + raft_at, rule.raft[1])) < 0.45:
-+			return 0.030
- 	var on := _land(at)
- 	if on.r < 0.52:
- 		var other := _land(StoneRule.image_of(glass, at))
-diff --git a/stones/set.gdshaderinc b/stones/set.gdshaderinc
-index a62e4a4..07ab3e1 100644
---- a/stones/set.gdshaderinc
-+++ b/stones/set.gdshaderinc
-@@ -24,6 +24,19 @@ instance uniform float wide = 0.0;
- // Where its lines are cut, seen on its face (`door_lines.png`).
- uniform sampler2D cut_lines : filter_linear_mipmap, repeat_disable;
- #endif
-+#ifdef ABS
-+uniform sampler2D slab_lines : filter_linear_mipmap, repeat_disable;
-+uniform float look = 0.0;
-+uniform float raft = 1.0;
-+uniform float pressed_ = 0.0;
-+// 0 slab, 1 logs, 2 button, 3 post of stone, 4 post of wood, 5 rope
-+instance uniform float kind = 0.0;
-+float arrow_at(vec2 q) {
-+	q /= 1.16;
-+	float head = max(-(q.x - 0.005), abs(q.y) * 0.80 + (q.x - 0.185) * 0.60);
-+	return 1.16 * min(head, max(abs(q.x + 0.075) - 0.100, abs(q.y) - 0.040));
-+}
-+#endif
- #ifdef LAND
- // The door that stands on this land: its place (x, z) and the way it looks.
- uniform vec4 door_at = vec4(0.0);
-@@ -395,6 +408,48 @@ void fragment() {
- 	float finds = smoothstep(0.40, 0.66, texture(noises, vec2(here.z * 0.55 + off_ * 1.7, here.y * 0.40) + door_time * 0.006).x);
- 	seen += DOOR_PALE * line_ * (exp(-off_ * 4.2) * (0.05 + 0.20 * laps) + reach_ * exp(-max(off_, 0.0) * 2.6) * (0.14 + 0.62 * finds * finds));
- 	seen += DOOR_PALE * 0.10 * exp(-max(off_, 0.0) * 9.0) * (0.5 + woken) * smoothstep(0.115, 0.145, side_);
-+#endif
-+#ifdef ABS
-+	float grey_ = dot(seen, vec3(0.30, 0.50, 0.20));
-+	if (kind > 2.5) {
-+		float sky_ = 0.5 + 0.5 * up.y;
-+		float side_ = max(dot(up, sun), 0.0);
-+		vec3 c = kind < 3.5 ? vec3(0.34, 0.38, 0.46) : (kind < 4.5 ? vec3(0.40, 0.34, 0.30) : vec3(0.52, 0.53, 0.56));
-+		float grain_ = kind > 4.5 ? 0.75 + 0.5 * step(0.5, fract(here.y * 22.0 + atan(here.z, here.x) * 0.159)) : 0.8 + 0.4 * texture(noises, vec2(here.y * (kind < 3.5 ? 1.7 : 0.4), atan(here.z, here.x) * 0.5)).z;
-+		seen = c * grain_ * (vec3(0.07, 0.095, 0.150) * sky_ + vec3(0.20, 0.25, 0.34) * side_ * 1.3) + vec3(0.055, 0.085, 0.140) * pow(1.0 - clamp(dot(up, eye), 0.0, 1.0), 2.5) * 0.6;
-+		seen = mix(seen, vec3(0.007, 0.012, 0.021), wet * 0.85);
-+	} else if (kind > 1.5) {
-+		float a_ = arrow_at(here.xz);
-+		float fine_ = max(fwidth(a_), 0.002);
-+		float top_ = smoothstep(0.5, 0.9, up.y) + smoothstep(0.02, 0.0, abs(a_)) * step(0.0, here.y);
-+		float in_arrow = smoothstep(fine_, -fine_, a_) * clamp(top_, 0.0, 1.0);
-+		float r_ = length(here.xz);
-+		vec3 ice_ = mirrored ? seen * vec3(1.10, 0.98, 0.80) + vec3(0.06, 0.035, 0.010) : grey_ * vec3(1.02, 1.28, 1.52) + vec3(0.012, 0.024, 0.040);
-+		// The ice is deep: clear at its rim, white in the middle.
-+		float veil_ = texture(noises, here.xz * 1.3 + 0.2).x;
-+		ice_ *= mix(0.80, 1.12, smoothstep(0.35, 0.65, veil_)) * mix(1.0, 0.78, smoothstep(0.234, 0.242, r_) * smoothstep(0.254, 0.246, r_));
-+		vec3 cut_ = mirrored ? vec3(0.215, 0.075, 0.020) : vec3(0.020, 0.045, 0.100);
-+		ice_ = mix(ice_, cut_ + (mirrored ? vec3(0.9, 0.5, 0.15) : vec3(0.10, 0.18, 0.32)) * 0.25 * smoothstep(0.010, 0.0, abs(a_ + 0.006)), in_arrow);
-+		vec3 wakes_ = mirrored ? vec3(2.2, 1.55, 0.80) : vec3(1.35, 1.55, 1.70);
-+		seen = mix(ice_, wakes_, in_arrow * pressed_ * 0.9);
-+	} else if (kind > 0.5) {
-+		float one_ = texture(noises, vec2(here.x * 0.42 + floor(here.z / 0.178 + 0.5) * 0.37, here.z * 6.0)).z;
-+		float rope_ = smoothstep(0.040, 0.030, abs(abs(here.x) - 0.285)) * smoothstep(0.036, 0.046, here.y + 0.006);
-+		vec3 wood_ = grey_ * mix(vec3(1.02, 0.94, 0.90), vec3(1.42, 1.18, 1.00), smoothstep(0.30, 0.70, one_)) * 1.75 + vec3(0.010, 0.010, 0.012);
-+		seen = mix(wood_, grey_ * vec3(2.3, 2.3, 2.35), rope_ * 0.7);
-+	} else {
-+		seen = mix(seen, grey_ * vec3(0.86, 0.99, 1.22), 0.55) * 1.75 + vec3(0.008, 0.013, 0.022);
-+		vec4 cut_ = texture(slab_lines, vec2(here.x, here.z) / 1.0 + 0.5);
-+		float line_ = cut_.r * smoothstep(0.5, 0.9, up.y);
-+		seen *= 1.0 - 0.35 * line_;
-+		if (look > 1.5) {
-+			float d_ = cut_.g;
-+			float laps = pow(0.5 + 0.5 * sin(d_ * 14.0 + door_time * 0.85), 2.0);
-+			float finds = smoothstep(0.36, 0.62, texture(noises, here.xz * 0.5 + door_time * 0.006).x);
-+			seen += DOOR_PALE * line_ * (0.62 + 0.55 * laps * finds);
-+			seen += DOOR_PALE * vec3(0.55, 0.85, 1.1) * texture(slab_lines, here.xz + 0.5, 4.5).r * 0.42 * clamp(up.y, 0.0, 1.0);
-+		}
-+	}
- #endif
- 	seen = mix(seen, mix(seen * vec3(1.9, 1.55, 1.15) + vec3(0.110, 0.070, 0.028), seen * vec3(1.25, 1.38, 1.42) + DOOR_PALE * 0.05, wave_pale), lights);
- #ifdef LAND
-diff --git a/stones/stages.json b/stones/stages.json
-index 1951702..1d67340 100644
---- a/stones/stages.json
-+++ b/stones/stages.json
-@@ -1,15 +1 @@
--{
--	"about": "@ her, * the ring, # snowy land, T land with a tree. x runs along a row, z from row to row. The mirror is [x, z, quarter turns]; it stands on a corner between places, so x and z end in .5. With no turn it looks along z. `door` is the place that the stone door fills, and which way it looks (quarters, as the mirror); the ring is the place before it, and from there she goes out through it. `seed` gives the land another shore (art_sources/stones/land.py).",
--	"stages": [
--		{"map": ["#*..##@", "##..###"], "mirror": [4.5, 0.5, 1], "shows": "slide", "seed": 10},
--		{"map": ["..##@", "...##", "#....", "*...."], "mirror": [2.5, 0.5, 1]},
--		{"map": [".@#.", "....", "..##", "*..#", "##.."], "mirror": [0.5, 2.5, 1], "shows": "turn"},
--		{"map": ["@....", "#....", "T#...", "##...", "#..#.", "*..#."], "mirror": [3.5, 3.5, 0]},
--		{"map": ["@##..", "##...", "....*", "....#"], "mirror": [3.5, 0.5, 3], "shows": "view"},
--		{"map": ["@...#", "T...#", "##...", "....*", "...##"], "mirror": [1.5, 3.5, 1]},
--		{"map": ["..#*.", ".....", "#@...", "....#", "...##"], "mirror": [0.5, 1.5, 0]},
--		{"map": [".##*#.", ".#....", "......", ".....T", "....##", "##..#@"], "mirror": [0.5, 3.5, 0]},
--		{"map": ["#*...#.", "T....#.", ".....#.", ".....##", "....##@"], "mirror": [3.5, 0.5, 1], "seed": 11, "door": [0, 0, 1]},
--		{"map": [".....#", "#@...#", ".T...#", ".#....", "......", "####*."], "mirror": [3.5, 0.5, 1]}
--	]
--}
-+{"about": "@ her, * the ring, # snowy land, T land with a tree. x runs along a row, z from row to row. The mirror is [x, z, quarter turns]; it stands on a corner between places, so x and z end in .5. With no turn it looks along z. `door` is the place that the stone door fills, and which way it looks (quarters, as the mirror); the ring is the place before it, and from there she goes out through it. `seed` gives the land another shore (art_sources/stones/land.py).", "stages": [{"map": ["#*..##@", "##..###"], "mirror": [4.5, 0.5, 1], "shows": "slide", "seed": 10}, {"map": ["..##@", "...##", "#....", "*...."], "mirror": [2.5, 0.5, 1]}, {"map": [".@#.", "....", "..##", "*..#", "##.."], "mirror": [0.5, 2.5, 1], "shows": "turn"}, {"map": ["@....", "#....", "T#...", "##...", "#..#.", "*..#."], "mirror": [3.5, 3.5, 0]}, {"map": ["@##..", "##...", "....*", "....#"], "mirror": [3.5, 0.5, 3], "shows": "view"}, {"map": ["@...#", "T...#", "##...", "....*", "...##"], "mirror": [1.5, 3.5, 1]}, {"map": ["..#*.", ".....", "#@...", "....#", "...##"], "mirror": [0.5, 1.5, 0]}, {"map": [".##*#.", ".#....", "......", ".....T", "....##", "##..#@"], "mirror": [0.5, 3.5, 0]}, {"map": ["#*...#.", "T....#.", ".....#.", ".....##", "....##@"], "mirror": [3.5, 0.5, 1], "seed": 11, "door": [0, 0, 1]}, {"map": [".....#", "#@...#", ".T...#", ".#....", "......", "####*."], "mirror": [3.5, 0.5, 1]}, {"map": ["...", "...", ".#@"], "mirror": [0.5, 2.5, 1], "seed": 5, "abs_door": [2, 0, 0], "raft": [0, 1, 0, 3], "buttons": [[1, 2, 0]]}]}
-\ No newline at end of file
-diff --git a/art_sources/bridge/scene.py b/art_sources/bridge/scene.py
-index f31bb8e..0f58659 100644
---- a/art_sources/bridge/scene.py
-+++ b/art_sources/bridge/scene.py
-@@ -194,7 +194,7 @@ def stone_and_snow():
-     stone = mix("MULTIPLY", 0.75, stone, ramp(tex(3.4), (0.30, (0.50, 0.52, 0.56)), (0.68, (1.15, 1.12, 1.08))))
-     stone = mix("MULTIPLY", 0.55, stone, ramp(tex(38.0, 4.0), (0.30, (0.55, 0.55, 0.57)), (0.62, (1.12, 1.12, 1.12))))
-     # Lichen, a wet dark foot, dirt in the joints, frost on what looks up.
--    stone = mix("MIX", ramp(tex(6.5, 5.0), (0.60, (0, 0, 0)), (0.72, (0.42, 0.42, 0.42))), stone, (0.170, 0.190, 0.140))
-+    stone = mix("MIX", ramp(tex(6.5, 5.0), (0.60, (0, 0, 0)), (0.72, (0.14, 0.14, 0.14))), stone, (0.170, 0.190, 0.140))
-     apart = node("ShaderNodeSeparateXYZ")
-     link.new(place, apart.inputs[0])
-     wet = node("ShaderNodeMapRange", **{"From Min": sculpt.WATER + 0.05, "From Max": sculpt.WATER + 0.55, "To Min": 0.30, "To Max": 1.0})
-@@ -206,7 +206,7 @@ def stone_and_snow():
-     up = node("ShaderNodeSeparateXYZ")
-     link.new(geometry.outputs["Normal"], up.inputs[0])
-     dust = node("ShaderNodeMath", operation="MULTIPLY")
--    link.new(ramp(up.outputs[2], (0.45, (0, 0, 0)), (0.95, (0.55, 0.55, 0.55))), dust.inputs[0])
-+    link.new(ramp(up.outputs[2], (0.45, (0, 0, 0)), (0.95, (0.07, 0.07, 0.07))), dust.inputs[0])
-     link.new(ramp(tex(14.0, 5.0), (0.42, (0, 0, 0)), (0.62, (1, 1, 1))), dust.inputs[1])
-     stone = mix("MIX", dust.outputs[0], stone, SNOW)
-     flakes = ramp(tex(60.0, 3.0), (0.25, (0.93, 0.94, 0.96)), (0.70, (1.0, 1.0, 1.0)))
-diff --git a/stones/abs.gdshader b/stones/abs.gdshader
-new file mode 100644
-index 0000000..484e782
---- /dev/null
-+++ b/stones/abs.gdshader
-@@ -0,0 +1,6 @@
-+shader_type spatial;
-+render_mode unshaded, shadows_disabled;
-+stencil_mode write, 1;
-+const bool mirrored = false;
-+#define ABS
-+#include "res://stones/set.gdshaderinc"
-diff --git a/stones/abs_image.gdshader b/stones/abs_image.gdshader
-new file mode 100644
-index 0000000..1dbbc4d
---- /dev/null
-+++ b/stones/abs_image.gdshader
-@@ -0,0 +1,6 @@
-+shader_type spatial;
-+render_mode unshaded, cull_disabled, shadows_disabled;
-+stencil_mode write, 3;
-+const bool mirrored = true;
-+#define ABS
-+#include "res://stones/set.gdshaderinc"
 diff --git a/art_sources/stones/abs.py b/art_sources/stones/abs.py
 new file mode 100644
-index 0000000..b22dea6
+index 0000000..329ac67
 --- /dev/null
 +++ b/art_sources/stones/abs.py
-@@ -0,0 +1,86 @@
+@@ -0,0 +1,147 @@
 +"""Mock-up: what the mirror never copies (a slab of old stone, a raft of logs), and the button of ice."""
 +import os, sys
 +import numpy as np
@@ -387,20 +34,79 @@ index 0000000..b22dea6
 +    shaft = np.maximum(np.abs(x + 0.075) - 0.100, np.abs(y) - 0.040)
 +    return np.minimum(head, shaft) * 1.16
 +
++# Two stones that stand on a slab: where, which way their face looks, how high, half as wide.
++STANDS = ((-0.335, -0.335, 0.60, 0.98, 0.135), (0.345, 0.345, 0.95, 0.62, 0.120))
++def stand(x, y, z, at):
++    """A worn stone with an eye cut in both its faces."""
++    cx, cy, turn, high, half = at
++    u, t = (x - cx) * np.cos(turn) + (y - cy) * np.sin(turn), (y - cy) * np.cos(turn) - (x - cx) * np.sin(turn)
++    lean = u - 0.020 * np.sin(z * 3.1 + cx * 9)
++    wide = half * (1.06 - 0.22 * (z / high) ** 2)
++    body = smax(smax(np.abs(lean) - wide, np.abs(t) - 0.070 * (1.05 - 0.25 * z / high), 0.050), z - high + 0.9 * lean ** 2 / half * 1.1 + 0.10 * lean, 0.060)
++    far = np.hypot(lean, z - high * 0.70)
++    cut = np.zeros_like(x)
++    for ring in (0.022, 0.052, 0.082):
++        cut = np.maximum(cut, np.exp(-((far - ring) / 0.0075) ** 2))
++    return body, cut * smooth(0.030, 0.050, np.abs(t))
++
++def rings(x, y):
++    """The circles of a drum."""
++    d = np.hypot(x, y) + 0.005 * np.sin(np.arctan2(y, x) * 3 + 1) + 0.008 * noise(x * 2.1, y * 2.1 + 4)
++    cut = np.zeros_like(x)
++    for i, far in enumerate((0.392, 0.305, 0.210, 0.110)):
++        cut = np.maximum(cut, np.exp(-((d - far) / 0.0155) ** 2) * smooth(-0.34, 0.0, noise(x * 1.8 + i * 3.1, y * 1.8) + 0.62))
++    return cut
++
++def tiers(x, y, big):
++    """The lines of a stepped stone: one on each step."""
++    cut = np.zeros_like(x)
++    for half, far in ((HALF + big, 0.045), (0.315 + big * 2.4, 0.052), (0.315 + big * 2.4, 0.118)):
++        d = -square(x, y, half, 0.04) + 0.006 * noise(x * 1.9 + half * 9, y * 1.9)
++        cut = np.maximum(cut, np.exp(-((d - far) / 0.0135) ** 2) * smooth(-0.34, 0.0, noise(x * 1.9 + far * 30, y * 1.9) + 0.62))
++    return cut
++
++def old(stone, x, y, z, cut, strength=1.0, top=9.0):
++    """Worn stone: beds of uneven height that come and go, chips, and the lines cut in it."""
++    rough = fbm(x * 3.1, y * 3.1, z * 3.1 + 4, octaves=4); grain = noise(x * 26, y * 26, z * 34)
++    bend = z + 0.022 * noise(x * 1.4, y * 2.0) + 0.006 * noise(x * 7, y * 7)
++    layer = np.zeros_like(x)
++    for i, at in enumerate((-0.27, -0.155, -0.085, 0.035, 0.105, 0.245, 0.33, 0.47, 0.60, 0.69, 0.82)):
++        lasts = smooth(-0.18, 0.22, noise(x * 2.2 + i * 5.3, y * 2.2 + i * 2.9))
++        layer = np.maximum(layer, smooth(0.011, 0.002, np.abs(bend - at)) * lasts)
++    layer = layer * strength * smooth(top - 0.012, top - 0.040, z)
++    chips = smooth(0.30, 0.62, noise(x * 5.2 + 8, y * 5.2, z * 5.2)) * smooth(-0.030, 0.0, stone)
++    stone = stone + 0.015 * rough + 0.0022 * grain + 0.012 * layer + 0.018 * cut + 0.010 * chips
++    return stone, np.zeros_like(x) + 1, np.clip(0.46 + 0.24 * rough + 0.14 * noise(x * 1.3, y * 1.3, z * 2), 0, 1), np.clip(0.95 * cut + 0.55 * layer + 0.35 * smooth(0.1, -0.5, rough), 0, 1)
++
 +def of(name, v):
 +    x, y, z = (v[:, i].astype(np.float32) for i in range(3))
 +    zero = np.zeros_like(x)
++    if name == "stones":
++        stone, _, number, dark = of("slab", v)
++        for at in STANDS:
++            one, cut = stand(x, y, z, at)
++            one, _, n, d = old(one, x, y, z, cut * 0.8, 0.5)
++            number, dark = np.where(one < stone, n, number), np.where(one < stone, d, dark)
++            stone = smin(stone, one, 0.030)
++        return stone, zero + 1, number, dark
++    if name in ("steps", "steps_door"):
++        big = 0.0 if name == "steps" else 0.045
++        cut = tiers(x, y, big) * smooth(-0.03, 0.02, z)
++        low = smax(square(x, y, HALF + big, 0.04) - 0.030 * smooth(-0.05, -0.30, z), z - 0.050, 0.022)
++        high = smax(square(x, y, 0.315 + big * 2.4, 0.035) - 0.010 * smooth(0.18, 0.05, z), z - 0.200 - 0.004 * noise(x * 2, y * 2), 0.022)
++        return old(smin(low, high, 0.006), x, y, z, cut, 0.8, np.where(np.maximum(np.abs(x), np.abs(y)) < 0.315 + big * 2.4 + 0.02, 0.200, 0.050))
++    if name in ("drum", "drum_door"):
++        big = 1.0 if name == "drum" else 1.11
++        r_ = np.hypot(x, y); cut = rings(x / big, y / big) * smooth(0.02, 0.07, z)
++        body = smax(r_ - 0.458 * big - 0.028 * smooth(0.02, -0.26, z), z - 0.130 + 0.010 * smooth(0.30, 0.0, r_), 0.030)
++        return old(body, x, y, z, cut, 0.9, 0.130)
 +    if name == "slab":
-+        rough = fbm(x * 3.1, y * 3.1, z * 3.1 + 4, octaves=4); grain = noise(x * 26, y * 26, z * 34)
-+        bed = np.abs(np.mod((z + 0.02 * noise(x * 1.4, y * 2.0)) / 0.098 + 0.3, 1.0) - 0.5)
-+        layer = smooth(0.42, 0.49, bed)
 +        worn = 0.020 * noise(x * 1.5 + 2, y * 1.5)
 +        top = 0.052 + 0.012 * noise(x * 2.0, y * 2.0 + 5) - 0.018 * np.exp(-(x ** 2 + y ** 2) / 0.07)
 +        cut = laps(x, y) * smooth(-0.03, 0.02, z)
 +        stone = smax(square(x, y, HALF, 0.11) + worn - 0.030 * smooth(-0.05, -0.30, z), z - top, 0.050)
 +        chip = np.hypot(np.hypot(x - 0.47, y + 0.44), z - 0.07) - 0.115
-+        stone = smax(stone, -chip, 0.03) + 0.009 * rough + 0.0016 * grain + 0.011 * layer + 0.020 * cut
-+        return stone, zero + 1, np.clip(0.50 + 0.16 * rough + 0.10 * noise(x * 1.3, y * 1.3), 0, 1), np.clip(0.95 * cut + 0.5 * layer + 0.35 * smooth(0.1, -0.5, rough), 0, 1)
++        return old(smax(stone, -chip, 0.03), x, y, z, cut, 1.0, 0.052)
 +    if name == "logs":
 +        many, wide = 5, 0.178
 +        i = np.clip(np.round(y / wide), -2, 2); r = 0.088 + 0.007 * np.sin(i * 4.1)
@@ -422,10 +128,12 @@ index 0000000..b22dea6
 +    disc = smax(disc, -(np.abs(r - 0.244) - 0.005 + np.maximum(0.052 - z, 0)), 0.006)
 +    return zero + 1, disc, zero + 0.5, smooth(0.0, 0.02, -a) * smooth(0.05, 0.03, z)
 +
-+BOX = {"slab": (0.56, 0.56, -0.36, 0.14), "logs": (0.56, 0.56, -0.17, 0.10), "plate": (0.34, 0.34, -0.06, 0.12)}
-+def sculpt_all(out, grid=0.006):
++BOX = {"slab": (0.56, 0.56, -0.36, 0.14), "stones": (0.58, 0.58, -0.36, 1.06), "steps": (0.56, 0.56, -0.36, 0.28), "steps_door": (0.60, 0.60, -0.36, 0.28), "drum": (0.56, 0.56, -0.36, 0.20), "drum_door": (0.62, 0.62, -0.36, 0.20), "plate": (0.34, 0.34, -0.06, 0.12)}
++def sculpt_all(out, grid=0.006, only=''):
 +    os.makedirs(out, exist_ok=True); g = float(grid)
 +    for name, (bx, by, lo, hi) in BOX.items():
++        if only and name not in only.split(','): continue
++        g = 0.0075 if name == 'stones' else float(grid)
 +        axes = [np.arange(-bx, bx, g), np.arange(-by, by, g), np.arange(lo, hi, g)]
 +        x, y, z = (a.astype(np.float32) for a in np.meshgrid(*axes, indexing="ij"))
 +        stone, snow, _, _ = of(name, np.stack([x.ravel(), y.ravel(), z.ravel()], 1))
@@ -438,8 +146,627 @@ index 0000000..b22dea6
 +        print(name, len(v), "points", flush=True)
 +
 +if __name__ == "__main__":
-+    make.ORDER, make.FACES, make.NAME, sculpt.of = ["slab", "logs", "plate"], {"slab": 9000, "logs": 12000, "plate": 5000}, "abs", of
++    make.ORDER, make.FACES, make.NAME, sculpt.of = ["slab", "stones", "steps", "steps_door", "drum", "drum_door", "plate"], {"slab": 7000, "stones": 11000, "steps": 8000, "steps_door": 8000, "drum": 8000, "drum_door": 8000, "plate": 5000}, "abs", of
 +    what, rest = sys.argv[1], sys.argv[2:]
 +    if what == "bake": make.bake(*rest[:4], int(rest[4]), int(rest[5]))
 +    elif what == "sculpt": sculpt_all(*rest)
 +    else: {"low": make.low, "export": make.export}[what](*rest)
+diff --git a/stones/abs.gdshader b/stones/abs.gdshader
+new file mode 100644
+index 0000000..484e782
+--- /dev/null
++++ b/stones/abs.gdshader
+@@ -0,0 +1,6 @@
++shader_type spatial;
++render_mode unshaded, shadows_disabled;
++stencil_mode write, 1;
++const bool mirrored = false;
++#define ABS
++#include "res://stones/set.gdshaderinc"
+diff --git a/stones/abs_image.gdshader b/stones/abs_image.gdshader
+new file mode 100644
+index 0000000..1dbbc4d
+--- /dev/null
++++ b/stones/abs_image.gdshader
+@@ -0,0 +1,6 @@
++shader_type spatial;
++render_mode unshaded, cull_disabled, shadows_disabled;
++stencil_mode write, 3;
++const bool mirrored = true;
++#define ABS
++#include "res://stones/set.gdshaderinc"
+diff --git a/stones/ice.gdshaderinc b/stones/ice.gdshaderinc
+index c39f458..e8739e6 100644
+--- a/stones/ice.gdshaderinc
++++ b/stones/ice.gdshaderinc
+@@ -36,7 +36,7 @@ vec3 picture(vec3 from, vec3 on_, float t) {
+ 	float shore = image_from(from_land(p), from_land(spot.xz), at);
+ 	Water here_ = water_at(spot, at, true);
+ 	// Far out on the open lake are none.
+-	here_.left *= smoothstep(2.6, 1.5, here_.shore);
++	here_.left *= smoothstep(2.6, 1.5, here_.shore) * (1.0 - absent_at(p).x);
+ 	vec4 one = lines_at(spot, here_, t, 1.0);
+ 	float near = exp(-max(shore, 0.0) * 0.8);
+ 	float gleam = pow(smoothstep(0.40, 0.80, textureLod(noises, p * 0.15 + vec2(t * 0.022, t * 0.014), 0.0).x), 1.6);
+@@ -50,6 +50,9 @@ vec3 picture(vec3 from, vec3 on_, float t) {
+ 	vec2 low = vec2(at.x * 0.55 + 0.25, (on_.y - 1.85) * 0.9);
+ 	vec3 air = mix(vec3(0.700, 0.420, 0.420), vec3(1.260, 0.960, 0.640), exp(-dot(low, low) * 1.0));
+ 	seen = mix(seen, air, mist * 0.66);
++	// The empty place of a stone: the night of the lake, as if nothing had been held up to it.
++	float gone = absent_at(p).x;
++	seen = mix(seen, vec3(0.050, 0.068, 0.125) + 0.05 * (clouds - 0.5), gone * 0.93);
+ 	return seen;
+ }
+ #endif
+diff --git a/stones/lake.gdshaderinc b/stones/lake.gdshaderinc
+index d70b7d4..1393b96 100644
+--- a/stones/lake.gdshaderinc
++++ b/stones/lake.gdshaderinc
+@@ -19,6 +19,36 @@ uniform float rested = 99.0;
+ const float WIDE = 2.05;
+ const float OPEN_LAKE = 6.0;
+ 
++// Old stone has no image. Each: its place, half its width, and 1 when it is round.
++uniform vec4 absent[8];
++uniform int absents = 0;
++
++float off_stone(vec2 off, vec4 one) {
++	vec2 q = abs(off) - one.z + 0.07;
++	return one.w > 0.5 ? length(off) - one.z : length(max(q, vec2(0.0))) + min(max(q.x, q.y), 0.0) - 0.07;
++}
++
++// A point before the glass: how much a stone keeps the light of the glass from it, and how far the next
++// stone is that the glass sees. Behind the glass the same is shown, but there no stone stands in it.
++vec2 absent_at(vec2 q) {
++	vec2 away = normalize((from_pane * vec4(0.0, 0.0, -1.0, 0.0)).xz);
++	float dark = 0.0, near = 9.0;
++	float across = abs(at_pane(vec3(q.x, 0.0, q.y)).x);
++	for (int i = 0; i < absents; i++) {
++		vec3 s = at_pane(vec3(absent[i].x, 0.0, absent[i].y));
++		float seen_ = smoothstep(-0.10, 0.25, -s.z) * smoothstep(1.0 + absent[i].z, 1.0 - 0.3 * absent[i].z, abs(s.x));
++		if (seen_ <= 0.0) {
++			continue;
++		}
++		vec2 off = q - absent[i].xy;
++		float along = dot(off, away);
++		float there = off_stone(off, absent[i]), cast = off_stone(off - away * clamp(along, 0.0, 2.2), absent[i]);
++		dark = max(dark, seen_ * max(smoothstep(0.030, -0.030, there), 0.80 * smoothstep(0.05 + 0.05 * max(along, 0.0), -0.06, cast) * exp(-max(along, 0.0) * 0.75)));
++		near = min(near, mix(9.0, there, seen_));
++	}
++	return vec2(dark * smoothstep(1.06, 0.94, across), near);
++}
++
+ float soft_min(float a, float b, float k) {
+ 	float h = clamp(0.5 + 0.5 * (b - a) / k, 0.0, 1.0);
+ 	return mix(b, a, h) - k * h * (1.0 - h);
+@@ -195,6 +225,8 @@ vec3 lake(vec3 seen, vec3 at, vec3 spot, vec2 cut_, float gold, float t, vec3 pa
+ 	// It lies there like warm water round a spring, and thins out between them. It wanders, so it
+ 	// never has the straight sides of a beam.
+ 	float drifts = 0.0, day = 0.0;
++	vec2 gone = absents > 0 && abs(at.x) < WIDE ? absent_at(q3.xz) : vec2(0.0, 9.0);
++	shown = min(shown, gone.y + 0.10);
+ 	if (abs(at.x) < WIDE) {
+ 	vec2 q = q3.xz + 0.30 * vec2(sin(q3.z * 1.7 + t * 0.10), sin(q3.x * 1.5 - t * 0.08 + 1.0));
+ 	drifts = (textureLod(noises, q * 0.11 + vec2(t * 0.005, -t * 0.003), 0.0).x - 0.5) * 0.85 + (textureLod(noises, q * 0.31 - t * 0.005, 0.0).z - 0.5) * 0.26;
+@@ -216,6 +248,8 @@ vec3 lake(vec3 seen, vec3 at, vec3 spot, vec2 cut_, float gold, float t, vec3 pa
+ 	float over_ = cut_.x * smoothstep(0.40, -0.10, land_);
+ 	day = max(day, over_ * exp(-max(past, 0.0) * max(past, 0.0) * 11.0) * clamp(0.60 + 1.1 * drifts, 0.0, 0.80));
+ 	day = max(day, cut_.x * smoothstep(-0.55, -0.05, past) * smoothstep(0.60, 0.05, past) * smoothstep(0.02, 0.10, land_) * exp(-max(land_, 0.0) * 2.2) * 0.55);
++	day *= 1.0 - 0.94 * gone.x;
++	here_.left *= 1.0 - gone.x;
+ 	vec4 one = lines_at(spot, here_, t, max(max(day, glows * 0.9), runs_on * 0.85));
+ 	float open_ = smoothstep(-0.02, 0.05, shore) * (1.0 - 0.6 * gold);
+ 	open_ = max(open_, cut_.x * smoothstep(-0.30, -0.16, past) * smoothstep(0.6, 0.2, past) * 0.9);
+diff --git a/stones/place.gd b/stones/place.gd
+index 568bbb6..9e3f9d0 100644
+--- a/stones/place.gd
++++ b/stones/place.gd
+@@ -24,6 +24,8 @@ const IceLowShader := preload("res://stones/ice_low.gdshader")
+ const IceClearLowShader := preload("res://stones/ice_clear_low.gdshader")
+ const DoorShader := preload("res://stones/door.gdshader")
+ const DoorLightShader := preload("res://stones/door_light.gdshader")
++const AbsShader := preload("res://stones/abs.gdshader")
++const AbsImageShader := preload("res://stones/abs_image.gdshader")
+ const FlakeShader := preload("res://world/two_lights_flake.gdshader")
+ const FigureShader := preload("res://stones/her.gdshader")
+ const BehindShader := preload("res://stones/her_behind.gdshader")
+@@ -95,6 +97,11 @@ var _door := _material(DoorShader)
+ var _door_light := _material(DoorLightShader)
+ var _door_image := _material(ImageShader)
+ var _ring := _material(RingShader)
++var _abs := _material(AbsShader)
++var _abs_image := _material(AbsImageShader)
++var _rafts: Array[MeshInstance3D] = []
++var _kinds: Array = []
++var _plates: Array = []
+ var _ring_image := _material(RingShader)
+ var _land_real := _material(LandShader)
+ var _land_image := _material(LandImageShader)
+@@ -176,6 +183,17 @@ func _ready() -> void:
+ 	made = (load(FOLDER + "door.glb") as PackedScene).instantiate()
+ 	_meshes["door"] = (made.find_children("*", "MeshInstance3D", true, false)[0] as MeshInstance3D).mesh
+ 	made.free()
++	made = (load(FOLDER + "abs.glb") as PackedScene).instantiate()
++	for part: MeshInstance3D in made.find_children("*", "MeshInstance3D", true, false):
++		_meshes[String(part.name)] = part.mesh
++	made.free()
++	_abs.set_shader_parameter("light", load(FOLDER + "abs_dusk.webp"))
++	_abs.set_shader_parameter("scale", DUSK)
++	_abs_image.set_shader_parameter("light", load(FOLDER + "abs_morning_z.webp"))
++	_abs_image.set_shader_parameter("light_x", load(FOLDER + "abs_morning_x.webp"))
++	_abs_image.set_shader_parameter("scale", MORNING)
++	for material: ShaderMaterial in [_abs, _abs_image]:
++		material.set_shader_parameter("slab_lines", load(FOLDER + "abs_lines.png"))
+ 	her.scale = Vector3.ONE * HER
+ 	her.size = HER
+ 	_prints.larger = HER
+@@ -248,7 +266,7 @@ func _material(shader: Shader) -> ShaderMaterial:
+ 
+ ## Everything that has to know where the mirror is.
+ func _all() -> Array[ShaderMaterial]:
+-	var all: Array[ShaderMaterial] = [_real, _image, _land_real, _land_image, _ring, _ring_image, _door, _door_light, _door_image, _inner, _inner_low, ice.material]
++	var all: Array[ShaderMaterial] = [_abs, _abs_image, _real, _image, _land_real, _land_image, _ring, _ring_image, _door, _door_light, _door_image, _inner, _inner_low, ice.material]
+ 	all.append_array(_sheets)
+ 	all.append_array(_cloth)
+ 	all.append_array(_flakes)
+@@ -400,6 +418,7 @@ func show_stage(stage: StoneRule) -> void:
+ 		_stones.append(one)
+ 		picture.set_pixel(cell.x + ROUND, cell.y + ROUND, Color.WHITE)
+ 	_show_land(stage)
++	_show_abs(stage)
+ 	var way := StoneRule.out_of(stage.door.z) if stage.door.is_finite() else Vector2.ZERO
+ 	_land_real.set_shader_parameter("door_at", Vector4(stage.door.x, stage.door.y, way.x, way.y) if way != Vector2.ZERO else Vector4.ZERO)
+ 	take_her(false)
+@@ -407,7 +426,7 @@ func show_stage(stage: StoneRule) -> void:
+ 	var pieces := _find_pieces(stage, picture.get_size())
+ 	var ground := Rect2(-0.6, -0.6, stage.size.x + 0.2, stage.size.y + 0.2)
+ 	_prints.show_place(ground, PRINT_DOTS)
+-	for material: ShaderMaterial in [_real, _image, _land_real, _land_image, _ring_image, _door, _door_image, ice.material] + _sheets:
++	for material: ShaderMaterial in [_real, _image, _land_real, _land_image, _abs, _abs_image, _ring_image, _door, _door_image, ice.material] + _sheets:
+ 		material.set_shader_parameter("cells", cells)
+ 		material.set_shader_parameter("pieces", pieces)
+ 		material.set_shader_parameter("cells_at", Vector4(-0.5 - ROUND, -0.5 - ROUND, picture.get_width(), picture.get_height()))
+@@ -427,10 +446,163 @@ func meet() -> void:
+ 	FirstLook.meet(self, later + [_mirror, _land_over], ice.eye)
+ 
+ 
++const TOPS := [0.045, 0.200, 0.130]
++const KINDS := [["stones", 6.0, "slab", 0.0], ["steps", 7.0, "steps_door", 8.0], ["drum", 9.0, "drum_door", 10.0]]
++var _raft_x := 0.0
++var _raft_from := 0.0
++var _raft_to := 0
++var _raft_t := -1.0
++var _raft_lit := 0.0
++var _down := 0
++var _door_parts: Array = []
++
++
++func _piece(mesh: Mesh, at: Vector3, turn: float, kind: float, look: int) -> MeshInstance3D:
++	var made := _put(mesh, _abs)
++	made.transform = Transform3D(Basis(Vector3.UP, turn), at)
++	made.set_instance_shader_parameter("kind", kind)
++	_kinds.append([made, look])
++	return made
++
++
++func look_now() -> int:
++	var look: Variant = _abs.get_shader_parameter("look")
++	return int(look) if look != null else 0
++
++
++func _show_abs(stage: StoneRule) -> void:
++	_rafts.clear()
++	_kinds.clear()
++	_plates.clear()
++	_door_parts.clear()
++	var absent := PackedVector4Array()
++	if not stage.abs_door.is_finite():
++		for material: ShaderMaterial in _shows_lake:
++			material.set_shader_parameter("absents", 0)
++		return
++	var d := stage.abs_door
++	var stands := Transform3D(Basis(Vector3.UP, d.z - PI * 0.5), Vector3(d.x, 0.045, d.y))
++	var mist := QuadMesh.new()
++	mist.size = DOORWAY
++	mist.center_offset.y = DOORWAY.y * 0.5
++	for part: Array in [[_put(_meshes["door"], _door), stands], [_put(mist, _door_light), stands * Transform3D(Basis(Vector3.UP, PI * 0.5), Vector3.ZERO)]]:
++		_door_parts.append(part)
++	for look: int in 3:
++		_piece(_meshes[KINDS[look][2]], Vector3(d.x, 0.0, d.y), PI * 0.5, KINDS[look][3], look)
++		var turns := 0
++		for cell: Vector2i in stage.fixed:
++			_piece(_meshes[KINDS[look][0]], Vector3(cell.x, 0.0, cell.y), PI * turns, KINDS[look][1], look)
++			turns += 1
++		if not stage.raft.is_empty():
++			_rafts.append(_piece(_meshes[KINDS[look][0]], Vector3.ZERO, 0.0, KINDS[look][1], look))
++	_raft_to = stage.raft_now
++	_raft_x = _raft_to
++	_raft_t = -1.0
++	_down = 0
++	if not stage.raft.is_empty():
++		var ends: Array[Vector3] = []
++		for e: float in [-0.60, stage.raft[3] - 1 + 0.60]:
++			ends.append(Vector3(stage.raft[0] + e, -0.10, stage.raft[1]))
++			var post := CapsuleMesh.new()
++			post.radius = 0.068
++			post.height = 0.62
++			post.rings = 5
++			post.radial_segments = 9
++			_piece(post, ends[-1], 0.4, 3.0, 9)
++		var rope := CylinderMesh.new()
++		rope.top_radius = 0.013
++		rope.bottom_radius = 0.013
++		rope.height = ends[0].distance_to(ends[1])
++		rope.radial_segments = 8
++		_piece(rope, (ends[0] + ends[1]) * 0.5 + Vector3(0, 0.02, 0), 0.0, 5.0, 9).rotation = Vector3(0, 0, PI * 0.5)
++	for one: Array in stage.buttons:
++		var at := Vector2(one[0], one[1])
++		var uv := (at - _map_at.position) / _map_at.size
++		var high := lerpf(HIGH.x, HIGH.y, _map.get_pixel(int(uv.x * _map.get_width()), int(uv.y * _map.get_height())).g)
++		var base := Transform3D(Basis(Vector3.UP, -float(one[2]) * StoneRule.QUARTER), Vector3(at.x, high - 0.005, at.y))
++		var real := _piece(_meshes["plate"], Vector3.ZERO, 0.0, 2.0, 9)
++		real.transform = base
++		var holder := Node3D.new()
++		_set.add_child(holder)
++		var image := _put(_meshes["plate"], _abs_image)
++		image.set_instance_shader_parameter("kind", 2.0)
++		image.reparent(holder, false)
++		_plates.append({"at": at, "base": base, "holder": holder, "image": image, "real": real, "way": int(one[2]), "lit": 0.0, "lit_image": 0.0})
++
++
++## What she presses, where the raft goes, and the light in its lines.
++func _follow_abs(glass: Vector3, over: Basis, delta: float) -> void:
++	if _door_parts.is_empty():
++		return
++	var look := look_now()
++	for one: Array in _kinds:
++		(one[0] as Node3D).visible = one[1] == 9 or one[1] == look
++	for part: Array in _door_parts:
++		var at: Transform3D = part[1]
++		at.origin.y = TOPS[look]
++		(part[0] as Node3D).transform = at
++	var feet := Vector2(her.position.x, her.position.z)
++	var down := 0
++	for one: Dictionary in _plates:
++		var at: Vector2 = one["at"]
++		var image_at := StoneRule.image_of(glass, at)
++		var on_real := feet.distance_to(at) < 0.30
++		var on_image := feet.distance_to(image_at) < 0.30 and rule.gold(glass).has(Vector2i(image_at.round()))
++		var way := StoneRule.WAYS[one["way"]]
++		if on_image:
++			var turned := over * Vector3(way.x, 0, way.y)
++			way = Vector2i(roundi(turned.x), roundi(turned.z))
++		if on_real or on_image:
++			down = way.y if rule.raft[2] else way.x
++		one["lit"] = move_toward(one["lit"], 1.0 if on_real else 0.0, delta / 0.22)
++		one["lit_image"] = move_toward(one["lit_image"], 1.0 if on_image else 0.0, delta / 0.22)
++		var b: Transform3D = one["base"]
++		(one["real"] as MeshInstance3D).transform = b.translated(Vector3.DOWN * 0.028 * one["lit"])
++		(one["real"] as MeshInstance3D).set_instance_shader_parameter("woke", one["lit"])
++		(one["holder"] as Node3D).transform = Transform3D(over, Vector3(image_at.x, b.origin.y - 0.028 * one["lit_image"], image_at.y))
++		(one["image"] as Node3D).transform = Transform3D(b.basis, Vector3.ZERO)
++		(one["image"] as MeshInstance3D).set_instance_shader_parameter("woke", one["lit_image"])
++	if not rule.raft.is_empty():
++		if down != 0 and down != _down and _raft_t < 0.0:
++			var to: int = rule.raft[3] - 1 if down > 0 else 0
++			if to != _raft_to:
++				_raft_to = to
++				_raft_from = _raft_x
++				_raft_t = 0.0
++				rule.raft_now = -1
++		_down = down
++		var goes := _raft_t >= 0.0
++		_raft_lit = move_toward(_raft_lit, 1.0 if goes else 0.0, delta / (0.45 if goes else 1.1))
++		if goes:
++			_raft_t += delta
++			var long := absf(_raft_to - _raft_from) * 0.62
++			_raft_x = lerpf(_raft_from, _raft_to, smoothstep(0.0, 1.0, (_raft_t - 0.45) / long))
++			if _raft_t > 0.45 + long:
++				_raft_t = -1.0
++				_raft_x = _raft_to
++				rule.raft_now = _raft_to
++		for one: MeshInstance3D in _rafts:
++			one.position = Vector3(rule.raft[0], 0.0, rule.raft[1]) + (Vector3(0, 0, _raft_x) if rule.raft[2] else Vector3(_raft_x, 0, 0))
++			one.set_instance_shader_parameter("woke", _raft_lit)
++	# What the mirror sees and cannot show.
++	var absent := PackedVector4Array()
++	var round := 1.0 if look == 2 else 0.0
++	for cell: Vector2i in rule.fixed:
++		absent.append(Vector4(cell.x, cell.y, 0.455, round))
++	absent.append(Vector4(rule.abs_door.x, rule.abs_door.y, 0.47, round))
++	if not rule.raft.is_empty():
++		absent.append(Vector4(rule.raft[0] + (0.0 if rule.raft[2] else _raft_x), rule.raft[1] + (_raft_x if rule.raft[2] else 0.0), 0.455, round))
++	var many := absent.size()
++	absent.resize(8)
++	for material: ShaderMaterial in _shows_lake:
++		material.set_shader_parameter("absent", absent)
++		material.set_shader_parameter("absents", many)
++
++
+ ## The land of a stage is one mesh with its own light. It is there twice: as it is, and
+ ## turned over by the mirror.
+ func _show_land(stage: StoneRule) -> void:
+-	var name_ := FOLDER + "land%d" % stage.number
++	var name_ := FOLDER + "land%d" % (stage.land if stage.land > 0 else stage.number)
+ 	var made := (load(name_ + ".glb") as PackedScene).instantiate()
+ 	var mesh := (made.find_children("*", "MeshInstance3D", true, false)[0] as MeshInstance3D).mesh
+ 	made.free()
+@@ -477,6 +649,14 @@ func corners(glass: Vector3) -> PackedVector3Array:
+ 		for off: Vector2 in [Vector2(-0.5, -0.5), Vector2(0.5, -0.5), Vector2(0.5, 0.5), Vector2(-0.5, 0.5)]:
+ 			points.append(Vector3(cell.x + off.x, WATER, cell.y + off.y))
+ 		points.append(Vector3(cell.x, 1.10 if one["tree"] else (DOOR_HIGH if one["door"] else 0.8 * HER + 0.05), cell.y))
++	if rule.abs_door.is_finite():
++		var cells_ := rule.absolutes()
++		if not rule.raft.is_empty():
++			cells_.append_array([rule.raft_cell(0), rule.raft_cell(rule.raft[3] - 1)] as Array[Vector2i])
++		for cell: Vector2i in cells_:
++			for off: Vector2 in [Vector2(-0.5, -0.5), Vector2(0.5, -0.5), Vector2(0.5, 0.5), Vector2(-0.5, 0.5)]:
++				points.append(Vector3(cell.x + off.x, WATER, cell.y + off.y))
++		points.append(Vector3(rule.abs_door.x, DOOR_HIGH, rule.abs_door.y))
+ 	# The images come and go all over the stage.
+ 	for corner: Vector2 in [Vector2(-0.5, -0.5), Vector2(rule.size.x - 0.5, -0.5), Vector2(rule.size) - Vector2(0.5, 0.5), Vector2(-0.5, rule.size.y - 0.5)]:
+ 		points.append(Vector3(corner.x, WATER, corner.y))
+@@ -533,6 +713,7 @@ func follow(glass: Vector3, lift: float, held: float, delta: float) -> void:
+ 				bare[number] = maxf(bare[number], 1.0 - grown * (1.0 - drowned))
+ 				stands.set_instance_shader_parameter("wide", FIR_WIDE * clampf(minf(off * 2.0, seen.y * 4.0), 0.0, 1.0))
+ 	_tell("bare", bare, [_land_image])
++	_follow_abs(glass, over, delta)
+ 	_shake(delta)
+ 	_tap.w = maxf(_tap.w - delta / TAP_SECONDS, 0.0)
+ 	if _wave.w > 0.0:
+@@ -565,11 +746,11 @@ func follow(glass: Vector3, lift: float, held: float, delta: float) -> void:
+ 	_tell("from_pane_late", from_late, _shows_lake)
+ 	# What is long at rest stays so.
+ 	_tell("rested", minf(_rested, 99.0), _shows_lake)
+-	_tell("over_x", sin(glass.z) * sin(glass.z), [_image, _door_image, _land_image])
++	_tell("over_x", sin(glass.z) * sin(glass.z), [_image, _abs_image, _door_image, _land_image])
+ 	_tell("reached", reached, [_ring])
+ 	_tell("breath", 0.5 + 0.5 * sin(_time * 1.6), [_ring])
+-	_tell("woken", reached, [_door, _door_light, _land_real])
+-	_tell("door_time", _time, [_door, _door_light, _land_real])
++	_tell("woken", reached, [_abs, _door, _door_light, _land_real])
++	_tell("door_time", _time, [_abs, _door, _door_light, _land_real])
+ 	var tree := Vector3.ZERO
+ 	for at: Vector3 in _trees_at:
+ 		var on := _on_glass(at)
+@@ -587,7 +768,7 @@ func follow(glass: Vector3, lift: float, held: float, delta: float) -> void:
+ 	# The lake shows only blurred, pale images. While none of them moves it needs them anew only in
+ 	# every second picture.
+ 	var now := [eye.global_transform, glass, feet, lift, held, reached, ice.view.size]
+-	_calm = _calm + 1 if now == _lake_saw and _apart == 0.0 and _wave.w <= 0.0 and _tap.w <= 0.0 and _passes.w <= 0.0 and _shakes.is_empty() and not _sinks_go else 0
++	_calm = _calm + 1 if now == _lake_saw and _apart == 0.0 and _wave.w <= 0.0 and _tap.w <= 0.0 and _passes.w <= 0.0 and _shakes.is_empty() and not _sinks_go and _raft_t < 0.0 and _raft_lit <= 0.0 else 0
+ 	_lake_saw = now
+ 	ice.view.render_target_update_mode = SubViewport.UPDATE_ALWAYS if _calm < 4 else SubViewport.UPDATE_ONCE if _calm % 2 == 0 else SubViewport.UPDATE_DISABLED
+ 
+@@ -788,6 +969,10 @@ func carried(at: Vector3) -> bool:
+ 
+ ## How high the snow is at a place, on the land or on its image.
+ func height(at: Vector2, glass: Vector3) -> float:
++	if rule.is_absolute(Vector2i(at.round())):
++		var off := (at - at.round()).abs()
++		var look := look_now()
++		return (0.050 if look == 1 and maxf(off.x, off.y) > 0.36 else TOPS[look]) - 0.008
+ 	var on := _land(at)
+ 	if on.r < 0.52:
+ 		var other := _land(StoneRule.image_of(glass, at))
+diff --git a/stones/rule.gd b/stones/rule.gd
+index 0a0830c..d55f297 100644
+--- a/stones/rule.gd
++++ b/stones/rule.gd
+@@ -39,6 +39,15 @@ var mirror := Vector3.ZERO
+ var door := Vector3.INF
+ ## What the stage is there to teach: "slide", "turn", "view" or nothing.
+ var shows := ""
++var abs_door := Vector3.INF
++var raft: Array = []
++var buttons: Array = []
++## Stone that the mirror never copies: where it stands.
++var fixed: Array[Vector2i] = []
++## The land that this stage has, when it is that of another.
++var land := 0
++## Where the raft lies, counted along its line; -1 while it moves.
++var raft_now := 0
+ 
+ 
+ static func from_map(stage: Dictionary) -> StoneRule:
+@@ -60,6 +69,16 @@ static func from_map(stage: Dictionary) -> StoneRule:
+ 		made.door = Vector3(stage["door"][0], stage["door"][1], float(stage["door"][2]) * QUARTER)
+ 		made.stones[Vector2i(stage["door"][0], stage["door"][1])] = true
+ 	made.shows = stage.get("shows", "")
++	if stage.has("abs_door"):
++		made.abs_door = Vector3(stage["abs_door"][0], stage["abs_door"][1], float(stage["abs_door"][2]) * QUARTER)
++		made.ring = Vector2i(99, 99)
++		made.raft = stage.get("raft", [])
++		made.buttons = stage.get("buttons", [])
++		made.land = stage.get("land", 0)
++		for one: Array in stage.get("fixed", []):
++			made.fixed.append(Vector2i(one[0], one[1]))
++		if not made.raft.is_empty():
++			made.raft_now = int(made.raft[4])
+ 	return made
+ 
+ 
+@@ -103,7 +122,7 @@ func gold(glass: Vector3) -> Dictionary:
+ 	for stone: Vector2i in stones:
+ 		if reflects(local(glass, stone)):
+ 			var cell := Vector2i(image_of(glass, stone).round())
+-			if not stones.has(cell):
++			if not stones.has(cell) and not is_absolute(cell):
+ 				made[cell] = stone
+ 	return made
+ 
+@@ -114,6 +133,8 @@ func ground(glass: Vector3) -> Dictionary:
+ 	for stone: Vector2i in stones:
+ 		if not stones[stone]:
+ 			free[stone] = true
++	for cell: Vector2i in absolutes():
++		free[cell] = true
+ 	var images := gold(glass)
+ 	for cell: Vector2i in images:
+ 		if not stones[images[cell]]:
+@@ -121,6 +142,23 @@ func ground(glass: Vector3) -> Dictionary:
+ 	return free
+ 
+ 
++func absolutes() -> Array[Vector2i]:
++	var all := fixed.duplicate()
++	if abs_door.is_finite():
++		all.append(Vector2i(roundi(abs_door.x), roundi(abs_door.y)))
++	if not raft.is_empty() and raft_now >= 0:
++		all.append(raft_cell(raft_now))
++	return all
++
++
++func raft_cell(at: int) -> Vector2i:
++	return Vector2i(raft[0], raft[1]) + (Vector2i(0, at) if raft[2] else Vector2i(at, 0))
++
++
++func is_absolute(cell: Vector2i) -> bool:
++	return absolutes().has(cell)
++
++
+ ## The cells from `from` to `to`, without the first, or [] when there is no way.
+ func path(glass: Vector3, from: Vector2i, to: Vector2i) -> Array[Vector2i]:
+ 	var before := reach(glass, from)
+@@ -151,7 +189,7 @@ func reach(glass: Vector3, from: Vector2i) -> Dictionary:
+ 
+ ## Whether something is still under her at `at`, also while the mirror moves.
+ func carries(glass: Vector3, at: Vector2) -> bool:
+-	if stones.get(Vector2i(at.round()), true) == false:
++	if stones.get(Vector2i(at.round()), true) == false or is_absolute(Vector2i(at.round())):
+ 		return true
+ 	var seen := local(glass, at)
+ 	if seen.y > -BODY or not reflects(Vector2(seen.x, -seen.y), 0.08):
+diff --git a/stones/set.gdshaderinc b/stones/set.gdshaderinc
+index 62acd33..22b7ffb 100644
+--- a/stones/set.gdshaderinc
++++ b/stones/set.gdshaderinc
+@@ -24,6 +24,21 @@ instance uniform float wide = 0.0;
+ // Where its lines are cut, seen on its face (`door_lines.png`).
+ uniform sampler2D cut_lines : filter_linear_mipmap, repeat_disable;
+ #endif
++#ifdef ABS
++uniform sampler2D slab_lines : filter_linear_mipmap, repeat_disable;
++uniform float look = 0.0;
++uniform float raft = 1.0;
++uniform float pressed_ = 0.0;
++// 0 slab, 1 logs, 2 button, 3 post of stone, 4 post of wood, 5 rope
++instance uniform float kind = 0.0;
++// How far its light is awake: a button that is down, a raft that goes.
++instance uniform float woke = 0.0;
++float arrow_at(vec2 q) {
++	q /= 1.16;
++	float head = max(-(q.x - 0.005), abs(q.y) * 0.80 + (q.x - 0.185) * 0.60);
++	return 1.16 * min(head, max(abs(q.x + 0.075) - 0.100, abs(q.y) - 0.040));
++}
++#endif
+ #ifdef LAND
+ // The door that stands on this land: its place (x, z) and the way it looks.
+ uniform vec4 door_at = vec4(0.0);
+@@ -225,6 +240,12 @@ void fragment() {
+ 	vec3 seen = (mirrored ? mix(texture(light, UV).rgb, texture(light_x, UV).rgb, over_x) : texture(light, UV).rgb) * scale;
+ 	vec3 eye = normalize(CAMERA_POSITION_WORLD - world);
+ 	vec3 up = normalize(way);
++#ifdef ABS
++	// What was hewn level is level: the few triangles of the mesh lean a little.
++	if (kind < 0.5 || kind > 5.5) {
++		up = normalize(mix(up, vec3(0.0, 1.0, 0.0), smoothstep(0.78, 0.94, up.y)));
++	}
++#endif
+ #ifdef LAND
+ 	if (mirrored) {
+ 		// Under a fir or the door there is snow too, while its image is small or still under the lake.
+@@ -386,7 +407,7 @@ void fragment() {
+ 	float off_ = from_door(vec2(here.z, here.y)), side_ = abs(here.x);
+ 	// It stands out from the dark lake: old stone takes more of the sky than the land does.
+ 	float grey_ = dot(seen, vec3(0.30, 0.50, 0.20));
+-	seen = mix(mix(seen, grey_ * vec3(0.86, 0.99, 1.22), 0.55) * 1.45 + vec3(0.006, 0.010, 0.018), seen * mix(1.0, 1.36, smoothstep(0.14, 0.36, grey_)), snow);
++	seen = mix(mix(seen, grey_ * vec3(0.90, 0.97, 1.22), 0.55) * 1.45 + vec3(0.006, 0.010, 0.018), seen * mix(1.0, 1.36, smoothstep(0.14, 0.36, grey_)), snow);
+ 	float in_way = smoothstep(0.030, -0.005, off_) * (1.0 - 0.55 * smoothstep(0.0, 0.17, side_));
+ 	seen += DOOR_PALE * in_way * (0.15 + 0.20 * woken) * smoothstep(1.5, 0.2, here.y);
+ 	float line_ = texture(cut_lines, vec2(here.z / 1.28 + 0.5, 1.0 - here.y / 2.56)).r * smoothstep(0.115, 0.145, side_);
+@@ -397,6 +418,62 @@ void fragment() {
+ 	float finds = smoothstep(0.40, 0.66, texture(noises, vec2(here.z * 0.55 + off_ * 1.7, here.y * 0.40) + door_time * 0.006).x);
+ 	seen += DOOR_PALE * line_ * (exp(-off_ * 4.2) * (0.05 + 0.20 * laps) + reach_ * exp(-max(off_, 0.0) * 2.6) * (0.14 + 0.62 * finds * finds));
+ 	seen += DOOR_PALE * 0.10 * exp(-max(off_, 0.0) * 9.0) * (0.5 + woken) * smoothstep(0.115, 0.145, side_);
++#endif
++#ifdef ABS
++	float grey_ = dot(seen, vec3(0.30, 0.50, 0.20));
++	if (kind > 2.5 && kind < 5.5) {
++		float sky_ = 0.5 + 0.5 * up.y;
++		float side_ = max(dot(up, sun), 0.0);
++		vec3 c = kind < 3.5 ? vec3(0.34, 0.38, 0.46) : (kind < 4.5 ? vec3(0.40, 0.34, 0.30) : vec3(0.52, 0.53, 0.56));
++		float grain_ = kind > 4.5 ? 0.75 + 0.5 * step(0.5, fract(here.y * 22.0 + atan(here.z, here.x) * 0.159)) : 0.8 + 0.4 * texture(noises, vec2(here.y * (kind < 3.5 ? 1.7 : 0.4), atan(here.z, here.x) * 0.5)).z;
++		seen = c * grain_ * (vec3(0.07, 0.095, 0.150) * sky_ + vec3(0.20, 0.25, 0.34) * side_ * 1.3) + vec3(0.055, 0.085, 0.140) * pow(1.0 - clamp(dot(up, eye), 0.0, 1.0), 2.5) * 0.6;
++		seen = mix(seen, vec3(0.007, 0.012, 0.021), wet * 0.85);
++	} else if (kind > 1.5 && kind < 2.5) {
++		float a_ = arrow_at(here.xz);
++		float fine_ = max(fwidth(a_), 0.002);
++		float top_ = smoothstep(0.5, 0.9, up.y) + smoothstep(0.02, 0.0, abs(a_)) * step(0.0, here.y);
++		float in_arrow = smoothstep(fine_, -fine_, a_) * clamp(top_, 0.0, 1.0);
++		float r_ = length(here.xz);
++		vec3 ice_ = mirrored ? seen * vec3(1.10, 0.98, 0.80) + vec3(0.06, 0.035, 0.010) : grey_ * vec3(1.02, 1.28, 1.52) + vec3(0.012, 0.024, 0.040);
++		// The ice is deep: clear at its rim, white in the middle.
++		float veil_ = texture(noises, here.xz * 1.3 + 0.2).x;
++		ice_ *= mix(0.80, 1.12, smoothstep(0.35, 0.65, veil_)) * mix(1.0, 0.78, smoothstep(0.234, 0.242, r_) * smoothstep(0.254, 0.246, r_));
++		vec3 cut_ = mirrored ? vec3(0.215, 0.075, 0.020) : vec3(0.020, 0.045, 0.100);
++		ice_ = mix(ice_, cut_ + (mirrored ? vec3(0.9, 0.5, 0.15) : vec3(0.10, 0.18, 0.32)) * 0.25 * smoothstep(0.010, 0.0, abs(a_ + 0.006)), in_arrow);
++		vec3 wakes_ = mirrored ? vec3(2.2, 1.55, 0.80) : vec3(1.35, 1.55, 1.70);
++		seen = mix(ice_, wakes_, in_arrow * woke * 0.9);
++	}
++	if (kind < 0.5 || kind > 5.5) {
++		seen = mix(seen, grey_ * vec3(0.90, 0.97, 1.22), 0.55) * 1.75 + vec3(0.008, 0.013, 0.022);
++		float col_ = kind < 6.5 ? 0.0 : kind - 6.0;
++		vec2 uv_ = clamp(here.xz / 1.2 + 0.5, 0.002, 0.998);
++		vec4 cut_ = texture(slab_lines, vec2((uv_.x + col_) / 5.0, uv_.y));
++		float line_ = cut_.r * smoothstep(0.5, 0.9, up.y), d_ = cut_.g, soft_ = textureLod(slab_lines, vec2((uv_.x + col_) / 5.0, uv_.y), 4.5).r * clamp(up.y, 0.0, 1.0);
++		if (kind > 5.5 && kind < 6.5 && here.y > 0.07) {
++			// The eyes of the two stones that stand on it.
++			line_ = 0.0;
++			soft_ = 0.0;
++			for (int i = 0; i < 2; i++) {
++				vec4 at_ = i == 0 ? vec4(-0.335, -0.335, 0.60, 0.98) : vec4(0.345, 0.345, 0.95, 0.62);
++				vec2 o_ = vec2(here.x - at_.x, -here.z - at_.y);
++				vec2 f_ = vec2(o_.x * cos(at_.z) + o_.y * sin(at_.z), o_.y * cos(at_.z) - o_.x * sin(at_.z));
++				float far_ = length(vec2(f_.x - 0.020 * sin(here.y * 3.1 + at_.x * 9.0), here.y - at_.w * 0.70));
++				if (abs(f_.y) < 0.12 && abs(f_.x) < 0.20) {
++					float w_ = max(fwidth(far_), 0.004);
++					for (int k = 0; k < 3; k++) {
++						line_ = max(line_, smoothstep(0.008 + w_, 0.008 - w_ * 0.5, abs(far_ - 0.022 - 0.030 * float(k))));
++					}
++					soft_ = max(soft_, 0.30 * exp(-far_ * 11.0));
++				}
++			}
++			d_ = 0.2;
++		}
++		seen *= 1.0 - 0.35 * line_;
++		float runs_ = smoothstep(0.0, 0.35, woke * 1.35 - d_ * 1.2);
++		float laps = pow(0.5 + 0.5 * sin(d_ * 14.0 + door_time * 2.2), 2.0);
++		seen += DOOR_PALE * line_ * runs_ * (0.75 + 0.45 * laps);
++		seen += DOOR_PALE * vec3(0.55, 0.85, 1.1) * soft_ * 0.50 * runs_;
++	}
+ #endif
+ 	seen = mix(seen, mix(seen * vec3(1.9, 1.55, 1.15) + vec3(0.110, 0.070, 0.028), seen * vec3(1.25, 1.38, 1.42) + DOOR_PALE * 0.05, wave_pale), lights);
+ #ifdef LAND
+diff --git a/stones/stages.json b/stones/stages.json
+index 1951702..033c5cb 100644
+--- a/stones/stages.json
++++ b/stones/stages.json
+@@ -1,15 +1 @@
+-{
+-	"about": "@ her, * the ring, # snowy land, T land with a tree. x runs along a row, z from row to row. The mirror is [x, z, quarter turns]; it stands on a corner between places, so x and z end in .5. With no turn it looks along z. `door` is the place that the stone door fills, and which way it looks (quarters, as the mirror); the ring is the place before it, and from there she goes out through it. `seed` gives the land another shore (art_sources/stones/land.py).",
+-	"stages": [
+-		{"map": ["#*..##@", "##..###"], "mirror": [4.5, 0.5, 1], "shows": "slide", "seed": 10},
+-		{"map": ["..##@", "...##", "#....", "*...."], "mirror": [2.5, 0.5, 1]},
+-		{"map": [".@#.", "....", "..##", "*..#", "##.."], "mirror": [0.5, 2.5, 1], "shows": "turn"},
+-		{"map": ["@....", "#....", "T#...", "##...", "#..#.", "*..#."], "mirror": [3.5, 3.5, 0]},
+-		{"map": ["@##..", "##...", "....*", "....#"], "mirror": [3.5, 0.5, 3], "shows": "view"},
+-		{"map": ["@...#", "T...#", "##...", "....*", "...##"], "mirror": [1.5, 3.5, 1]},
+-		{"map": ["..#*.", ".....", "#@...", "....#", "...##"], "mirror": [0.5, 1.5, 0]},
+-		{"map": [".##*#.", ".#....", "......", ".....T", "....##", "##..#@"], "mirror": [0.5, 3.5, 0]},
+-		{"map": ["#*...#.", "T....#.", ".....#.", ".....##", "....##@"], "mirror": [3.5, 0.5, 1], "seed": 11, "door": [0, 0, 1]},
+-		{"map": [".....#", "#@...#", ".T...#", ".#....", "......", "####*."], "mirror": [3.5, 0.5, 1]}
+-	]
+-}
++{"about": "@ her, * the ring, # snowy land, T land with a tree. x runs along a row, z from row to row. The mirror is [x, z, quarter turns]; it stands on a corner between places, so x and z end in .5. With no turn it looks along z. `door` is the place that the stone door fills, and which way it looks (quarters, as the mirror); the ring is the place before it, and from there she goes out through it. `seed` gives the land another shore (art_sources/stones/land.py).", "stages": [{"map": ["#*..##@", "##..###"], "mirror": [4.5, 0.5, 1], "shows": "slide", "seed": 10}, {"map": ["..##@", "...##", "#....", "*...."], "mirror": [2.5, 0.5, 1]}, {"map": [".@#.", "....", "..##", "*..#", "##.."], "mirror": [0.5, 2.5, 1], "shows": "turn"}, {"map": ["@....", "#....", "T#...", "##...", "#..#.", "*..#."], "mirror": [3.5, 3.5, 0]}, {"map": ["@##..", "##...", "....*", "....#"], "mirror": [3.5, 0.5, 3], "shows": "view"}, {"map": ["@...#", "T...#", "##...", "....*", "...##"], "mirror": [1.5, 3.5, 1]}, {"map": ["..#*.", ".....", "#@...", "....#", "...##"], "mirror": [0.5, 1.5, 0]}, {"map": [".##*#.", ".#....", "......", ".....T", "....##", "##..#@"], "mirror": [0.5, 3.5, 0]}, {"map": ["#*...#.", "T....#.", ".....#.", ".....##", "....##@"], "mirror": [3.5, 0.5, 1], "seed": 11, "door": [0, 0, 1]}, {"map": [".....#", "#@...#", ".T...#", ".#....", "......", "####*."], "mirror": [3.5, 0.5, 1]}, {"map": ["...", "...", ".#@"], "mirror": [0.5, 2.5, 1], "seed": 5, "abs_door": [2, 0, 0], "raft": [0, 1, 0, 3, 0], "buttons": [[1, 2, 0]]}, {"map": ["..@.", "....", ".#.#"], "mirror": [1.5, 1.5, 0], "seed": 39, "abs_door": [0, 2, 1], "fixed": [[2, 2]]}]}
+\ No newline at end of file

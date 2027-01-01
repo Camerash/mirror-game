@@ -233,6 +233,9 @@ The isles (the mirror divides the whole place) were refused on 2026-12-30. The r
 - Not decided (owner, 2027-01-01): whether the mirror may be moved while she stands on the gold. No new stage may need it.
 - Stages get deeper with contraptions, not with new laws for the mirror (owner, 2027-01-01: "The puzzle mechanism is fine as it is."). The first is a button with an arrow that moves a mechanism; its image has the arrow the other way round and does the opposite.
 - Proposed (agent, 2027-01-01): the mechanism is a raft of stone on a line. She presses a button by stepping on it. An arrow that runs along the mirror keeps its direction in the image, as in a real mirror. The raft and the place of the door are absolute: never mirrored, and no image stands where they are. A sketch to play: `docs/trials/mirrored_button.html`.
+- Agreed (owner, 2027-01-01): a raft of old stone lights up and moves only while it answers its button. The button and the look of absolute things are two separate questions.
+- Agreed (owner, 2027-01-01): what is absolute must look different from what the mirror reflects, and a stage must convince the player of it. Stone in the shape of the land is not enough. Proposed: hewn old stone without snow.
+- To try (owner, 2027-01-01): half steps of the mirror, and turns of 45 degrees. A sketch to play: `docs/trials/finer_moves.html`. Not decided; the game has whole steps and quarter turns.
 - Agreed (owner, 2027-01-01): refine one stage until it is right before building the others. The present ten are trial versions and their puzzles are not good enough yet.
 
 ## Later exploration

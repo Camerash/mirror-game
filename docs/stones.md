@@ -137,26 +137,71 @@ Found with a search of every position (`tools/puzzles/`). Of the present ten sta
 player who only tries in 3 to 35 moves; 8, 9 and 10 cannot be solved without moving the mirror while
 she stands on gold. The new stages 3 to 6 take such a player 59 to 300 moves.
 
-### A look for absolutes: three to choose from
+### A look for absolutes: three shapes to choose from (second round)
 
-![A: old stone. B: old stone that stands and a raft of logs that moves. C: old stone with the light of the door](art/two-lights/absolute-looks.jpg)
+First round (`docs/art/two-lights/absolute-looks.jpg`): old stone; old stone and a raft of logs; stone with the door's
+light in its lines. The owner (2027-01-01): "I like both the lit stone and the old stone. And the lit stone is probably if
+it were to act as a stone raft, then possibly it only lights up and moves when the buttons are stand and pressed.
+[...] The left-right mirrored button is one thing. The look and feel of absolute object is another. And I don't think
+the stage convinces the player that there are something as absolute and cannot be reflected. [...] it just looked exactly
+the same as the other structures that we can mirror, so we probably need a visual distinction there."
 
-PROPOSED, nothing of it is in the game. All three say the same thing: only land with snow on it has an
-image; stone and wood, which hands have made, have none. They stand by themselves with water round them, so
-land and absolute never need a joint. The lines of the lake do not run round them. The button is a plate of
-pale ice, the stuff of the mirror, and lies on the land, so it has an image.
+AGREED by that: old stone; the raft is that stone, and its lines light up only while it answers its button. The slab
+in the shape of the land is out.
 
-- A: all of it is the old stone of the door, without snow.
-- B: what stands still is that stone; what moves is a raft of logs on a rope between two posts. The agent's choice: it
-  says by itself what it does.
-- C: as A, and the door's light runs in the lines of the stone.
+![Three shapes of old stone beside snowy land, before the mirror](art/two-lights/absolute-shapes.jpg)
 
-The looks are kept as `docs/trials/absolute_looks.patch` (for a copy of the game, stage 11; shapes and
-light come out of `art_sources/stones/abs.py` and `land.py`, run as `door.py` is).
+PROPOSED, nothing of it is in the game: land is grown, round and snowy; what is absolute is hewn, has corners or a drum, steps
+up out of the water and never has snow where she walks. A: two standing stones. B: a block with a step (the agent's
+choice: it reads from every side, hides nothing, and the raft can have the same shape). C: a round drum.
+
+What should convince is the stage, not the shape alone. In the trial stage (12) land and old stone stand side by side
+before the mirror. The land gets the morning on it, rings in the water, and its gold image. The stone stays grey, and
+behind the glass there is a dark gap in the light where its image would be. As the mirror passes, land after land comes
+and goes and the stone never does.
+
+Six agents that knew nothing of the game saw one still each, two for each shape. All six said that the round
+snowy stones are copied and the grey carved ones are not, and were 6 of 10 sure. What they named, for the real stage:
+
+- The stone stands so near the glass that it hides the place where its image is missing. A teaching stage should
+  have it a place farther away, so that the gap is open to see.
+- The snow on the roof of the door blurs "snow means copied". To ask the owner; the door's look is theirs to change.
+- A: the posts hide land and look like switches. C: the rings look like a target, and like the rings in the water.
+- Some took the gold for a real stone behind clear ice. In the moving clip it comes and goes with the mirror.
+
+The looks are kept as `docs/trials/absolute_looks.patch` (for a copy of the game at the commit that brought it; stages 11,
+the raft, and 12; switch `look=0`, `1`, `2`). Shapes and light come out of `art_sources/stones/abs.py` in the patch and
+`land.py`, run as `door.py` is.
 
 Next, when the owner has played it: the stages in the engine (buttons and rafts in `stones/rule.gd` with
 tests, land and stones made as in `art_sources/stones/`), then a second contraption: a mechanism that
 turns the other way in the image (`docs/VISION.md`).
+
+## Finer moves of the mirror: half steps and 45 degrees (2027-01-01, to try)
+
+The owner: "see whether we can do a half-step movement instead of a full step [...] currently we can only
+place the mirror 1 step apart, and that means the reflection is 2 steps away", and "we have experimented and
+implemented 45-degree mirror rotation instead of a 90-degree rotation, so we'd like to try on that as well."
+
+Not decided, and not in the game: a sketch to play has a switch for each (`docs/trials/finer_moves.html`,
+nine stages). PROPOSED in it:
+
+- Half steps only through the glass, towards what it shows or away. Then an image can lie on every place
+  of a line; with whole steps it skips every second one. Along the glass the steps stay whole: half a step
+  there would cut land in two.
+- Turns of 45 degrees put the image on the diagonals too, and a bank that lies along x comes out along z.
+  Seen from the 45 degree view, a glass that stands edge-on opens land and image like a book.
+- With both, the glass can stand across the middle of a place. She walks through it there, and does not stop
+  in it. The mirror never comes to rest on her, a tree, an old stone or the door, but on the nearest free place.
+
+What it gives, by a search of every position: all nine stages have no way with the present moves, and each
+needs the step that it is there for (1 or 2 moves of the mirror, 8 to 212 for a player who only tries). Of
+random stages it opens few: half steps 0.5 to 2 in a hundred, turns of 45 degrees 2 to 6, both about 6.
+So it is not that stages become easy; there are new kinds of them. The agent's opinion: 45 degrees adds most, since
+one sees what it does. Half steps are small and hard to see, so they should come with a stage that asks for them.
+
+If it goes into the engine: `StoneRule.rest` names the stops; `StonePlace._trail` has whole corners and quarter
+turns written into it and must ask the rule; at 45 degrees the images read both morning lights (`over_x`).
 
 ## The look: snow and one sheet of ice
 
@@ -284,5 +329,31 @@ intuitive". There are no words. All of this is a proposal until the owner has pl
   Three agents that had not made it looked at the picture, at her arm and at the code. Look and arm:
   "show it". The code: "hold" for five faults, all repaired and played again. Left: a small grey
   shard at the foot of the fir for a quarter of a second while it comes up.
-- Not known: its speed on a real phone. The owner played stage 9 on a Mac and named no stutter. The container
-  draws without a graphics chip.
+- 2027-01-01, less work for each picture: 21 stills of stage 9 beside the same ones before the change. At most
+  7 dots in 10,000 differ by more than 2 of 255 levels. The bridge is exactly the same. Both tests.
+- Not known: how much faster it is on the phone. See "Speed".
+
+## Speed (owner, 2027-01-01: "quite laggy and only have around 30 FPS. I want this game to be as smooth as possible")
+
+In the container, which has no graphics chip, a picture of stage 9 takes about 11 % less time than before (307 to 274 ms,
+three rounds in turn), 17 % with the lighter glass. On a phone the shares are others.
+
+Six agents read the code for what each picture costs; their numbers for the phone are guesses. The scripts take
+0.05 to 0.2 ms here, so the graphics chip is the limit. Built, with the same picture:
+
+- What is real is drawn first, then the water, then the images, so the water under land is never computed.
+- The water leaves out the lines, the glow and the morning where they cannot show (`OPEN_LAKE`, `WIDE`).
+- The lake's own view has plain ice (`ice_low.gdshader`) and no glow. While nothing moves it is drawn in every second picture.
+- Values go to the materials only when they change (`StonePlace._tell`). The dark sheet is hidden while it is clear.
+- What comes later is drawn once while the stage opens, in both views (`StonePlace.meet`). After that the driver
+  had nothing more to prepare in a short play here. So the long frames on the Mac have another cause, not found yet.
+
+Changes the picture a little, so the owner has to choose; both are off:
+
+- `StonePlace.ice_blends`: the glass is laid over the picture and no longer reads it 16 times. It loses the bend of
+  what is behind its cut sides, and a thin warm line at its foot. Probably the largest gain with almost no loss.
+- The 3D picture at 77 % of the dots, brought up to size by Apple's MetalFX. Only an Apple device can show how good
+  that looks (the container has a plain stretch); the build has to be linked with `-framework MetalFX`.
+
+To measure on the phone: `tools/mockups/iphone_app.sh` with `tools/mockups/speed.json`. The app goes by itself through
+each choice for 8 seconds and writes `speed.txt`. Ask the owner before anything is installed.
