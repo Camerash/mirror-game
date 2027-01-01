@@ -340,19 +340,21 @@ index 44c289d..71237ad 100644
  uniform vec4 wave = vec4(0.0);
  // 0: it has the light of the morning. 1: it has that of the door.
 diff --git a/stones/place.gd b/stones/place.gd
-index 59a6836..45e3868 100644
+index 59a6836..ee7322c 100644
 --- a/stones/place.gd
 +++ b/stones/place.gd
-@@ -104,6 +104,8 @@ var _takes := false
+@@ -104,6 +104,10 @@ var _takes := false
  var _drag := Vector2.ZERO
  var _drag_goes := Vector2.ZERO
  var _was := Vector3.INF
 +## 1 while the mirror is on its way, and 0 when it has come to rest.
 +var _apart := 0.0
++## How far its images lie under the lake.
++var _sunk := 0.0
  var _ring_at := Vector3.ZERO
  var _trees_at: Array[Vector3] = []
  ## A ring on the glass where she went through it, and on which side of it she was.
-@@ -367,6 +369,11 @@ func _show_land(stage: StoneRule) -> void:
+@@ -367,6 +371,11 @@ func _show_land(stage: StoneRule) -> void:
  	_map = map.get_image()
  	_map_at = Rect2(-1.5, -1.5, stage.size.x + 2.0, stage.size.y + 2.0)
  	var far: Texture2D = load(name_ + "_far.exr")
@@ -364,7 +366,7 @@ index 59a6836..45e3868 100644
  	ice.material.set_shader_parameter("far_land", far)
  	ice.material.set_shader_parameter("far_at", Vector4(_map_at.position.x - FAR, _map_at.position.y - FAR, _map_at.size.x + FAR * 2.0, _map_at.size.y + FAR * 2.0))
  	_land_real.set_shader_parameter("light", load(name_ + "_dusk.webp"))
-@@ -374,6 +381,8 @@ func _show_land(stage: StoneRule) -> void:
+@@ -374,6 +383,8 @@ func _show_land(stage: StoneRule) -> void:
  	_land_image.set_shader_parameter("light", load(name_ + "_morning_z.webp"))
  	_land_image.set_shader_parameter("light_x", load(name_ + "_morning_x.webp"))
  	_land_image.set_shader_parameter("scale", MORNING)
@@ -373,7 +375,7 @@ index 59a6836..45e3868 100644
  	for material: ShaderMaterial in [_land_real, _land_image]:
  		material.set_shader_parameter("land", map)
  		material.set_shader_parameter("land_at", Vector4(_map_at.position.x, _map_at.position.y, _map_at.size.x, _map_at.size.y))
-@@ -432,17 +441,23 @@ func follow(glass: Vector3, lift: float, held: float, delta: float) -> void:
+@@ -432,17 +443,25 @@ func follow(glass: Vector3, lift: float, held: float, delta: float) -> void:
  			var at := StoneRule.image_of(glass, cell)
  			image.transform = Transform3D(over, Vector3(at.x, 0.0, at.y))
  			if one["tree"] or one["door"]:
@@ -397,16 +399,18 @@ index 59a6836..45e3868 100644
 -		_wave.w = 1.0 - smoothstep(WAVE_FAR * 0.35, WAVE_FAR, _wave.z)
 +		_wave.w = maxf(smoothstep(0.0, 0.14 * WAVE_SPEED, _wave.z), 0.001) * (1.0 - smoothstep(WAVE_FAR * 0.35, WAVE_FAR, _wave.z))
  	_trail(glass, delta)
-+	var sunk := smoothstep(0.0, 1.0, _apart) * (1.0 - _room(glass)) if _apart > 0.0 else 0.0
++	# It goes down at once, for real land comes first, but comes up no faster than an eye can follow.
++	# Where the mirror rests and makes no image, one that comes will come from under the lake.
++	_sunk = maxf(1.0 - _room(glass, smoothstep(0.0, 1.0, _apart)), _sunk - delta / 0.45)
  	var feet := her.position
  	# Her shade goes with her.
  	feet.y += 2.0 * (1.0 - smoothstep(0.0, 0.30, _left(feet)))
-@@ -454,11 +469,14 @@ func follow(glass: Vector3, lift: float, held: float, delta: float) -> void:
+@@ -454,11 +473,14 @@ func follow(glass: Vector3, lift: float, held: float, delta: float) -> void:
  		material.set_shader_parameter("to_pane", Projection(pane))
  		material.set_shader_parameter("ice_time", _time)
  		material.set_shader_parameter("held", held)
 +		material.set_shader_parameter("apart", smoothstep(0.0, 1.0, _apart))
-+		material.set_shader_parameter("sunk", sunk)
++		material.set_shader_parameter("sunk", smoothstep(0.0, 1.0, _sunk))
  		material.set_shader_parameter("wave", _wave)
  		material.set_shader_parameter("tap", _tap)
  		material.set_shader_parameter("figure", Vector4(feet.x, feet.y, feet.z, 0.8 * HER))
@@ -417,13 +421,14 @@ index 59a6836..45e3868 100644
  	_image.set_shader_parameter("over_x", sin(glass.z) * sin(glass.z))
  	_door_image.set_shader_parameter("over_x", sin(glass.z) * sin(glass.z))
  	_land_image.set_shader_parameter("over_x", sin(glass.z) * sin(glass.z))
-@@ -484,11 +502,37 @@ func follow(glass: Vector3, lift: float, held: float, delta: float) -> void:
+@@ -484,11 +506,38 @@ func follow(glass: Vector3, lift: float, held: float, delta: float) -> void:
  		_falls[index].global_position = middle + Vector3(-0.6, 5.0, -0.2) - (sight * 4.0 if index == 2 else Vector3.ZERO)
  
  
-+## How well the images have room beside the real land, from 0 to 1. For one piece of gold at a time:
++## How well the images have room beside the real land, from 0 to 1. While the mirror moves (`moves`)
++## it also counts how much of them the land takes. For one piece of gold at a time:
 +## with more of them each would need its own.
-+func _room(glass: Vector3) -> float:
++func _room(glass: Vector3, moves: float) -> float:
 +	const STEPS := 6
 +	var room := 0.0
 +	var all := 0.0
@@ -442,7 +447,7 @@ index 59a6836..45e3868 100644
 +				free = free and off.max(Vector2.ZERO).length() > 0.25
 +			if free:
 +				room += 1.0 / (STEPS * STEPS)
-+	return smoothstep(0.08, 0.70, room / maxf(all, 0.01)) * smoothstep(0.0, 0.5, room)
++	return smoothstep(0.0, 0.5, room) * lerpf(1.0, smoothstep(0.08, 0.70, room / maxf(all, 0.01)), moves)
 +
 +
  ## The water by the ice comes after it: it is left behind, goes a little too far, and rests.
@@ -455,7 +460,7 @@ index 59a6836..45e3868 100644
  	_was = glass
  	_drag += Vector2(moved.dot(StoneRule.along(glass.z)), wrapf(glass.z - _was.z, -PI, PI) * 0.75)
  	_drag_goes += (-_drag * 26.0 - _drag_goes * 5.6) * minf(delta, 0.05)
-@@ -558,7 +602,7 @@ func _land(at: Vector2) -> Color:
+@@ -558,7 +607,7 @@ func _land(at: Vector2) -> Color:
  ## Lights what she can walk to with a wave that starts at `from`, warm, or `pale` as a door.
  func light_way(cells: Dictionary, from: Vector2, pale := false) -> void:
  	mark(cells)
@@ -502,7 +507,7 @@ index 580d395..5849b5a 100644
  var _enters := false
  var _gone := INF
 diff --git a/stones/set.gdshaderinc b/stones/set.gdshaderinc
-index 3a45dca..6297ed8 100644
+index 3a45dca..dd78d57 100644
 --- a/stones/set.gdshaderinc
 +++ b/stones/set.gdshaderinc
 @@ -36,6 +36,8 @@ varying vec3 here;
@@ -588,7 +593,7 @@ index 3a45dca..6297ed8 100644
 +		if (apart > 0.0) {
 +			// Where real land leaves it little room an image goes down into the lake, level and whole, and
 +			// comes up again, so that it never pops and never sags.
-+			world.y -= 0.36 * sunk;
++			world.y -= 0.44 * sunk;
 +		}
  		// Beside real land the snow reaches over to it, and goes in under the snow there.
  		vec2 to = vec2(stone_near(world.xz + vec2(0.15, 0.0)) - stone_near(world.xz - vec2(0.15, 0.0)), stone_near(world.xz + vec2(0.0, 0.15)) - stone_near(world.xz - vec2(0.0, 0.15))) / 0.30;

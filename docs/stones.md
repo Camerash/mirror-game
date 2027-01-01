@@ -95,9 +95,9 @@ clip, two faults to repair before the choice; the looks are shown again with bot
   behind it is not seen in it, but for her and the snow at her feet.
 - "the existing structure just goes through the reflection". Now what is real comes first: while
   the mirror moves, the gold keeps a channel of water round the real land. Where that leaves it little
-  room, it goes down into the lake, level and whole, and comes up again. When the mirror rests it
-  closes up, and where the two are one path its snow lies over the edge of the real bank (`apart`,
-  `in_reach`, `sunk`, `over`). The image of a fir or a door near a real thing shrinks as a whole.
+  room, it goes down into the lake, level and whole, and comes up again, no faster than an eye
+  can follow. When the mirror rests it closes up, and where the two are one path its snow lies over
+  the edge of the real bank (`apart`, `in_reach`, `sunk`, `over`). The image of a fir or a door near a real thing shrinks as a whole.
   Where the ice itself goes through a real thing, a thin light runs along. To build: `sunk` is one
   number for all the gold, and each piece of it needs its own.
 
