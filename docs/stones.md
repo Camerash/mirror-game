@@ -78,6 +78,12 @@ owner has answered.
 - Where only the reach ends, the gold melts into the morning water. Real shores stay solid.
 - She raises her red mitten, follows the mirror with it and lowers it calmly.
 
+An agent that had not made it said "hold" for a pointed light beside the gold; that is
+changed, and so are her quick turn and the flat look of the empty ice. It has not looked
+again. Both tests pass with the patch. What it still named: from behind, her raised hand
+looks a little like a wave; while the mirror turns, two gold shapes in the ice do not meet;
+her feet hang over the gap as she steps in. Not known: the speed on a phone.
+
 Staying on the gold would stay allowed, but a puzzle would need it once at most. Stage 9
 still needs it in three of four moves; its puzzle would be made again after the answer.
 
@@ -182,7 +188,8 @@ intuitive". There are no words. All of this is a proposal until the owner has pl
   copies for small pictures: with them the cut edges of the gold get teeth.
 - Water, snowfall, her steps, her figure and her motion are the bridge's.
 - Checks: `tests/stones_rule_tests.gd` (the rule, every stage solved by a search) and
-  `tests/stones_play_tests.gd` (the stages played with a finger, falls, undo, pushes).
+  `tests/stones_play_tests.gd` (the stages played with a finger, falls, undo, pushes). Run both with
+  `--headless --fixed-fps 20`: the second counts pictures, and at 60 it fails for no reason.
 
 ## Checked, and not
 
