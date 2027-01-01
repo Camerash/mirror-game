@@ -80,14 +80,14 @@ What the owner said to them:
 - The light on the water: the one in the game now, because it is quieter.
 - Her raised hand: nothing said.
 
-Looks shown after that, for the owner to choose from:
+Looks shown after that, for the owner to choose from, and the answer of 2027-01-01:
 
-- Edge of the gold where only the mirror ends (`edge_kind`): A layers of snow whose foot goes
-  into the water (proposed), B only the last finger's width fades, C cut by ice.
-- How far the light shows (`reach_kind`, 0 to 2 in the file): 1 it follows the land, as now;
-  2 always as far as the mirror sees, which is three places to each side (proposed); 3 across
-  the whole lake. 3 is only true if the mirror reflected at any distance, which is a change of
-  the rule.
+- Edge of the gold where only the mirror ends (`edge_kind`): A layers of snow, B only the last
+  finger's width fades, C cut by ice. "I think it's fine. I would prefer the B, but I do think we
+  have potential to be better. Please ask around agents." Four agents gave ideas; see below.
+- How far the light shows (`reach_kind`, 0 to 2 in the file): 1 it follows the land, as now; 2
+  always the same length; 3 across the whole lake. "It's either 1 or 3. It's not gonna be 2 for
+  sure." OPEN: the owner may want to play the stage before choosing.
 
 The owner (2027-01-01): "These mock-ups are really nice. Let me think about it." Then, on the
 clip, two faults to repair before the choice; the looks are shown again with both repaired:
@@ -107,6 +107,27 @@ clip, two faults to repair before the choice; the looks are shown again with bot
 An idea the owner wants kept for later: the mirror as a portal to a whole mirrored world, where the
 ice shows also what does not come out of it. It was the fault above, made on purpose. To see it:
 `git show b037b4a:docs/trials/stage9_looks.patch` (`picture()` in `stones/ice.gdshaderinc`).
+
+**The better edge: what the agents found** (2027-01-01; an art director's, a naturalist's, a player's
+and a shader artist's view, asked apart). All four named the same two things that hold B back:
+
+- Top and side have one tone, so the outline is lost where it is read: at the lip. Keep the lip
+  clear and lose the foot, not the other way round.
+- The lake's lines turned along the cut as round a shore, and that says "the land ends here". Now
+  they do not turn there: they run on for about half a place along the land that the mirror does
+  not see, and fade (`beyond_cut` in `stones/lake.gdshaderinc`). They must stay short: longer,
+  they looked like loose hooks, and the owner does not want land shown that is not reflected.
+
+Two looks came out of it, shown beside B:
+
+- D, pale lip (`edge_kind` 4, proposed): a clear cream lip, and under it an amber side that turns
+  into the violet of the water until it cannot be told from it. An independent reviewer put it
+  first: "keeps B's fade and adds a clear outline".
+- E, hanging snow (`edge_kind` 5): the snow hangs over a little, and the side under it is in
+  shade. The clearest from far off; more like a solid slab.
+- Tried and dropped: snow that slopes down under the water (a cushion), a crisp amber side with
+  only its reflection fading ("caramel"), a red line like a dried wash (bacon), and a real
+  overhang in the mesh (it got table legs at its corners).
 
 No look is chosen yet. The boards: [the edges](art/mockups/gold_edges.jpg), [the light](art/mockups/light_reach.jpg).
 How they were made: `docs/art/mockups.md`.

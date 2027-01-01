@@ -17,6 +17,11 @@ show. No image generator is used.
 3. **Three looks that are truly different**, and the present game as the first picture. Each
    look needs one idea that can be said in a few words ("layers of snow", "thin fade", "cut by
    ice"). Three strengths of one idea are not three looks.
+   **When the owner says "better", ask agents for ideas** before you draw more of your own: three or
+   four at the same time, each with another view (art director, naturalist, player, shader artist),
+   the same short brief (the rule, the pictures, the owner's words, the refused list, what can be
+   built) and "three ideas, best first". What all of them name alone is the real fault. Build
+   the best three, drop what looks wrong in the engine, and let another agent judge the rest.
 4. **Work in a copy.** The game does not change until the owner has picked.
 5. **Make the looks as switches in one shader**, not as three copies. Then everything else is
    the same in all pictures, and one script takes them all at the same moment.
@@ -73,10 +78,13 @@ the chosen look is in the game. The clip is not for Git.
 
 - **Colour a thing that goes into the water with the water's own colour.** The foot of the gold
   calls `lake()` for the spot where it stands. A colour chosen by hand gave a pale band there.
-- **Fade the foot, keep the top edge.** The outline is read at the top. A thin bright line along
+- **Keep the lip, lose the foot.** The outline is read at the top. A thin bright line along
   the fold (`exp(-pow((fold - 0.055) * 50.0, 2.0))`) makes it finer than any fade does.
 - **A cut by ice has to look like the ice beside it:** dark and blue, clear at the foot, with few
   thin cracks. The first try was pale with a strong pattern and looked like marble.
+- **The water has to agree with the edge.** Lines that turn round a cut make a shore of it.
+- **Draw a fine line for each dot, not for each corner of the mesh.** The height map gives how far a
+  point is below the top (`below`); `fold`, which runs between the corners, made the line jagged.
 - **Uneven edges come from the noise that the game already has**, in wide, low waves. Strong noise
   on an edge looks torn.
 - **Quiet light is a low, even strength with soft ends**, and more only by the land. Judge it

@@ -164,7 +164,7 @@ index f9a9765..e037c6b 100644
  const bool mirrored = true;
  #include "res://stones/set.gdshaderinc"
 diff --git a/stones/lake.gdshaderinc b/stones/lake.gdshaderinc
-index 19c6cbb..a8017d9 100644
+index 19c6cbb..07157cc 100644
 --- a/stones/lake.gdshaderinc
 +++ b/stones/lake.gdshaderinc
 @@ -35,21 +35,40 @@ float from_land(vec2 p) {
@@ -214,7 +214,7 @@ index 19c6cbb..a8017d9 100644
  	float far = max(shore, 0.0);
  	float loose = smoothstep(0.05, 1.3, far);
  	float f = 4.6 * log(1.0 + far * 2.6) * (1.0 - 0.30 * loose) + turns * (0.09 + 1.15 * loose) - t * 0.13;
-@@ -60,14 +79,36 @@ vec4 lines_at(vec3 spot, vec3 at, float t, float shore, float day) {
+@@ -60,14 +79,42 @@ vec4 lines_at(vec3 spot, vec3 at, float t, float shore, float day) {
  	float off = abs(fract(f) - 0.5), held_steep = clamp(steep, 0.35, 40.0);
  	float dot_ = clamp(length(d) / held_steep, 0.0005, 0.08);
  	// One brush: broad here, a hair there, and gone for a while.
@@ -245,6 +245,12 @@ index 19c6cbb..a8017d9 100644
 +	return ends * up_to_cut(at) * smoothstep(0.50, 0.0, from_land(behind_glass(spot).xz)) * smoothstep(-0.02, 0.05, from_land(spot.xz)) * step(0.0, at.z);
 +}
 +
++// How much it is only the mirror that ends here, and how far past its line this is.
++vec2 beyond_cut(vec3 at) {
++	vec3 in_ = vec3(clamp(at.x, -0.80, 0.80), at.y, at.z);
++	return vec2(smoothstep(0.85, 0.30, from_land(behind_glass((inverse(to_pane) * vec4(in_, 1.0)).xyz).xz)) * smoothstep(0.0, 0.10, at.z), abs(at.x) - 0.94);
++}
++
 +vec2 runs_at(vec2 p, float slow) {
 +	vec2 run = vec2(dot(p, vec2(0.7071, -0.7071)), dot(p, vec2(0.7071)));
 +	run.y += (texture(noises, run * vec2(0.075, 0.05) + 0.2).w - 0.5) * 1.5 + (slow - 0.5) * 1.2;
@@ -254,7 +260,7 @@ index 19c6cbb..a8017d9 100644
  // `gold`: how much of an image shows in the water here.
  vec3 lake(vec3 seen, vec3 at, vec3 spot, vec2 run, float gold, float t, vec3 pale) {
  	vec2 shore = from_shores(spot, at);
-@@ -77,25 +118,42 @@ vec3 lake(vec3 seen, vec3 at, vec3 spot, vec2 run, float gold, float t, vec3 pal
+@@ -77,25 +124,63 @@ vec3 lake(vec3 seen, vec3 at, vec3 spot, vec2 run, float gold, float t, vec3 pal
  	float drifts = (textureLod(noises, q * 0.11 + vec2(t * 0.005, -t * 0.003), 0.0).x - 0.5) * 0.85 + (textureLod(noises, q * 0.31 - t * 0.005, 0.0).z - 0.5) * 0.26;
  	float near = exp(-max(shore.y, 0.0) * 1.65);
  	float day = smoothstep(-0.38, 0.46, looks(at, 1.0) + drifts + 0.16 * near - 0.08) * clamp(0.17 * smoothstep(2.4, 0.8, shore.y) + 0.93 * near, 0.0, 1.0);
@@ -274,20 +280,41 @@ index 19c6cbb..a8017d9 100644
 -	vec4 one = lines_at(spot, at, t, shore.x, max(day, light * 0.9));
 -	float open_ = smoothstep(-0.02, 0.05, shore.x) * (1.0 - 0.6 * gold);
 +	float glows = wave.w * exp(-comes * comes * (comes > 0.0 ? 5.0 : 0.9)) * exp(-max(shore.x, 0.0) * 1.5);
-+	vec4 one = lines_at(spot, at, t, shore.x, max(day, glows * 0.9));
++	float ring = shore.x, left_ = 1.0, runs_on = 0.0;
++	if (edge_kind > 3.5) {
++		// Where only the mirror ends the lake finds no shore: its lines do not turn there. They run on a
++		// little along the land that the mirror does not see, and are lost.
++		vec2 cut_ = beyond_cut(at);
++		float land_ = from_land(behind_glass(spot).xz), past = cut_.y, mine = cut_.x * smoothstep(-0.55, -0.05, past);
++		ring = mix(ring, soft_min(from_land(spot.xz), max(land_, 0.05), 0.30), mine * smoothstep(1.25, 0.95, past));
++		left_ = mix(1.0, smoothstep(0.46, 0.02, past) + smoothstep(1.25, 1.70, past), mine) * mix(1.0, smoothstep(0.09, 0.20, max(land_, 1.0 - mine)), mine);
++		runs_on = cut_.x * smoothstep(-0.10, 0.10, past) * smoothstep(0.50, 0.20, past) * smoothstep(0.90, 0.35, land_);
++		// The morning lies a little over the line.
++		float over_ = cut_.x * smoothstep(0.40, -0.10, land_);
++		day = max(day, over_ * exp(-max(past, 0.0) * max(past, 0.0) * 11.0) * clamp(0.60 + 1.1 * drifts, 0.0, 0.80));
++		day = max(day, mine * smoothstep(0.60, 0.05, past) * smoothstep(0.02, 0.10, land_) * exp(-max(land_, 0.0) * 2.2) * 0.55);
++	}
++	vec4 one = lines_at(spot, at, t, ring, max(max(day, glows * 0.9), runs_on * 0.85));
++	one.xyz *= left_;
 +	float end = 0.0;
-+	if (edge_kind > 0.5) {
++	if (edge_kind > 0.5 && edge_kind < 3.5) {
 +		end = melts(at, spot, t) * (edge_kind > 2.5 ? 0.22 : 0.42);
 +	}
 +	// Lines follow shores, and here is none.
 +	one.xyz *= 1.0 - 0.45 * end;
 +	day = max(day, end);
 +	float open_ = mix(smoothstep(-0.02, 0.05, shore.x) * (1.0 - 0.6 * gold), 1.0, end);
++	if (edge_kind > 3.5) {
++		// Up to the foot of the cut, which stands a little inside its line.
++		vec2 cut_ = beyond_cut(at);
++		open_ = max(open_, cut_.x * smoothstep(-0.30, -0.16, cut_.y) * smoothstep(0.6, 0.2, cut_.y) * 0.9);
++	}
  	float much = day * open_, dusk = one.w * open_ * (1.0 - day);
  	// Light wanders over them.
 -	float gleam = pow(smoothstep(0.40, 0.80, textureLod(noises, spot.xz * 0.15 + vec2(t * 0.022, t * 0.014), 0.0).x), 1.6);
 +	vec2 wanders = mix(spot.xz, behind_glass(spot).xz, step(0.0, at.z) * step(0.5, twin(at, spot.xz)));
 +	float gleam = pow(smoothstep(0.40, 0.80, textureLod(noises, wanders * 0.15 + vec2(t * 0.022, t * 0.014), 0.0).x), 1.6);
++	seen += vec3(1.0, 0.76, 0.56) * one.x * runs_on * open_ * (1.0 - day) * 0.46;
  	// At dusk they are only a breath of the sky.
  	seen *= 1.0 - 0.10 * one.z * dusk;
  	seen += pale * (one.x * (0.16 + 0.34 * gleam) + 0.03 * one.y) * dusk;
@@ -507,7 +534,7 @@ index 580d395..5849b5a 100644
  var _enters := false
  var _gone := INF
 diff --git a/stones/set.gdshaderinc b/stones/set.gdshaderinc
-index 095034b..2e33423 100644
+index 095034b..a894a2e 100644
 --- a/stones/set.gdshaderinc
 +++ b/stones/set.gdshaderinc
 @@ -36,6 +36,8 @@ varying vec3 here;
@@ -570,7 +597,7 @@ index 095034b..2e33423 100644
  }
  
  float pressed(vec2 q) {
-@@ -141,13 +162,14 @@ void vertex() {
+@@ -141,17 +162,20 @@ void vertex() {
  	fold = 0.0;
  	left = 1.0;
  	under_real = 0.0;
@@ -586,7 +613,31 @@ index 095034b..2e33423 100644
  		behind = at.z;
  		if (left < in_shore(at.xz, back_) + MEET) {
  			float in_ = in_both(at.xz, back_);
-@@ -175,16 +197,24 @@ void vertex() {
+-			float past = BEND - in_;
++			// The new looks keep a crisp lip.
++			float bend_ = edge_kind > 3.5 ? 0.045 : BEND;
++			float past = bend_ - in_;
+ 			// Its own shore stays as it is.
+ 			float cuts = smoothstep(0.004, 0.045, in_shore(at.xz, back_) - in_);
+ 			if (past > 0.0 && cuts > 0.0) {
+@@ -159,8 +183,8 @@ void vertex() {
+ 				vec2 g = vec2(in_both(at.xz + vec2(NEAR_, 0.0), back_) - in_both(at.xz - vec2(NEAR_, 0.0), back_), in_both(at.xz + vec2(0.0, NEAR_), back_) - in_both(at.xz - vec2(0.0, NEAR_), back_)) / (2.0 * NEAR_);
+ 				float steep = max(length(g), 0.35);
+ 				vec2 out_ = -g / steep;
+-				float drop = past < BEND ? BEND - sqrt(BEND * BEND - past * past) : past;
+-				at.xz -= out_ * cuts * (min(max(-in_, 0.0) / steep, 0.6) + 0.030 * smoothstep(0.11, 0.15, drop));
++				float drop = past < bend_ ? bend_ - sqrt(bend_ * bend_ - past * past) : past;
++				at.xz -= out_ * cuts * (min(max(-in_, 0.0) / steep, 0.6) + (edge_kind > 4.5 ? 0.055 : 0.030) * smoothstep(0.11, 0.15, drop));
+ 				if (in_both(at.xz - out_ * 0.10, back_) < 0.03) {
+ 					drop = 1.0;
+ 				}
+@@ -170,21 +194,29 @@ void vertex() {
+ 				if (top_ < at.y) {
+ 					at.y = top_;
+ 					fold = drop;
+-					way = normalize(mix(way, (back_ * vec4(out_.x, 0.0, out_.y, 0.0)).xyz, clamp(past / BEND, 0.0, 1.0)));
++					way = normalize(mix(way, (back_ * vec4(out_.x, 0.0, out_.y, 0.0)).xyz, clamp(past / bend_, 0.0, 1.0)));
+ 				}
  				world = (back_ * vec4(at, 1.0)).xyz;
  			}
  		}
@@ -614,7 +665,7 @@ index 095034b..2e33423 100644
  		VERTEX = (inverse(MODEL_MATRIX) * vec4(world, 1.0)).xyz;
  	}
  #endif
-@@ -201,7 +231,7 @@ void fragment() {
+@@ -201,7 +233,7 @@ void fragment() {
  #ifdef LAND
  	if (mirrored) {
  		cut = left;
@@ -623,7 +674,12 @@ index 095034b..2e33423 100644
  			discard;
  		}
  	}
-@@ -321,7 +351,42 @@ void fragment() {
+@@ -317,11 +349,76 @@ void fragment() {
+ 	if (mirrored) {
+ 		vec3 rock = mix(vec3(0.105, 0.046, 0.016), vec3(0.330, 0.165, 0.062), smoothstep(0.2, 0.8, noise31(vec3(world.x * 2.0, world.y * 26.0, world.z * 2.0)))) * (0.55 + 0.75 * max(dot(up, sun), 0.0));
+ 		rock *= smoothstep(water - 0.02, water + 0.10, world.y) * 0.75 + 0.25;
++		vec3 top_ = seen;
+ 		seen = mix(rock, seen * mix(1.0, 0.80, smoothstep(0.0, 0.09, fold)), bent);
  		if (dot(up, eye) < -0.30 && dot(cross(dFdx(world), dFdy(world)), up) * dot(cross(dFdx(world), dFdy(world)), eye) < 0.0) {
  			seen = vec3(0.10, 0.045, 0.016);
  		}
@@ -652,6 +708,35 @@ index 095034b..2e33423 100644
 +				vec3 thin = mix(vec3(1.00, 0.700, 0.440), vec3(1.10, 0.820, 0.540), high);
 +				seen = mix(seen, thin, goes * 0.62 * (1.0 - face));
 +				seen = mix(seen, mix(foot, thin * 0.92, smoothstep(0.05, 1.0, high)), face);
++			} else if (edge_kind > 3.5) {
++				// The side that the mirror made: it looks along the glass.
++				float window = in_window(at.xz);
++				float made = smoothstep(0.105, 0.080, window) * smoothstep(0.0, 0.05, at.z);
++				float snowy = clamp(white.x * 1.4 - 0.2, 0.0, 1.0);
++				// How far this point is below the top of the snow: from the map, as the mesh is too coarse for a clean line.
++				float below = mix(-0.05, 0.20, textureLod(land, (from.xz - land_at.xy) / land_at.zw, 0.0).g) - world.y - 0.44 * sunk * step(0.001, apart);
++				below = mix(below, fold, over);
++				float fine = max(fwidth(below), 0.004);
++				float in_top = smoothstep(0.35, 0.65, snowy) * at_cut;
++				// What dresses the cut belongs to the mirror: it stays while the land runs through.
++				float hand = smoothstep(0.30, 0.62, texture(noises, vec2(at.z * 0.22 + at.x * 0.5, 0.13)).x);
++				vec3 dawn_ = vec3(0.265, 0.155, 0.185);
++				if (edge_kind < 4.5) {
++					// A drawing that goes on: a clear lip, and a side that is lost by its tone alone.
++					vec3 side_ = mix(dawn_, vec3(0.700, 0.365, 0.130), smoothstep(0.10, 0.95, high));
++					top_ = mix(top_, vec3(1.02, 0.80, 0.50), smoothstep(0.17, 0.0, window) * in_top * 0.40);
++					top_ = mix(top_, vec3(1.12, 0.915, 0.615), smoothstep(0.050, 0.028, window) * in_top * (0.50 + 0.28 * hand));
++					seen = mix(seen, mix(side_, top_, smoothstep(0.046 + fine, 0.046 - fine, below) * smoothstep(0.35, 0.65, snowy)), made);
++					seen = mix(seen, top_, (1.0 - made) * in_top * smoothstep(0.060, 0.045, fold));
++				} else {
++					// The snow hangs over a little, pale and round, and under it is shade.
++					vec3 side_ = mix(dawn_, vec3(0.215, 0.090, 0.072), smoothstep(0.10, 0.62, high));
++					float hangs = 0.098 + 0.030 * (hand - 0.5);
++					top_ = mix(top_, vec3(1.04, 0.80, 0.49), smoothstep(0.12, 0.0, window) * in_top * 0.45);
++					top_ *= mix(vec3(1.0), vec3(0.90, 0.74, 0.66), smoothstep(0.040, 0.10, below));
++					seen = mix(seen, mix(side_, top_, smoothstep(hangs + fine, hangs - fine, below) * smoothstep(0.35, 0.65, snowy)), made);
++					seen = mix(seen, top_, (1.0 - made) * in_top * smoothstep(0.060, 0.045, fold));
++				}
 +			} else {
 +				// Cut by the ice: a clean, clear face, with a bright line along its edges.
 +				vec2 on_face = vec2((world.x + world.z) * 0.42, world.y * 0.75);
@@ -667,7 +752,7 @@ index 095034b..2e33423 100644
  	}
  	float hers_ = texture(reaches, (world.xz - cells_at.xy) / cells_at.zw).r;
  	float lights = wave_at(world) * smoothstep(0.3, 0.7, hers_);
-@@ -337,6 +402,11 @@ void fragment() {
+@@ -337,6 +434,11 @@ void fragment() {
  	}
  	float lights = 0.0;
  #endif
@@ -679,6 +764,25 @@ index 095034b..2e33423 100644
  #ifdef DOOR
  	// The light in it lies on the sides of the way through, and runs out through its lines
  	// as a wave on the lake does: hardly at all, until somebody stands before it.
+diff --git a/stones/water.gdshader b/stones/water.gdshader
+index e106688..6d67cdb 100644
+--- a/stones/water.gdshader
++++ b/stones/water.gdshader
+@@ -66,7 +66,13 @@ void fragment() {
+ 		image += texture(reflection, uv + bend * (1.0 + k * 0.25) + vec2(float(i & 1) * 0.0020 - 0.0010, k * 0.0036)) * (0.25 - 0.045 * abs(k));
+ 	}
+ 	image /= 1.94;
+-	vec3 seen = mix(dusk, image.rgb * mix(vec3(0.22, 0.24, 0.28), vec3(0.30, 0.235, 0.17), smoothstep(0.02, 0.25, image.r - image.b)) + dusk * 0.25, clamp(image.a, 0.0, 1.0) * 0.88);
++	vec3 takes_ = mix(vec3(0.22, 0.24, 0.28), vec3(0.30, 0.235, 0.17), smoothstep(0.02, 0.25, image.r - image.b));
++	if (edge_kind > 3.5) {
++		vec2 cut_ = beyond_cut(at);
++		float by_cut = cut_.x * smoothstep(-0.10, 0.0, cut_.y) * smoothstep(0.50, 0.05, cut_.y);
++		image.a *= 1.0 - (edge_kind < 4.5 ? 0.75 : 0.5) * by_cut;
++	}
++	vec3 seen = mix(dusk, image.rgb * takes_ + dusk * 0.25, clamp(image.a, 0.0, 1.0) * 0.88);
+ 
+ 	seen = lake(seen, at, world, run, image.a * smoothstep(0.02, 0.25, image.r - image.b), t, far_mist);
+ 
 diff --git a/world/her_motion.gd b/world/her_motion.gd
 index 14e0798..3e9d03e 100644
 --- a/world/her_motion.gd

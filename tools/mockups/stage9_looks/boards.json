@@ -1,9 +1,7 @@
 [
-  {"file": "gold_edges.jpg", "columns": 2, "width": 760, "crop": [150, 935, 630, 1415], "quality": 88, "pictures": [
-    ["e0/a.png", "In the game now"], ["e1/a.png", "A  Layers of snow"],
-    ["e2/a.png", "B  Thin fade"], ["e3/a.png", "C  Cut by ice"]]},
+  {"file": "gold_edges.jpg", "columns": 1, "width": 1000, "crop": [120, 1090, 660, 1425], "quality": 86, "pictures": [
+    ["e2/a.png", "B  Thin fade"], ["e4/a.png", "D  Pale lip"], ["e5/a.png", "E  Hanging snow"]]},
   {"file": "light_reach.jpg", "columns": 2, "width": 760, "crop": [0, 770, 1170, 1694], "quality": 86, "pictures": [
     ["r0n/a.png", "1  Follows the land (now)"], ["r0f/a.png", ""],
-    ["r1n/a.png", "2  Always the same length"], ["r1f/a.png", ""],
     ["r2n/a.png", "3  Across the whole lake"], ["r2f/a.png", ""]]}
 ]

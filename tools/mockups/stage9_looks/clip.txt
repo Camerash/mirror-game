@@ -1,9 +1,8 @@
-# The light's reach: the mirror goes all the way round, away from the land, past the island with the
-# door, to it, and back. Here faults in the movement show. SIZE=small EVERY=1, names c0 c1 c2.
-c0 | edge_kind=1,reach_kind=0 | skip wait:40 slide:1,2,30 wait:50 film wait:8 slide:-2,0,46 wait:8 slide:0,-2,46 wait:10 slide:1,0,30 wait:24 slide:1,2,50 wait:16
-c1 | edge_kind=1,reach_kind=1 | skip wait:40 slide:1,2,30 wait:50 film wait:8 slide:-2,0,46 wait:8 slide:0,-2,46 wait:10 slide:1,0,30 wait:24 slide:1,2,50 wait:16
-c2 | edge_kind=1,reach_kind=2 | skip wait:40 slide:1,2,30 wait:50 film wait:8 slide:-2,0,46 wait:8 slide:0,-2,46 wait:10 slide:1,0,30 wait:24 slide:1,2,50 wait:16
-# The gold's edge: it comes up beside the island, joins it, and leaves. SIZE=half EVERY=1, names d1 d2 d3.
-d1 | edge_kind=1,reach_kind=1 | skip wait:40 slide:-1,2,30 wait:30 slide:0,-2,30 wait:30 film wait:4 slide:1,0,30 wait:20 slide:1,2,46 wait:14
-d2 | edge_kind=2,reach_kind=1 | skip wait:40 slide:-1,2,30 wait:30 slide:0,-2,30 wait:30 film wait:4 slide:1,0,30 wait:20 slide:1,2,46 wait:14
-d3 | edge_kind=3,reach_kind=1 | skip wait:40 slide:-1,2,30 wait:30 slide:0,-2,30 wait:30 film wait:4 slide:1,0,30 wait:20 slide:1,2,46 wait:14
+# The light: the mirror goes all the way round, away from the land, past the island with the
+# door, to it, and back. Here faults in the movement show. SIZE=small EVERY=1, names c0 c2.
+c0 | edge_kind=4,reach_kind=0 | skip wait:40 slide:1,2,30 wait:50 film wait:8 slide:-2,0,46 wait:8 slide:0,-2,46 wait:10 slide:1,0,30 wait:24 slide:1,2,50 wait:16
+c2 | edge_kind=4,reach_kind=2 | skip wait:40 slide:1,2,30 wait:50 film wait:8 slide:-2,0,46 wait:8 slide:0,-2,46 wait:10 slide:1,0,30 wait:24 slide:1,2,50 wait:16
+# The gold's edge: the land runs through it, then beside the island and past it. SIZE=half EVERY=1, names d2 d4 d5.
+d2 | edge_kind=2,reach_kind=0 | skip wait:40 slide:0,3,48 wait:40 film wait:8 slide:0,-1,44 wait:14 slide:-1,-1,46 wait:12 slide:0,-1,32 wait:8 slide:1,0,36 wait:12
+d4 | edge_kind=4,reach_kind=0 | skip wait:40 slide:0,3,48 wait:40 film wait:8 slide:0,-1,44 wait:14 slide:-1,-1,46 wait:12 slide:0,-1,32 wait:8 slide:1,0,36 wait:12
+d5 | edge_kind=5,reach_kind=0 | skip wait:40 slide:0,3,48 wait:40 film wait:8 slide:0,-1,44 wait:14 slide:-1,-1,46 wait:12 slide:0,-1,32 wait:8 slide:1,0,36 wait:12
