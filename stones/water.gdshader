@@ -60,11 +60,12 @@ void fragment() {
 	vec2 uv = vec2(SCREEN_UV.x, 1.0 - SCREEN_UV.y);
 	vec2 bend = slope * vec2(0.005, 0.012) + vec2(0.0, ripples * 0.014);
 	vec4 image = vec4(0.0);
-	float grain = fract(52.983 * fract(dot(FRAGCOORD.xy, vec2(0.06711, 0.00584)))) - 0.5;
-	for (int i = -3; i <= 3; i++) {
-		image += texture(reflection, uv + bend * (1.0 + float(i) * 0.25) + vec2(float(i & 1) * 0.0020 - 0.0010, (float(i) + grain) * 0.0036)) * (0.25 - 0.045 * abs(float(i)));
+	// Each place between two looks has the same small share of them, so no grain is needed.
+	for (int i = -5; i <= 5; i++) {
+		float k = float(i) * 0.6;
+		image += texture(reflection, uv + bend * (1.0 + k * 0.25) + vec2(float(i & 1) * 0.0020 - 0.0010, k * 0.0036)) * (0.25 - 0.045 * abs(k));
 	}
-	image /= 1.21;
+	image /= 1.94;
 	vec3 seen = mix(dusk, image.rgb * mix(vec3(0.22, 0.24, 0.28), vec3(0.30, 0.235, 0.17), smoothstep(0.02, 0.25, image.r - image.b)) + dusk * 0.25, clamp(image.a, 0.0, 1.0) * 0.88);
 
 	seen = lake(seen, at, world, run, image.a * smoothstep(0.02, 0.25, image.r - image.b), t, far_mist);

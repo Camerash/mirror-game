@@ -178,6 +178,9 @@ intuitive". There are no words. All of this is a proposal until the owner has pl
   and a film of the whole stage looked at. An agent that had not made it said "hold": she
   broke into grey scraps in the door, the wave went over the lake as rings like a sonar, the
   lines made points at the corners of the gold, the mirror jumped when it was taken. All four
-  were changed after that.
+  were changed; on a second look it said "show it", and a mesh in the water and her last foot
+  were put right after that. What it still named: one line beside the gold runs rather
+  straight, one sharp turn of a line, a lump of snow by the door. The bridge, which shares
+  her shader, draws its first picture exactly as before.
 - Not known: how it feels in the hand, and its speed on a real phone or Mac. The container
   draws without a graphics chip.

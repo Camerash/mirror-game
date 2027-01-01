@@ -446,6 +446,8 @@ func follow(glass: Vector3, lift: float, held: float, delta: float) -> void:
 	var feet := her.position
 	# Her shade goes with her.
 	feet.y += 2.0 * (1.0 - smoothstep(0.0, 0.30, _left(feet)))
+	if _takes:
+		take_her(true)
 	var on_gold: bool = rule.stones.get(cell_of(feet), true) != false and carried(feet)
 	_lit = move_toward(_lit, 1.0 if on_gold else 0.0, delta / 0.28)
 	for material: ShaderMaterial in _all():
@@ -497,8 +499,10 @@ func _trail(glass: Vector3, delta: float) -> void:
 func take_her(takes: bool) -> void:
 	_takes = takes
 	var way := StoneRule.out_of(rule.door.z) if takes else Vector2.ZERO
+	# Once most of her is in, the light reaches out for the foot that she still has outside.
+	var after := 0.24 * smoothstep(0.12, -0.10, _left(her.position))
 	for material: ShaderMaterial in _cloth:
-		material.set_shader_parameter("leaves", Vector3(way.x, way.y, way.dot(Vector2(rule.door.x, rule.door.y)) if takes else -1000.0))
+		material.set_shader_parameter("leaves", Vector3(way.x, way.y, way.dot(Vector2(rule.door.x, rule.door.y)) + after if takes else -1000.0))
 
 
 ## How far she is out of the door, while it takes her: 0 or less, and she is gone.
