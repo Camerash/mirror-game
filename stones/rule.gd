@@ -7,8 +7,9 @@ extends RefCounted
 ## - It reflects the real stones straight before it, however far they are.
 ##   Each has its image (gold) as far behind the glass. Where a real stone
 ##   stands already, there is no image.
-## - She stands on real stones and on images. A stone with a tree is full, and so
-##   is its image.
+## - She walks on real stones and on images. A stone with a tree is full, and so
+##   is its image. But she is real: where the mirror brings the image of a tree to her, the
+##   tree gives way, and she stands on its land.
 ## - When the image under her goes, she falls.
 ##
 ## A place is (x, z) in stones. A mirror is Vector3(x, z, angle): with angle 0 it
@@ -19,8 +20,10 @@ extends RefCounted
 const DEEP := 24.0
 const QUARTER := PI * 0.5
 const WAYS: Array[Vector2i] = [Vector2i.RIGHT, Vector2i.DOWN, Vector2i.LEFT, Vector2i.UP]
-## A stone carries her as long as its middle is this near to her, on both axes.
+## At a shore the land carries her as far as this from the middle of its place.
 const HOLDS := 0.36
+## So much room she needs before the ice. When it comes nearer it takes her place.
+const BODY := 0.15
 
 var size := Vector2i.ZERO
 ## Which stage it is, counted from 1: its land has the same number.
@@ -151,11 +154,18 @@ func carries(glass: Vector3, at: Vector2) -> bool:
 	if stones.get(Vector2i(at.round()), true) == false:
 		return true
 	var seen := local(glass, at)
-	if not reflects(Vector2(seen.x, -seen.y), 0.08):
+	if seen.y > -BODY or not reflects(Vector2(seen.x, -seen.y), 0.08):
 		return false
-	for stone: Vector2i in stones:
-		if not stones[stone]:
-			var off := (image_of(glass, stone) - at).abs()
-			if maxf(off.x, off.y) < HOLDS:
-				return true
-	return false
+	return holds(image_of(glass, at))
+
+
+## Whether the land reaches under a point of it. Places beside each other are one bank: it is
+## whole between them, and only ends where there is water.
+func holds(at: Vector2) -> bool:
+	var cell := Vector2i(at.round())
+	if not stones.has(cell):
+		return false
+	var off := at - Vector2(cell)
+	var x := Vector2i(int(signf(off.x)), 0) if absf(off.x) > HOLDS else Vector2i.ZERO
+	var z := Vector2i(0, int(signf(off.y))) if absf(off.y) > HOLDS else Vector2i.ZERO
+	return stones.has(cell + x) and stones.has(cell + z) and stones.has(cell + x + z)

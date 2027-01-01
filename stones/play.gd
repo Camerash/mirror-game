@@ -257,6 +257,7 @@ func _move(at: Vector2) -> void:
 	if not _drag.is_empty():
 		if at.distance_to(_down) > TOUCHES and not _drag["moves"]:
 			_drag["moves"] = true
+			_halt()
 			_slides = false
 			_drag["from"] = glass
 			# It starts from where it stands and catches the finger up, without a jump.
@@ -392,6 +393,7 @@ func turn(way: int) -> void:
 	if away() or _done >= 0.0 or not _swing.is_empty() or not _drag.is_empty():
 		return
 	var before := _now()
+	_halt()
 	_swing = {"from": rests, "to": rests.z + way * StoneRule.QUARTER, "t": 0.0, "before": before}
 	_did["turn"] = true
 	sounds.play("swing", -4.0)
@@ -415,6 +417,16 @@ func walk(to: Vector2i) -> void:
 		turns.append(Vector2(one))
 	_route = _rounded(here, turns)
 	_did["walk"] = true
+
+
+## When the mirror starts to move she goes no farther than to the next place.
+func _halt() -> void:
+	if _route.is_empty() or _enters:
+		return
+	_goal = _next()
+	if not rule.ground(rests).has(_goal):
+		_goal = cell
+	_route = [Vector2(_goal)]
 
 
 ## The cell where a new way begins: the next one that she comes to.
@@ -473,6 +485,7 @@ func restart() -> void:
 	_through_dark(func() -> void:
 		history.clear()
 		_done = -1.0
+		place.forget_steps()
 		_put({"cell": rule.her, "yaw": PI * 0.25, "glass": rule.mirror}))
 
 
@@ -506,9 +519,9 @@ func _put(state: Dictionary) -> void:
 	place.take_her(false)
 	place.her.reset_motion()
 	place.follow(glass, 0.0, 0.0, 0.0)
-	place.her.position = Vector3(cell.x, place.height(Vector2(cell)), cell.y)
+	place.rise()
+	place.her.position = Vector3(cell.x, place.height(Vector2(cell), glass), cell.y)
 	place.her.rotation.y = state["yaw"]
-	place.forget_steps()
 	_know()
 
 
@@ -547,13 +560,17 @@ func _process(delta: float) -> void:
 	_held = lerpf(_held, 1.0 if moves or _slides else _hand.holds, 1.0 - exp(-delta * 9.0))
 	place.clear = lerpf(place.clear, 1.0 if _hidden() else 0.0, 1.0 - exp(-delta * 6.0))
 	_late *= exp(-delta * 13.0)
-	var shown := glass + _hand.nudge - _late
-	place.follow(shown, _lift + LIFTS * _hand.holds * 0.6, _held, delta)
+	place.follow(shown(), _lift + LIFTS * _hand.holds * 0.6, _held, delta)
 	_end(delta)
 	_teach(delta)
 	_undo.disabled = history.is_empty() or away()
 	_left.disabled = away() or _done >= 0.0
 	_right.disabled = _left.disabled
+
+
+## The mirror as the picture has it: a little behind the finger that has just taken it.
+func shown() -> Vector3:
+	return glass + _hand.nudge - _late
 
 
 func _mirror(delta: float) -> void:
@@ -590,7 +607,6 @@ func _meet(moved: bool) -> void:
 	var fresh := false
 	var from := Vector2(cell)
 	if moved and _fall.is_empty():
-		place.forget_steps()
 		for one: Vector2i in free:
 			if rule.stones.has(one) and not _knows.has(one):
 				fresh = true
@@ -615,16 +631,20 @@ func _know() -> void:
 	_knows = rule.reach(rests, cell)
 
 
-## Whether something still carries her.
+## Whether the land as it is shown still carries her: where her feet are, or, in the middle of a
+## step from one place to the next, where she comes from.
 func _ground(_delta: float) -> void:
 	if not _fall.is_empty() or _busy_dark:
 		return
-	if (_slides or not _swing.is_empty() or _drag.get("moves", false)) and not rule.carries(glass, Vector2(cell)):
+	var moves: bool = _slides or not _swing.is_empty() or _drag.get("moves", false)
+	var feet := Vector2(place.her.position.x, place.her.position.z)
+	if moves and not rule.carries(shown(), feet) and not rule.carries(shown(), Vector2(cell)):
 		var before: Dictionary = history.back() if _slides else (_swing["before"] if not _swing.is_empty() else _drag["before"])
 		if _slides:
 			history.pop_back()
-			glass = rests
 		falls += 1
+		if place.her.motion != null:
+			place.her.motion.reaches = false
 		_fall = {"t": 0.0, "speed": 0.0, "before": before, "splash": false}
 		_route.clear()
 		_drag = {}
@@ -678,16 +698,40 @@ func _walk(delta: float) -> void:
 			if not _enters:
 				cell = _goal
 				_arrive()
-	var high := place.height(Vector2(her.position.x, her.position.z))
+	var high := place.height(Vector2(her.position.x, her.position.z), shown())
 	if _enters:
-		high = maxf(high, place.height(Vector2(cell)))
-	her.position.y = lerpf(her.position.y, high, 1.0 - exp(-delta * 16.0))
+		high = maxf(high, place.height(Vector2(cell), shown()))
+	# Snow that slides under her has her on it at once: her feet are never in it or over it.
+	var rides: bool = _route.is_empty() and (_slides or not _swing.is_empty() or _drag.get("moves", false))
+	her.position.y = lerpf(her.position.y, high, 1.0 - exp(-delta * (60.0 if rides else 16.0)))
 	if her.motion != null:
 		var watches: bool = _drag.get("moves", false) or not _swing.is_empty() or _hand.holds > 0.3
 		if watches:
 			her.motion.look_at = Vector3(glass.x, 1.5, glass.y)
 			_looks = 0.6
 		_looks = maxf(_looks - delta, 0.0)
+		# She moves the mirror from afar: her hand with the red mitten goes up first, follows it,
+		# and sinks when it rests.
+		var takes := not _drag.is_empty() or not _swing.is_empty() or _hand.holds > 0.3
+		_moves_it = 0.22 if takes else maxf(_moves_it - delta, 0.0)
+		var raises := _moves_it > 0.0 and _route.is_empty() and _done < 0.0 and _fall.is_empty()
+		her.motion.reach_at = Vector3(glass.x, 1.35, glass.y)
+		her.motion.reaches = raises
+		her.motion.reach_aside = smoothstep(0.5, -0.3, Vector2(sin(her.rotation.y), cos(her.rotation.y)).dot(place.eye.toward()))
+		her.motion.reach_turn = clampf(angle_difference(rests.z, glass.z) * 0.6, -0.9, 0.9)
+		if raises:
+			# It is a little to her left, so that her arm goes out beside her.
+			var to := Vector2(glass.x - her.position.x, glass.y - her.position.z)
+			if to.length() > 0.3:
+				var yaw := atan2(to.x, to.y) - 0.22
+				# Her eyes and her head go to it first. She turns only when it is far to her side.
+				_watched += delta
+				if _watched > 0.14 and absf(angle_difference(her.rotation.y, yaw)) > 0.50 or _turns_to:
+					_turns_to = absf(angle_difference(her.rotation.y, yaw)) > 0.06
+					her.turn_to(yaw, delta, 0.30)
+		else:
+			_watched = 0.0
+			_turns_to = false
 		her.motion.look_much = lerpf(her.motion.look_much, 1.0 if _looks > 0.0 and _route.is_empty() else 0.0, 1.0 - exp(-delta * 6.0))
 		her.motion.glad = lerpf(her.motion.glad, 1.0 if _done >= 0.0 else 0.0, 1.0 - exp(-delta * 3.0))
 	if _done >= 0.0 and _route.is_empty():
@@ -699,6 +743,10 @@ func _walk(delta: float) -> void:
 
 
 var _looks := 0.0
+## For how long she still holds the mirror from afar, and whether she turns to it.
+var _moves_it := 0.0
+var _turns_to := false
+var _watched := 0.0
 ## Whether she goes through the door, and when she was gone.
 var _enters := false
 var _gone := INF

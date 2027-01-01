@@ -24,12 +24,18 @@ void fragment() {
 	vec4 quick = texture(noises, p.yx * vec2(0.27, 0.19) + vec2(-t * 0.010, t * 0.007));
 	vec2 slope = (slow.xz - 0.5) * 0.8 + (quick.yw - 0.5) * 0.30;
 	float crest = 0.0;
-	for (int i = 0; i < 4; i++) {
-		float age = t - rings_made[i].z;
-		if (rings_made[i].w > 0.0 && age < 6.0) {
-			vec2 to = p - rings_made[i].xy;
+	vec3 at = at_pane(world);
+	// What falls into the water before the glass makes its rings in the image, too.
+	vec2 twin_ = behind_glass(world).xz;
+	float shows_ = smoothstep(0.0, 0.02, at.z) * smoothstep(1.15, 0.85, abs(at.x));
+	for (int i = 0; i < 8; i++) {
+		vec4 ring_ = rings_made[i & 3];
+		float age = t - ring_.z;
+		float much_ = i < 4 ? ring_.w : ring_.w * shows_;
+		if (much_ > 0.0 && age < 6.0) {
+			vec2 to = (i < 4 ? p : twin_) - ring_.xy;
 			float far = length(to);
-			float one = sin((far - age * 0.55) * 26.0) * exp(-pow((far - age * 0.55) * 4.5, 2.0)) * exp(-age * 0.7) * rings_made[i].w;
+			float one = sin((far - age * 0.55) * 26.0) * exp(-pow((far - age * 0.55) * 4.5, 2.0)) * exp(-age * 0.7) * much_;
 			slope += to / max(far, 0.05) * one * 1.4;
 			crest += one;
 		}
@@ -49,7 +55,6 @@ void fragment() {
 	dusk += far_mist * crest * 0.28;
 
 	// The sky does not reach the water close under a stone.
-	vec3 at = at_pane(world);
 	vec2 bent = ripples * vec2(0.22, 0.22);
 	float under = stone_near(p + bent);
 	float beyond = in_strip(at, 1.0, 0.03);
@@ -66,9 +71,12 @@ void fragment() {
 		image += texture(reflection, uv + bend * (1.0 + k * 0.25) + vec2(float(i & 1) * 0.0020 - 0.0010, k * 0.0036)) * (0.25 - 0.045 * abs(k));
 	}
 	image /= 1.94;
-	vec3 seen = mix(dusk, image.rgb * mix(vec3(0.22, 0.24, 0.28), vec3(0.30, 0.235, 0.17), smoothstep(0.02, 0.25, image.r - image.b)) + dusk * 0.25, clamp(image.a, 0.0, 1.0) * 0.88);
+	vec3 takes_ = mix(vec3(0.22, 0.24, 0.28), vec3(0.30, 0.235, 0.17), smoothstep(0.02, 0.25, image.r - image.b));
+	vec2 cut_ = beyond_cut(at);
+	image.a *= 1.0 - 0.75 * cut_.x * smoothstep(-0.10, 0.0, cut_.y) * smoothstep(0.50, 0.05, cut_.y);
+	vec3 seen = mix(dusk, image.rgb * takes_ + dusk * 0.25, clamp(image.a, 0.0, 1.0) * 0.88);
 
-	seen = lake(seen, at, world, run, image.a * smoothstep(0.02, 0.25, image.r - image.b), t, far_mist);
+	seen = lake(seen, at, world, image.a * smoothstep(0.02, 0.25, image.r - image.b), t, far_mist);
 
 	float veil = smoothstep(0.50, 0.95, drift) * 0.16 + far * 0.10;
 	seen = mix(seen, far_mist, veil * (1.0 - 0.6 * under) * 0.8);

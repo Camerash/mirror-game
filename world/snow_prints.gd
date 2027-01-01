@@ -10,6 +10,9 @@ const DOTS := 240.0
 const MOST := 72
 ## Where they stay, there are more of them.
 const MOST_STAY := 260
+const MOST_KEPT := 700
+## So many of the oldest are on their way out then.
+const GOING := 60
 ## Seen from far, they are drawn this much larger, and a furrow joins them, as
 ## small legs leave one in deep snow: its width, and how deep it is.
 const FAR_SIZE := 1.45
@@ -27,6 +30,8 @@ var dots := DOTS
 var open_seconds := OPEN_SECONDS
 ## Her boots, beside their usual size.
 var larger := 1.0
+## Whether the steps stay as long as the place is shown. Then only the oldest of very many go.
+var keeps := false
 var _steps: Array[Dictionary] = []
 var _paper := Node2D.new()
 var _since := 0.0
@@ -53,7 +58,7 @@ func show_place(area: Rect2, dots_ := DOTS, open_seconds_ := OPEN_SECONDS) -> vo
 func press(at: Vector2, way: Vector2, left: bool, beyond: bool) -> void:
 	if not place.has_point(at) or way == Vector2.ZERO:
 		return
-	if _steps.size() >= (MOST if open_seconds <= OPEN_SECONDS else MOST_STAY):
+	if _steps.size() >= (MOST_KEPT if keeps else MOST if open_seconds <= OPEN_SECONDS else MOST_STAY):
 		_steps.pop_front()
 	_steps.append({"at": at, "way": way.angle() + PI * 0.5, "left": left, "beyond": beyond, "age": 0.0})
 	_renew()
@@ -63,11 +68,20 @@ func forget_beyond() -> void:
 	_steps = _steps.filter(func(step: Dictionary) -> bool: return not step["beyond"])
 	_renew()
 
+func forget() -> void:
+	_steps.clear()
+	_renew()
+
 func _process(delta: float) -> void:
 	if _steps.is_empty():
 		return
 	for step: Dictionary in _steps:
 		step["age"] += delta
+	if keeps:
+		# Only a new step changes the picture.
+		if _steps.back()["age"] < 0.3:
+			_renew()
+		return
 	while not _steps.is_empty() and _steps[0]["age"] >= open_seconds + FILL_SECONDS:
 		_steps.pop_front()
 	# They fill slowly, so a few pictures in a second are enough.
@@ -95,8 +109,11 @@ func _draw_steps() -> void:
 					var ink := Color(band[1], 0.10, 1.0, 1.0)
 					_paper.draw_line(from, to, ink, float(band[0]) * dots, true)
 					_paper.draw_circle(to, float(band[0]) * dots * 0.5, ink, true, -1.0, true)
-	for step: Dictionary in _steps:
+	for index: int in _steps.size():
+		var step := _steps[index]
 		var left := 1.0 - smoothstep(0.0, FILL_SECONDS, float(step["age"]) - open_seconds)
+		if keeps:
+			left = clampf(float(index + MOST_KEPT - _steps.size()) / GOING, 0.0, 1.0)
 		# It comes down in a moment, not at once.
 		left *= smoothstep(-0.02, 0.10, step["age"])
 		var turn := Transform2D(step["way"], _on_paper(step))

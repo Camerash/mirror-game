@@ -19,6 +19,36 @@ varying vec3 way;
 varying vec3 own;
 varying vec3 on;
 varying float rim;
+#ifndef INNER
+#include "res://stones/lake.gdshaderinc"
+const float WATER_ = -0.24;
+// What the glass shows: the same water in the morning, and no land in it but that which comes out
+// of it. That stands behind the glass itself, so its end is where the mirror's end is.
+vec3 picture(vec3 from, vec3 on_, float t) {
+	vec3 to = normalize(on_ - from);
+	vec3 spot = from + to * ((-0.17 - from.y) / to.y);
+	vec3 at = at_pane(spot);
+	vec2 p = behind_glass(spot).xz;
+	float shore = image_from(from_land(p), from_land(spot.xz), at);
+	Water here_ = water_at(spot, at, true);
+	// Far out on the open lake are none.
+	here_.left *= smoothstep(2.6, 1.5, here_.shore);
+	vec4 one = lines_at(spot, here_, t, 1.0);
+	float near = exp(-max(shore, 0.0) * 0.8);
+	float gleam = pow(smoothstep(0.40, 0.80, textureLod(noises, p * 0.15 + vec2(t * 0.022, t * 0.014), 0.0).x), 1.6);
+	float clouds = textureLod(noises, p * vec2(0.07, 0.12) + vec2(t * 0.0016, 0.31), 0.0).x * 0.7 + textureLod(noises, p * vec2(0.15, 0.25) + 0.2, 0.0).z * 0.3;
+	float warm = clamp(0.50 + 0.40 * near + (clouds - 0.5) * 1.35, 0.0, 1.1);
+	vec3 seen = mix(vec3(0.300, 0.220, 0.370), vec3(0.930, 0.540, 0.415), smoothstep(0.20, 0.80, warm));
+	seen = mix(seen, vec3(1.060, 0.760, 0.540), smoothstep(0.78, 1.10, warm)) * (0.86 + 0.15 * one.z);
+	seen += vec3(1.0, 0.82, 0.60) * one.x * (0.34 + 0.70 * gleam) * mix(0.45, 0.9, one.w);
+	// The farther in, the more light is in the air, up to a low sun.
+	float mist = smoothstep(0.4, 4.2, at.z);
+	vec2 low = vec2(at.x * 0.55 + 0.25, (on_.y - 1.85) * 0.9);
+	vec3 air = mix(vec3(0.700, 0.420, 0.420), vec3(1.260, 0.960, 0.640), exp(-dot(low, low) * 1.0));
+	seen = mix(seen, air, mist * 0.66);
+	return seen;
+}
+#endif
 
 void vertex() {
 	world = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
@@ -30,9 +60,17 @@ void vertex() {
 
 void fragment() {
 	float open_ = her_on.z * (1.0 - smoothstep(0.42, 1.0, length((on.xy - her_on.xy) / vec2(0.72, 1.10))));
+	bool front_ = at_pane(CAMERA_POSITION_WORLD).z < 0.0;
+#ifndef GOLD
+	if (front_) {
+		// The picture is whole round her; only she herself stands in it.
+		open_ = 0.0;
+	}
+#endif
+	if (!front_) {
 	open_ = max(open_, 0.85 * ring_on.z * (1.0 - smoothstep(0.55, 1.0, length((on.xy - ring_on.xy) / vec2(0.62, 0.42)))));
 	open_ = max(open_, 0.88 * tree_on.z * (1.0 - smoothstep(0.50, 1.0, length((on.xy - tree_on.xy) / vec2(0.62, 0.90)))));
-	bool front_ = at_pane(CAMERA_POSITION_WORLD).z < 0.0;
+	}
 	vec3 eye = normalize(CAMERA_POSITION_WORLD - world);
 	vec3 n = normalize(way);
 	float high = on.y / 2.80;
@@ -68,7 +106,8 @@ void fragment() {
 	if (front_) {
 		seen = mix(vec3(0.200, 0.215, 0.300), vec3(0.900, 0.520, 0.255), smoothstep(0.10, 1.15, sun));
 		seen *= 1.0 + 0.25 * held;
-		much = mix(0.08, 0.36, smoothstep(0.0, 1.0, sun)) * haze * (1.0 - 0.80 * open_);
+		// Its front is polished: nothing of it stands before the picture but its rim.
+		much = 0.0;
 		// Looking in at a slant, one sees the far sides from inside.
 		vec3 into = (inverse(MODEL_MATRIX) * vec4(-eye, 0.0)).xyz;
 		float past = abs(on.x + into.x / max(abs(into.z), 0.05) * 0.23) - 0.945;
@@ -85,7 +124,7 @@ void fragment() {
 		seen = mix(seen, vec3(0.80, 0.89, 1.05), edge * 0.75);
 		much = max(much, edge * 0.62);
 		// Frost lies along the rim, thinner the farther in.
-		float frosty = smoothstep(0.10, 0.95, rime.r) * mix(0.22, 0.60, exp(-rim * 8.0));
+		float frosty = smoothstep(0.10, 0.95, rime.r) * 0.70 * exp(-rim * 9.0);
 		// Small bubbles of air, frozen in as they rose.
 		for (int i = 0; i < 2; i++) {
 			vec2 grid = on.xy * (i == 0 ? vec2(6.0, 5.0) : vec2(12.0, 10.0)) + float(i) * 7.3;
@@ -94,7 +133,7 @@ void fragment() {
 			vec2 off = (grid - home - 0.25 - 0.5 * luck.xy) / vec2(1.0, 0.83);
 			float size = mix(0.05, 0.16, luck.z * luck.z);
 			float gone = length(off) / size;
-			float there = step(luck.w, 0.34) * smoothstep(1.15, 0.90, gone) * smoothstep(0.10, 0.24, rim);
+			float there = 0.55 * step(luck.w, 0.10) * smoothstep(1.15, 0.90, gone) * smoothstep(0.10, 0.24, rim);
 			vec3 air = mix(vec3(0.55, 0.62, 0.78), vec3(1.10, 0.86, 0.62), clamp(sun, 0.0, 1.0));
 			float light_ = smoothstep(0.55, 1.0, gone) * 0.55 + smoothstep(0.55, 0.15, length(off / size + vec2(0.35, -0.40))) * 1.2;
 			seen = mix(seen, air * (0.45 + 1.1 * light_), there * 0.85);
@@ -104,7 +143,14 @@ void fragment() {
 		seen = mix(seen, white, frosty);
 		much = max(much, frosty * 0.95);
 		seen = mix(seen, mix(vec3(0.78, 0.88, 1.06), vec3(1.20, 0.95, 0.70), clamp(sun, 0.0, 1.0)), crack * 0.85);
-		much = max(much, crack * 0.70);
+		much = max(much, crack * 0.40);
+		// The light of the evening lies on it in two slanting bands. They slide over it as it moves.
+		float slides = on.x * 0.80 - on.y * 0.52 + 2.2 * dot(eye, normalize((inverse(to_pane) * vec4(1.0, 0.0, 0.0, 0.0)).xyz)) + 0.16 * dot(MODEL_MATRIX[3].xyz, vec3(1.0, 0.0, 1.0));
+		float band = fract(slides * 0.27 + 0.1);
+		float sheen = smoothstep(0.08, 0.22, band) * smoothstep(0.36, 0.33, band) + 0.6 * smoothstep(0.42, 0.44, band) * smoothstep(0.50, 0.47, band);
+		sheen *= 0.24 * smoothstep(0.03, 0.14, rim) * (0.5 + 0.5 * high);
+		seen = mix(seen, vec3(0.95, 0.97, 1.05), sheen / max(sheen + much, 0.001));
+		much = clamp(much + sheen, 0.0, 1.0);
 		seen += vec3(0.8, 0.95, 1.1) * shine * 0.35;
 	} else {
 		float grown = rime.g;
@@ -130,7 +176,7 @@ void fragment() {
 		// What is behind the ice is softer and more bent the farther behind it is.
 		vec4 there_ = INV_PROJECTION_MATRIX * vec4(SCREEN_UV * 2.0 - 1.0, textureLod(depths, SCREEN_UV, 0.0).r, 1.0);
 		float gap = clamp(VERTEX.z - there_.z / there_.w, 0.0, 6.0);
-		float soft = mix(smoothstep(0.35, 2.2, gap) * (1.0 - open_), 1.0 - 0.8 * open_, 1.0 - face);
+		float soft = mix(smoothstep(0.35, 2.2, gap) * (1.0 - open_) * (front_ ? 0.10 : 1.0), 1.0 - 0.8 * open_, 1.0 - face);
 		vec2 lens = vec2(sin(on.y * 4.1 + on.x * 1.7), sin(on.x * 3.3 - on.y * 2.3 + 1.0)) * 0.0022 * soft;
 		// Not where she is: at the edge she would be there twice.
 		lens.x += (1.0 - face) * 0.02 * sign(own.x) * (1.0 - smoothstep(0.0, 0.5, open_));
@@ -146,7 +192,18 @@ void fragment() {
 			back += textureLod(through, SCREEN_UV + lens + off, lod).rgb * w;
 			all += w;
 		}
-		ALBEDO = mix(back / all * mix(vec3(1.0), vec3(1.10, 1.0, 0.90), soft * face), seen, much) + (front_ ? vec3(0.150, 0.078, 0.030) * sun * sun * face * (1.0 - 0.72 * open_) : vec3(0.0));
+		vec3 behind_ = back / all * mix(vec3(1.0), vec3(1.10, 1.0, 0.90), soft * face);
+		if (front_) {
+			// What has come out of it stands in it as it is, and so does she, with the snow at her
+			// feet. Nothing else that is real is seen in it.
+#ifndef GOLD
+			vec3 stands = (INV_VIEW_MATRIX * vec4(there_.xyz / there_.w, 1.0)).xyz;
+			float feet = smoothstep(0.62, 0.30, distance(stands.xz, figure.xz) + 0.10 * (waves - 0.5)) * smoothstep(0.06, 0.02, from_land(stands.xz)) * smoothstep(WATER_ + 0.02, WATER_ + 0.10, stands.y) * smoothstep(0.55, 0.30, stands.y);
+			vec3 warmer = behind_ * vec3(1.55, 1.22, 1.08) + vec3(0.10, 0.06, 0.05);
+			behind_ = mix(behind_, mix(film(picture(CAMERA_POSITION_WORLD, world, ice_time)), warmer, feet), face);
+#endif
+		}
+		ALBEDO = mix(behind_, seen, much);
 		ALPHA = 1.0;
 	}
 #endif

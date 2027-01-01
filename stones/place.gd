@@ -49,6 +49,7 @@ const SINKS := 0.016
 ## The height of the stone door, and the room in its doorway.
 const DOOR_HIGH := 2.25
 const DOORWAY := Vector2(0.64, 1.50)
+const MOST_PIECES := 16
 const PRINT_DOTS := 150.0
 const FALLS := [[100, 0.030, 0.60, 0.55, 8.0], [80, 0.038, 0.70, 0.80, 7.0], [9, 0.052, 0.30, 1.15, 4.0]]
 const WAVE_SPEED := 4.2
@@ -101,9 +102,18 @@ var _shakes := {}
 var _lit := 0.0
 var _takes := false
 ## How far the water by the ice is behind it: along the glass, and in its turn.
-var _drag := Vector2.ZERO
-var _drag_goes := Vector2.ZERO
+## How far the water is behind the mirror (x, z and its turn).
+var _drag := Vector3.ZERO
+var _drag_goes := Vector3.ZERO
 var _was := Vector3.INF
+## 1 while the mirror is on its way, and 0 when it has come to rest.
+var _apart := 0.0
+## How long the mirror has been at rest.
+var _rested := 99.0
+## The pieces of land. Of each: its cells, and how far its image lies under the lake, now and soon.
+var _pieces: Array[Dictionary] = []
+var _sank_for := Vector4.INF
+var _sank_on := Vector2i.ZERO
 var _ring_at := Vector3.ZERO
 var _trees_at: Array[Vector3] = []
 ## A ring on the glass where she went through it, and on which side of it she was.
@@ -134,6 +144,7 @@ func _ready() -> void:
 	her.scale = Vector3.ONE * HER
 	her.size = HER
 	_prints.larger = HER
+	_prints.keeps = true
 	var torus := TorusMesh.new()
 	torus.inner_radius = 0.318
 	torus.outer_radius = 0.352
@@ -342,10 +353,12 @@ func show_stage(stage: StoneRule) -> void:
 	_land_real.set_shader_parameter("door_at", Vector4(stage.door.x, stage.door.y, way.x, way.y) if way != Vector2.ZERO else Vector4.ZERO)
 	take_her(false)
 	var cells := ImageTexture.create_from_image(picture)
+	var pieces := _find_pieces(stage, picture.get_size())
 	var ground := Rect2(-0.6, -0.6, stage.size.x + 0.2, stage.size.y + 0.2)
 	_prints.show_place(ground, PRINT_DOTS)
-	for material: ShaderMaterial in [_real, _image, _land_real, _land_image, _ring_image, _door, _door_image, ice.material]:
+	for material: ShaderMaterial in [_real, _image, _land_real, _land_image, _ring_image, _door, _door_image, _glass, _glass_clear, ice.material]:
 		material.set_shader_parameter("cells", cells)
+		material.set_shader_parameter("pieces", pieces)
 		material.set_shader_parameter("cells_at", Vector4(-0.5 - ROUND, -0.5 - ROUND, picture.get_width(), picture.get_height()))
 		material.set_shader_parameter("prints", _prints.get_texture())
 		material.set_shader_parameter("prints_at", Vector4(ground.position.x, ground.position.y, ground.size.x, ground.size.y))
@@ -367,6 +380,11 @@ func _show_land(stage: StoneRule) -> void:
 	_map = map.get_image()
 	_map_at = Rect2(-1.5, -1.5, stage.size.x + 2.0, stage.size.y + 2.0)
 	var far: Texture2D = load(name_ + "_far.exr")
+	for material: ShaderMaterial in [_glass, _glass_clear]:
+		material.set_shader_parameter("land", map)
+		material.set_shader_parameter("land_at", Vector4(_map_at.position.x, _map_at.position.y, _map_at.size.x, _map_at.size.y))
+		material.set_shader_parameter("far_land", far)
+		material.set_shader_parameter("far_at", Vector4(_map_at.position.x - FAR, _map_at.position.y - FAR, _map_at.size.x + FAR * 2.0, _map_at.size.y + FAR * 2.0))
 	ice.material.set_shader_parameter("far_land", far)
 	ice.material.set_shader_parameter("far_at", Vector4(_map_at.position.x - FAR, _map_at.position.y - FAR, _map_at.size.x + FAR * 2.0, _map_at.size.y + FAR * 2.0))
 	_land_real.set_shader_parameter("light", load(name_ + "_dusk.webp"))
@@ -374,6 +392,8 @@ func _show_land(stage: StoneRule) -> void:
 	_land_image.set_shader_parameter("light", load(name_ + "_morning_z.webp"))
 	_land_image.set_shader_parameter("light_x", load(name_ + "_morning_x.webp"))
 	_land_image.set_shader_parameter("scale", MORNING)
+	_land_image.set_shader_parameter("far_land", far)
+	_land_image.set_shader_parameter("far_at", Vector4(_map_at.position.x - FAR, _map_at.position.y - FAR, _map_at.size.x + FAR * 2.0, _map_at.size.y + FAR * 2.0))
 	for material: ShaderMaterial in [_land_real, _land_image]:
 		material.set_shader_parameter("land", map)
 		material.set_shader_parameter("land_at", Vector4(_map_at.position.x, _map_at.position.y, _map_at.size.x, _map_at.size.y))
@@ -432,17 +452,26 @@ func follow(glass: Vector3, lift: float, held: float, delta: float) -> void:
 			var at := StoneRule.image_of(glass, cell)
 			image.transform = Transform3D(over, Vector3(at.x, 0.0, at.y))
 			if one["tree"] or one["door"]:
-				# Where a real stone has the place, nothing of the fir or the door may stand out round it.
-				var off := at.distance_to(at.round()) if rule.stones.has(Vector2i(at.round())) else 1.0
+				# What is real comes first, and so does she: near it the image of a fir or a door is
+				# small, and grows again as a whole when it has passed.
+				var off := at.distance_to(Vector2(her.position.x, her.position.z)) if her.position.y > -0.3 else 1.0
+				for real: Vector2i in rule.stones:
+					off = minf(off, at.distance_to(real))
+				var grown := smoothstep(0.50, 0.96, off)
 				var stands: MeshInstance3D = one["fir_image" if one["tree"] else "stands_image"]
-				stands.visible = off > 0.12 and absf(seen.x) < 1.42
+				stands.visible = grown > 0.02 and absf(seen.x) < 1.42
+				image.transform.basis = over * Basis.from_scale(Vector3.ONE * maxf(grown, 0.01))
 				stands.set_instance_shader_parameter("wide", FIR_WIDE * clampf(minf(off * 2.0, seen.y * 4.0), 0.0, 1.0))
 	_shake(delta)
 	_tap.w = maxf(_tap.w - delta / TAP_SECONDS, 0.0)
 	if _wave.w > 0.0:
 		_wave.z += delta * WAVE_SPEED
-		_wave.w = 1.0 - smoothstep(WAVE_FAR * 0.35, WAVE_FAR, _wave.z)
+		_wave.w = maxf(smoothstep(0.0, 0.14 * WAVE_SPEED, _wave.z), 0.001) * (1.0 - smoothstep(WAVE_FAR * 0.35, WAVE_FAR, _wave.z))
 	_trail(glass, delta)
+	_sink(glass, delta)
+	var late := glass + _drag
+	var late_out := Vector3(sin(late.z), 0.0, cos(late.z))
+	var pane_late := Transform3D(Basis(Vector3.UP.cross(-late_out), Vector3.UP, -late_out), Vector3(late.x, 0.0, late.y)).affine_inverse()
 	var feet := her.position
 	# Her shade goes with her.
 	feet.y += 2.0 * (1.0 - smoothstep(0.0, 0.30, _left(feet)))
@@ -454,11 +483,14 @@ func follow(glass: Vector3, lift: float, held: float, delta: float) -> void:
 		material.set_shader_parameter("to_pane", Projection(pane))
 		material.set_shader_parameter("ice_time", _time)
 		material.set_shader_parameter("held", held)
+		material.set_shader_parameter("apart", smoothstep(0.0, 1.0, _apart))
 		material.set_shader_parameter("wave", _wave)
 		material.set_shader_parameter("tap", _tap)
 		material.set_shader_parameter("figure", Vector4(feet.x, feet.y, feet.z, 0.8 * HER))
 		material.set_shader_parameter("lit", _lit)
-	ice.material.set_shader_parameter("drag", _drag)
+	for material: ShaderMaterial in [ice.material, _glass, _glass_clear]:
+		material.set_shader_parameter("to_pane_late", Projection(pane_late))
+		material.set_shader_parameter("rested", _rested)
 	_image.set_shader_parameter("over_x", sin(glass.z) * sin(glass.z))
 	_door_image.set_shader_parameter("over_x", sin(glass.z) * sin(glass.z))
 	_land_image.set_shader_parameter("over_x", sin(glass.z) * sin(glass.z))
@@ -484,15 +516,117 @@ func follow(glass: Vector3, lift: float, held: float, delta: float) -> void:
 		_falls[index].global_position = middle + Vector3(-0.6, 5.0, -0.2) - (sight * 4.0 if index == 2 else Vector3.ZERO)
 
 
-## The water by the ice comes after it: it is left behind, goes a little too far, and rests.
+## How far the image of each piece of land lies under the lake. Real land comes first: an image that
+## has almost no room beside it goes down as a whole, and never pops. What carries her stays up.
+func _sink(glass: Vector3, delta: float) -> void:
+	var moves := smoothstep(0.0, 1.0, _apart)
+	var new := Vector4(glass.x, glass.y, glass.z, moves)
+	var feet := Vector2(her.position.x, her.position.z)
+	var on := Vector2i(StoneRule.image_of(glass, feet).round()) if rule.stones.get(Vector2i(feet.round()), true) and rule.carries(glass, feet) else Vector2i(-99, -99)
+	if new != _sank_for or on != _sank_on:
+		_sank_for = new
+		_sank_on = on
+		for piece: Dictionary in _pieces:
+			piece["goal"] = 0.0 if (piece["cells"] as Dictionary).has(on) else 1.0 - _room(piece["cells"], glass, moves)
+	var changed := false
+	for piece: Dictionary in _pieces:
+		# It goes down at once, and comes up no faster than an eye can follow. Where the mirror rests
+		# and makes no image, one that comes will come from under the lake.
+		var sunk := maxf(piece["goal"], piece["sunk"] - delta / 0.45)
+		changed = changed or sunk != piece["sunk"]
+		piece["sunk"] = sunk
+	if changed:
+		_tell_sinks()
+
+
+func _tell_sinks() -> void:
+	var sinks := PackedFloat32Array()
+	sinks.resize(MOST_PIECES)
+	for index: int in mini(_pieces.size(), MOST_PIECES):
+		sinks[index] = smoothstep(0.0, 1.0, _pieces[index]["sunk"])
+	for material: ShaderMaterial in [_land_image, _glass, _glass_clear, ice.material]:
+		material.set_shader_parameter("sinks", sinks)
+
+
+## Every image is where it belongs at once: nobody saw it come.
+func rise() -> void:
+	for piece: Dictionary in _pieces:
+		piece["sunk"] = 1.0 - _room(piece["cells"], _glass_at, 0.0)
+	_sank_for = Vector4.INF
+	_tell_sinks()
+
+
+## Finds the pieces of land of a stage. Returns a picture with the nearest of them for every place.
+func _find_pieces(stage: StoneRule, size: Vector2i) -> ImageTexture:
+	_pieces.clear()
+	var left := stage.stones.keys()
+	while not left.is_empty():
+		var open: Array = [left.pop_back()]
+		var cells := {}
+		while not open.is_empty():
+			var cell: Vector2i = open.pop_back()
+			cells[cell] = true
+			for way: Vector2i in StoneRule.WAYS:
+				if left.has(cell + way):
+					left.erase(cell + way)
+					open.append(cell + way)
+		_pieces.append({"cells": cells, "goal": 0.0, "sunk": 1.0})
+	var nearest := Image.create(size.x, size.y, false, Image.FORMAT_R8)
+	for z: int in size.y:
+		for x: int in size.x:
+			var best := INF
+			var of := 0
+			for index: int in _pieces.size():
+				for cell: Vector2i in _pieces[index]["cells"]:
+					var far := Vector2(cell).distance_squared_to(Vector2(x - ROUND, z - ROUND))
+					if far < best:
+						best = far
+						of = index
+			nearest.set_pixel(x, z, Color8(of, 0, 0))
+	_sank_for = Vector4.INF
+	_tell_sinks()
+	return ImageTexture.create_from_image(nearest)
+
+
+## How well the image of a piece of land has room beside the real land, from 0 to 1. While the mirror
+## moves (`moves`) it also counts how much of it the land takes.
+func _room(piece: Dictionary, glass: Vector3, moves: float) -> float:
+	const STEPS := 5
+	var room := 0.0
+	var all := 0.0
+	for cell: Vector2i in piece:
+		if absf(StoneRule.local(glass, cell).x) > 1.7:
+			continue
+		for n: int in STEPS * STEPS:
+			var at := Vector2(cell) + (Vector2(n % STEPS, n / STEPS) + Vector2(0.5, 0.5)) / STEPS - Vector2(0.5, 0.5)
+			if not StoneRule.reflects(StoneRule.local(glass, at)):
+				continue
+			all += 1.0 / (STEPS * STEPS)
+			var image := StoneRule.image_of(glass, at)
+			var by := Vector2i(image.round())
+			var free := true
+			for near: int in 9:
+				var real := by + Vector2i(near % 3 - 1, near / 3 - 1)
+				if free and rule.stones.has(real):
+					free = ((image - Vector2(real)).abs() - Vector2(0.32, 0.32)).max(Vector2.ZERO).length() > 0.25
+			if free:
+				room += 1.0 / (STEPS * STEPS)
+	return smoothstep(0.0, 0.5, room) * lerpf(1.0, smoothstep(0.08, 0.70, room / maxf(all, 0.01)), moves)
+
+
+## The water does not follow the mirror at once: it comes after it, goes a little too far, and rests.
 func _trail(glass: Vector3, delta: float) -> void:
 	if _was == Vector3.INF:
 		_was = glass
-	var moved := Vector2(glass.x - _was.x, glass.y - _was.y)
+	var moved := Vector3(glass.x - _was.x, glass.y - _was.y, wrapf(glass.z - _was.z, -PI, PI))
+	var rests := glass.distance_to(Vector3(floorf(glass.x) + 0.5, floorf(glass.y) + 0.5, snappedf(glass.z, StoneRule.QUARTER))) < 0.004
+	_apart = move_toward(_apart, 0.0 if rests and glass.distance_to(_was) < 0.004 else 1.0, delta / (0.34 if rests else 0.20))
 	_was = glass
-	_drag += Vector2(moved.dot(StoneRule.along(glass.z)), wrapf(glass.z - _was.z, -PI, PI) * 0.75)
-	_drag_goes += (-_drag * 26.0 - _drag_goes * 5.6) * minf(delta, 0.05)
-	_drag = (_drag + _drag_goes * minf(delta, 0.05)).clamp(Vector2(-0.8, -0.5), Vector2(0.8, 0.5))
+	_rested = _rested + delta if rests and moved.length() < 0.004 else 0.0
+	_drag -= moved
+	var step := minf(delta, 0.05)
+	_drag_goes += (-_drag * 24.0 - _drag_goes * 6.4) * step
+	_drag = (_drag + _drag_goes * step).clamp(Vector3(-0.9, -0.9, -0.6), Vector3(0.9, 0.9, 0.6))
 
 
 ## Whether the door takes her: what of her is past it is gone.
@@ -541,10 +675,10 @@ func carried(at: Vector3) -> bool:
 
 
 ## How high the snow is at a place, on the land or on its image.
-func height(at: Vector2) -> float:
+func height(at: Vector2, glass: Vector3) -> float:
 	var on := _land(at)
 	if on.r < 0.52:
-		var other := _land(StoneRule.image_of(_glass_at, at))
+		var other := _land(StoneRule.image_of(glass, at))
 		if other.r > on.r:
 			on = other
 	return lerpf(HIGH.x, HIGH.y, on.g) - SINKS * 0.6
@@ -558,7 +692,7 @@ func _land(at: Vector2) -> Color:
 ## Lights what she can walk to with a wave that starts at `from`, warm, or `pale` as a door.
 func light_way(cells: Dictionary, from: Vector2, pale := false) -> void:
 	mark(cells)
-	_wave = Vector4(from.x, from.y, 0.0, 1.0)
+	_wave = Vector4(from.x, from.y, 0.0, 0.001)
 	for material: ShaderMaterial in _all():
 		material.set_shader_parameter("wave_pale", 1.0 if pale else 0.0)
 
@@ -566,7 +700,9 @@ func light_way(cells: Dictionary, from: Vector2, pale := false) -> void:
 func mark(cells: Dictionary) -> void:
 	var dots := Image.create(rule.size.x + ROUND * 2, rule.size.y + ROUND * 2, false, Image.FORMAT_R8)
 	for cell: Vector2i in cells:
-		dots.set_pixel(cell.x + ROUND, cell.y + ROUND, Color.WHITE)
+		# Gold very far from the stage is out of this picture, and out of sight.
+		if Rect2i(Vector2i.ZERO, dots.get_size()).has_point(cell + Vector2i(ROUND, ROUND)):
+			dots.set_pixel(cell.x + ROUND, cell.y + ROUND, Color.WHITE)
 	var shown_ := ImageTexture.create_from_image(dots)
 	_land_real.set_shader_parameter("reaches", shown_)
 	_land_image.set_shader_parameter("reaches", shown_)
@@ -601,8 +737,9 @@ func splash(at: Vector3) -> void:
 	ice.ring(Vector3(at.x, WATER, at.z))
 
 
-## Her steps stay in the snow. Those that she makes on an image are only there, and go
-## with it.
+## Her steps stay in the snow as long as the stage lasts. Those on real land are in its image too.
+## Those that she makes on an image are a history of their own: they belong to the land that it
+## shows and go with it wherever the mirror puts it, but real land never has them.
 func _step(side: int, at: Vector3, way: Vector3) -> void:
 	if at.y > her.position.y + 0.05 or _left(at) < 0.1:
 		return
@@ -621,7 +758,7 @@ func _step(side: int, at: Vector3, way: Vector3) -> void:
 
 
 func forget_steps() -> void:
-	_prints.forget_beyond()
+	_prints.forget()
 
 
 ## The outline of the mirror on the screen.

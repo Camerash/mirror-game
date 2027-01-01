@@ -1,4 +1,4 @@
 shader_type spatial;
 render_mode unshaded, blend_mix, cull_back, depth_draw_never, shadows_disabled;
-stencil_mode read, compare_equal, 0;
+stencil_mode read, compare_greater, 2;
 #include "res://stones/ice.gdshaderinc"

@@ -11,11 +11,24 @@ uniform vec4 cells_at = vec4(0.0, 0.0, 1.0, 1.0);
 uniform float deep = 24.0;
 // 1 while the mirror is held or moves.
 uniform float held = 0.0;
+// 1 while the mirror is on its way, 0 when it has come to rest.
+uniform float apart = 0.0;
+// An image has the exact outline of the land that it shows, moving or not. Only real land takes
+// something away from it, and this much water stays between them.
+const float CRACK = 0.07;
+// How far the image of each piece of land lies under the lake: 1 when real land leaves almost no
+// room for it. `pieces` has the number of the piece that is nearest to each place, as `cells`.
+uniform float sinks[16];
+uniform sampler2D pieces : hint_default_black, filter_nearest, repeat_disable;
 // A wave of light over what she can now walk to: where from (x, z), how far, how bright.
 uniform vec4 wave = vec4(0.0);
 // 0: it has the light of the morning. 1: it has that of the door.
 uniform float wave_pale = 0.0;
 const vec3 DOOR_PALE = vec3(0.780, 0.930, 0.980);
+
+float sunk_at(vec2 from) {
+	return sinks[int(textureLod(pieces, (from - cells_at.xy) / cells_at.zw, 0.0).r * 255.0 + 0.5) & 15];
+}
 
 float stone_near(vec2 at) {
 	return texture(cells, (at - cells_at.xy) / cells_at.zw).r;

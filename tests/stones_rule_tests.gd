@@ -16,7 +16,8 @@ const WAYS := [
 	[1, [[2.5, 0.5, 3, 4, 2]]],
 	[2, [[2.5, 0.5, 1, 1, 2], [2.5, 3.5, 1, 4, 3]]],
 	[2, [[2.5, 3.5, 1, 4, 4], [3.5, 2.5, 0, 3, 0]]],
-	[3, [[3.5, 1.5, 2, 3, 3], [2.5, 1.5, 2, 2, 3], [1.5, 1.5, 2, 3, 0]]],
+	# Two, when she stays on the gold and it brings her to where a tree was (`StoneRule`).
+	[2, [[3.5, 1.5, 2, 3, 3], [2.5, 1.5, 2, 2, 3], [1.5, 1.5, 2, 3, 0]]],
 	[4, [[3.5, 3.5, 1, 2, 3], [3.5, 2.5, 1, 2, 2], [3.5, 1.5, 1, 2, 1], [3.5, 0.5, 1, 1, 0]]],
 	[4, [[1.5, 2.5, 0, 2, 0], [2.5, 2.5, 0, 3, 0], [3.5, 2.5, 0, 5, 1], [4.5, 2.5, 2, 4, 5]]],
 ]
@@ -39,6 +40,8 @@ func _initialize() -> void:
 			check(not way.is_empty(), name + "she can walk to %d, %d" % [step[3], step[4]])
 			at = Vector2i(step[3], step[4])
 		check(at == rule.ring, name + "it ends at the real ring")
+		var wrong := as_shown(stages[index], index + 1)
+		check(wrong == Vector2i.ZERO, name + "land under her did not carry her %d times, and water did %d times" % [wrong.x, wrong.y])
 		var fewest := solve(rule)
 		check(fewest == WAYS[index][0], name + "fewest mirror moves %d, not %d" % [fewest, WAYS[index][0]])
 	_rule()
@@ -72,8 +75,56 @@ func _rule() -> void:
 	check(door.gold(Vector3(1.5, 0.5, -PI * 0.5)).has(Vector2i(3, 0)) and not door.ground(Vector3(1.5, 0.5, -PI * 0.5)).has(Vector2i(3, 0)), "its image is as full as it is")
 
 
-## The fewest moves of the mirror from the start to the ring. She may stay on gold
-## as long as the same stone is under her while the mirror slides along itself.
+## What carries her is the land that the picture shows, turned over by the mirror: never a hole
+## between two places that are one bank, and never open water. Returns how often each was wrong.
+func as_shown(stage: Dictionary, number: int) -> Vector2i:
+	var rule := StoneRule.from_map(stage)
+	var map: Image = (load("res://assets/sets/stones/land%d_map.png" % number) as Texture2D).get_image()
+	var luck := RandomNumberGenerator.new()
+	luck.seed = number
+	var wrong := Vector2i.ZERO
+	for _n: int in 4000:
+		var glass := Vector3(luck.randf_range(0.0, rule.size.x - 1.0), luck.randf_range(0.0, rule.size.y - 1.0), luck.randi_range(0, 3) * StoneRule.QUARTER)
+		var at := Vector2(luck.randi_range(-3, rule.size.x + 3), luck.randi_range(-3, rule.size.y + 3))
+		var seen := StoneRule.local(glass, at)
+		if rule.stones.has(Vector2i(at)) or absf(seen.x) > 0.85 or seen.y > -0.16:
+			continue
+		var from := StoneRule.image_of(glass, at)
+		if rule.stones.get(Vector2i(from.round()), false):
+			continue
+		# The map begins 1.5 places before the first stone (`StonePlace._map_at`).
+		var dot := ((from + Vector2(1.5, 1.5)) / Vector2(rule.size.x + 2.0, rule.size.y + 2.0) * Vector2(map.get_size()))
+		var inside := map.get_pixelv(Vector2i(dot)).r if Rect2(Vector2.ZERO, map.get_size()).has_point(dot) else 0.0
+		var carried := rule.carries(glass, at)
+		if inside > 0.68 and not carried:
+			wrong.x += 1
+		elif inside < 0.46 and carried:
+			wrong.y += 1
+	return wrong
+
+
+## Every place where the mirror can go in one drag while she stands on gold: there must be land
+## under her all the way.
+func rides(rule: StoneRule, glass: Vector3, cell: Vector2i) -> Dictionary:
+	var seen := {glass: true}
+	var open: Array[Vector3] = [glass]
+	while not open.is_empty():
+		var at: Vector3 = open.pop_front()
+		for way: Vector2i in StoneRule.WAYS:
+			var next := at + Vector3(way.x, way.y, 0.0)
+			if seen.has(next) or rule.within(next) != next:
+				continue
+			var held := true
+			for share: int in range(1, 21):
+				held = held and rule.carries(at.lerp(next, share / 20.0), cell)
+			if held:
+				seen[next] = true
+				open.append(next)
+	return seen
+
+
+## The fewest moves of the mirror from the start to the ring. She may stay on gold as long as
+## land is under her all the time.
 func solve(rule: StoneRule) -> int:
 	var rests: Array[Vector3] = []
 	for x: int in rule.size.x + 1:
@@ -89,11 +140,8 @@ func solve(rule: StoneRule) -> int:
 		if cells.has(rule.ring):
 			return moves
 		for cell: Vector2i in cells:
-			for glass: Vector3 in rests:
-				if rule.stones.get(cell, true) != false:
-					var slide := Vector2(glass.x - state[1].x, glass.y - state[1].y)
-					if glass.z != state[1].z or absf(slide.dot(StoneRule.out_of(glass.z))) > 0.01 or slide.length() > 1.01 or not rule.carries(glass, cell):
-						continue
+			var on_gold: bool = rule.stones.get(cell, true) != false
+			for glass: Vector3 in (rides(rule, state[1], cell).keys() if on_gold else rests):
 				var next := [cell, glass]
 				if not known.has(next):
 					known[next] = moves + 1

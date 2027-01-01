@@ -18,6 +18,28 @@ extends RefCounted
 signal stepped(side: int, at: Vector3, way: Vector3)
 
 const LN2 := 0.69314718
+## Her left hand goes up to what she moves from afar: whether it does, where that is, and how far
+## it is turned. Her eyes go first, then her shoulder, her forearm, and last her hand, and all of
+## her follows a little. While she holds it nothing of her is ever quite still.
+var reaches := false
+var reach_at := Vector3.ZERO
+var reach_turn := 0.0
+## How much one sees her from behind, from 0 to 1. Then her arm goes out more to her side, or her
+## own body would hide it. Else she reaches straight to the thing.
+var reach_aside := 1.0
+var _aside := 1.0
+## How far up her upper arm (x), her forearm (y) and her hand (z) are, from 0 to 1.
+var _up := Vector3.ZERO
+var _up_speed := Vector3.ZERO
+var _will := 0.0
+var _reach_way := Vector3.ZERO
+var _reach_speed := Vector3.ZERO
+var _reach_was := Vector3.INF
+## How fast what she moves goes, as she sees it.
+var _pull := Vector3.ZERO
+var _pull_speed := Vector3.ZERO
+var _roll := 0.0
+var _push_out := 0.0
 ## What is left of a motion is (1 + yt + y²t²/2) e^-yt; half of it after 1 / y
 ## times this.
 const HALF := 2.6740603
@@ -236,6 +258,11 @@ func forget() -> void:
 	_lean_speed = Vector3.ZERO
 	_look = Vector3.ZERO
 	_look_speed = Vector3.ZERO
+	_will = 0.0
+	_up = Vector3.ZERO
+	_up_speed = Vector3.ZERO
+	_pull = Vector3.ZERO
+	_pull_speed = Vector3.ZERO
 	_tips.clear()
 
 
@@ -269,6 +296,7 @@ func finish(name: String, time: float, delta: float, stands: bool, movement: Vec
 	var place := skeleton.global_transform
 	_pose(name, time, delta)
 	_set_lean(delta, movement, place)
+	_raise(delta, place)
 	_feet_first(delta, stands, place)
 	_stack(delta, turning, place)
 	if stands:
@@ -279,6 +307,7 @@ func finish(name: String, time: float, delta: float, stands: bool, movement: Vec
 		_hold_foot(delta, place)
 	_remember_turns(delta)
 	_remember_feet(delta, place)
+	_reach(delta, place)
 	_standing = stands
 	_hang(delta, place)
 	_blink_eyes(delta)
@@ -501,6 +530,10 @@ func _stack(delta: float, turning: float, place: Transform3D) -> void:
 			var rise := pow(sin(PI * _step[side]), 2.0) * _sway[side]
 			shift += Vector3(-0.009 if side == 0 else 0.009, -0.004, 0.0) * rise
 	shift += place.basis.inverse() * (_behind + _slow)
+	# While her left hand is up, her weight is on her right leg and her left shoulder comes forward.
+	# She leans a little to where the thing goes.
+	shift += Vector3(-0.007, -0.0015, 0.0) * _up.x
+	var works := Vector3(0.020 + clampf(_pull.z * 0.06, -0.08, 0.10), -0.13 + clampf(_pull.x * 0.10, -0.15, 0.15), 0.025 - clampf(_pull.x * 0.05, -0.08, 0.08)) * _up.x
 	var lean := Vector3(_lean.z, 0.0, -_lean.x)
 	var goal := Vector3(clampf(turning * 0.65, -0.75, 0.75), 0.0, 0.0)
 	var head: int = _id["Head"]
@@ -513,13 +546,15 @@ func _stack(delta: float, turning: float, place: Transform3D) -> void:
 		_whole[bone] = turn if parent < 0 else _whole[parent] * turn
 		match bone_name:
 			"Spine":
-				_whole[bone] = _turned(lean * 0.6) * _whole[bone]
+				_whole[bone] = _turned(lean * 0.6 + works * 0.4) * _whole[bone]
 			"Chest":
-				_whole[bone] = _turned(lean * 0.5) * _whole[bone]
+				_whole[bone] = _turned(lean * 0.5 + works * 0.6) * _whole[bone]
+			"UpperArm.R":
+				_whole[bone] = _turned(Vector3(0.10, 0.0, -0.03) * _up.x) * _whole[bone]
 			"Neck":
-				_whole[bone] = _turned(-lean * 0.5 + Vector3(_look.y, _look.x, 0.0) * 0.35) * _whole[bone]
+				_whole[bone] = _turned(-lean * 0.5 - works * 0.7 + Vector3(_look.y, _look.x, _look.z) * 0.35) * _whole[bone]
 			"Head":
-				_whole[bone] = _turned(Vector3(0.0, _look.x, 0.0) * 0.65) * _turned(_whole[bone] * _rest_whole[bone].inverse() * Vector3(_look.y * 0.65, 0.0, 0.0)) * _whole[bone]
+				_whole[bone] = _turned(Vector3(0.0, _look.x, _look.z) * 0.65) * _turned(_whole[bone] * _rest_whole[bone].inverse() * Vector3(_look.y * 0.65, 0.0, 0.0)) * _whole[bone]
 	# Where her look has to go from here, for the next frame.
 	if look_much > 0.0:
 		var ahead := _whole[head] * _rest_whole[head].inverse() * Vector3.BACK
@@ -527,10 +562,99 @@ func _stack(delta: float, turning: float, place: Transform3D) -> void:
 		var yaw := angle_difference(atan2(ahead.x, ahead.z), clampf(atan2(to.x, to.z), -1.0, 1.0)) + _look.x
 		var pitch := asin(clampf(ahead.y, -1.0, 1.0)) - clampf(atan2(to.y, Vector2(to.x, to.z).length()), -0.45, 0.45) + _look.y
 		goal = goal.lerp(Vector3(clampf(yaw, -1.0, 1.0), clampf(pitch, -0.4, 0.4), 0.0), look_much)
-	_aim = goal - _look
-	var pair := _spring(_look, _look_speed, goal, 0.085, delta)
+	_aim = Vector3(goal.x - _look.x, goal.y - _look.y, 0.0)
+	# Her head goes the last bit only in part: her eyes do the rest. It is a little to the side then.
+	goal = goal - Vector3(clampf(goal.x - _look.x, -0.10, 0.10), clampf(goal.y - _look.y, -0.07, 0.07), 0.0) * 0.5 * _up.x
+	goal += Vector3(_glance.x * 0.07, -_glance.y * 0.05, 0.0) * look_much
+	goal.z = -0.07 * _up.x
+	var pair := _spring(_look, _look_speed, goal, lerpf(0.085, 0.15, _up.x), delta)
 	_look = pair[0]
 	_look_speed = pair[1]
+
+
+## How far her arm is up. Each part of it starts softly and a little after the one before it.
+func _raise(delta: float, place: Transform3D) -> void:
+	if reaches and _will < 0.02 and _up.x < 0.02:
+		# Eyes that go to another thing often blink on the way.
+		_next_blink = minf(_next_blink, 0.10)
+	_will = lerpf(_will, 1.0 if reaches else 0.0, 1.0 - exp(-LN2 * delta / (0.06 if reaches else 0.09)))
+	var after := 0.10 if reaches else 0.17
+	for part: int in 3:
+		var pair := _spring(Vector3(_up[part], 0.0, 0.0), Vector3(_up_speed[part], 0.0, 0.0), Vector3(_will if part == 0 else _up[part - 1], 0.0, 0.0), [after, 0.065, 0.075][part], delta)
+		_up[part] = pair[0].x
+		_up_speed[part] = pair[1].x
+	var speed := Vector3.ZERO
+	if reaches and _reach_was != Vector3.INF:
+		speed = (place.basis.inverse() * (reach_at - _reach_was) / delta).limit_length(4.0)
+	_reach_was = reach_at if reaches else Vector3.INF
+	var pulls := _spring(_pull, _pull_speed, speed, 0.11, delta)
+	_pull = pulls[0]
+	_pull_speed = pulls[1]
+
+
+func _reach(delta: float, place: Transform3D) -> void:
+	if _up.x <= 0.001 and _up.z <= 0.001:
+		_reach_way = Vector3.ZERO
+		return
+	var up: int = _id[ARM[0]]
+	var low: int = _id[ARM[1]]
+	var end: int = _id[ARM[2]]
+	var upper := _rest_at[low].length()
+	var fore := _rest_at[end].length()
+	# Where the thing is from her shoulder, and where it will be in a moment: her hand leads it.
+	var to := place.affine_inverse() * reach_at - _at[up] + Vector3(_pull.x, 0.0, _pull.z) * 0.16
+	# Out beside her, or before her, and never through her. Her hand gives more than the thing does.
+	_aside = lerpf(_aside, reach_aside, 1.0 - exp(-delta * 4.0))
+	var yaw := clampf(lerpf(0.42, 1.02, _aside) + atan2(to.x, to.z) * 0.85 + clampf(_pull.x * 0.14, -0.30, 0.30), lerpf(0.05, 0.60, _aside), 1.90)
+	var pitch := clampf(atan2(to.y, Vector2(to.x, to.z).length()) + lerpf(-0.02, 0.03, _aside), lerpf(0.02, 0.06, _aside), lerpf(0.50, 0.36, _aside)) + clampf(_pull.z * 0.05, -0.10, 0.10)
+	# A hand that is held out is never still: her breath moves it, and it searches a little.
+	yaw += (0.034 * sin(_time * 1.27) + 0.016 * sin(_time * 2.71 + 1.3)) * _up.z
+	pitch += (0.030 * sin(_time * 1.63 + 0.7) + 0.013 * sin(_time * 3.30)) * _up.z
+	var goal := Vector3(sin(yaw) * cos(pitch), sin(pitch), cos(yaw) * cos(pitch))
+	if _reach_way == Vector3.ZERO:
+		_reach_way = goal
+		_reach_speed = Vector3.ZERO
+	var pair := _spring(_reach_way, _reach_speed, goal, 0.12, delta)
+	_reach_way = pair[0]
+	_reach_speed = pair[1]
+	_roll = lerpf(_roll, reach_turn, 1.0 - exp(-delta * 7.0))
+	var way := _reach_way.normalized()
+	# What goes away from her she pushes, and what comes to her she draws, with her elbow.
+	_push_out = lerpf(_push_out, clampf(_pull.dot(way) * 0.085, -0.20, 0.12), 1.0 - exp(-delta * 10.0))
+	# Up in a bow before her, with the elbow first. Her arm stays bent: she holds nothing, and
+	# reaches for nothing.
+	var hangs := (_at[end] - _at[up]).normalized()
+	var bow := (hangs.slerp(way, _up.x) + Vector3(0.0, 0.0, 0.30) * sin(PI * clampf(_up.x, 0.0, 1.0))).normalized()
+	var far := lerpf((_at[end] - _at[up]).length(), (upper + fore) * (lerpf(0.84, 0.915, _aside) + 0.012 * sin(_time * 1.63) + _push_out * lerpf(1.0, 0.7, _aside)), _up.y) * (1.0 - 0.16 * sin(PI * clampf(_up.y, 0.0, 1.0)))
+	far = clampf(far, absf(upper - fore) + 0.001, (upper + fore) * 0.998)
+	var pole := (Vector3(0.42, -1.0, -0.20) - bow * Vector3(0.42, -1.0, -0.20).dot(bow)).normalized()
+	var was_pole := _at[low] - _at[up]
+	was_pole = was_pole - bow * was_pole.dot(bow)
+	if was_pole.length() > 0.002:
+		pole = was_pole.normalized().slerp(pole, _up.x).normalized()
+	var k := clampf((upper * upper + far * far - fore * fore) / (2.0 * upper * far), -1.0, 1.0)
+	var elbow := _at[up] + bow * upper * k + pole * upper * sqrt(1.0 - k * k)
+	var end_at := _at[up] + bow * far
+	var hand := (_whole[low].inverse() * _whole[end]).normalized()
+	_whole[up] = (Quaternion((_whole[up] * _rest_at[low]).normalized(), (elbow - _at[up]).normalized()) * _whole[up]).normalized()
+	_at[low] = elbow
+	_whole[low] = (Quaternion((_whole[low] * _rest_at[end]).normalized(), (end_at - elbow).normalized()) * _whole[low]).normalized()
+	_at[end] = end_at
+	_whole[end] = (_whole[low] * hand).normalized()
+	# Its fingers up, its palm to the thing.
+	var fingers := _rest_whole[end] * Vector3.UP
+	var palm := (Vector3.LEFT - fingers * Vector3.LEFT.dot(fingers)).normalized()
+	var fore_way := (end_at - elbow).normalized()
+	# Her hand is loose: on the way up it hangs, on the way down it floats, and it trails what it moves.
+	var trails := clampf(_up_speed.y * 0.30, -0.9, 1.1)
+	var fingers_to := (Vector3.UP * (0.74 - trails) + fore_way * 0.66 - Vector3(_pull.x, _pull.y, _pull.z).limit_length(2.0) * 0.16).normalized()
+	fingers_to = Quaternion(way, _roll) * fingers_to
+	var thing := (to.normalized() + way * 0.5).normalized()
+	var palm_to := (thing - fingers_to * thing.dot(fingers_to)).normalized()
+	var was := Basis(palm, fingers, palm.cross(fingers))
+	var goes := Basis(palm_to, fingers_to, palm_to.cross(fingers_to))
+	var open_ := ((goes * was.inverse()).get_rotation_quaternion() * _rest_whole[end]).normalized()
+	_whole[end] = _whole[end].slerp(open_, smoothstep(0.10, 0.95, _up.z)).normalized()
 
 
 ## Puts each foot on its place on the ground and bends the leg to it.
@@ -733,7 +857,8 @@ func _move_face(name: String, delta: float) -> void:
 	if _next_glance <= 0.0:
 		_next_glance = randf_range(0.9, 3.2)
 		_glance = Vector2(randf_range(-1.0, 1.0), randf_range(-0.5, 0.6)) * 0.55 if _glance == Vector2.ZERO else Vector2.ZERO
-	var idle := _glance * (1.0 - look_much) * (1.0 - asleep)
+	# What she watches she goes over with her eyes, too, only less.
+	var idle := _glance * (1.0 - 0.55 * look_much) * (1.0 - asleep)
 	var goal := Vector3(clampf(_aim.x * 2.6 + idle.x, -1.0, 1.0), clampf(-_aim.y * 2.6 + idle.y, -1.0, 1.0), 0.0)
 	var pair := _spring(_gaze, _gaze_speed, goal, 0.035, delta)
 	_gaze = pair[0]

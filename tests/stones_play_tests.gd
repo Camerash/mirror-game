@@ -40,6 +40,8 @@ func run() -> void:
 	await _views()
 	await _falls()
 	await _stays()
+	await _brings()
+	await _keeps_steps()
 	await _back()
 	await _hints()
 	print("stones play: %d checks, %d failures" % [checks, failures])
@@ -141,7 +143,7 @@ func _falls() -> void:
 		check(play.falls == (2 if turns else 1), "she falls when the image goes away under her")
 		check(play.cell == IMAGE and play.rests.is_equal_approx(glass), "she and the mirror are back where they were")
 		check(play.history.size() == 2, "a fall is no move")
-		check(absf(play.place.her.position.y - play.place.height(Vector2(IMAGE))) < 0.02, "she stands on the image again")
+		check(absf(play.place.her.position.y - play.place.height(Vector2(IMAGE), play.glass)) < 0.02, "she stands on the image again")
 
 
 ## The mirror slides along itself, and the same stone is under her all the time.
@@ -150,6 +152,63 @@ func _stays() -> void:
 	await slide(Vector2(0, -1))
 	await calm()
 	check(play._fall.is_empty() and play.cell == IMAGE and is_equal_approx(play.rests.y, 2.5), "she stays where the image under her stays")
+
+
+## Whatever the mirror does, as long as land is shown under her she stands on top of it, and it is
+## never the image of a piece that goes down into the lake.
+func _brings() -> void:
+	await _open(8, 0)
+	await slide(Vector2(0, 3))
+	await calm()
+	await tap(play.place.eye.shown(Vector2(2, 3)))
+	await calm()
+	var luck := RandomNumberGenerator.new()
+	luck.seed = 9
+	var wrong := 0
+	for number: int in 8:
+		var eye: StoneEye = play.place.eye
+		var from := eye.shown(Vector2(play.glass.x, play.glass.y), 0.7)
+		var to := eye.shown(eye.ground(from) + Vector2(luck.randf_range(-0.9, 0.9), luck.randf_range(-0.9, 0.9)))
+		button(from, true)
+		for share: int in range(1, 13):
+			move(from.lerp(to, share / 12.0))
+			await process_frame
+			var feet := Vector2(play.place.her.position.x, play.place.her.position.z)
+			if play._fall.is_empty() and not play._busy_dark and play.rule.carries(play.shown(), feet):
+				var at := StoneRule.image_of(play.shown(), feet)
+				var sunk: float = 0.0
+				for piece: Dictionary in play.place._pieces:
+					if piece["cells"].has(Vector2i(at.round())):
+						sunk = piece["sunk"]
+				if sunk > 0.0 or absf(play.place.her.position.y - play.place.height(feet, play.shown())) > 0.04:
+					wrong += 1
+		button(to, false)
+		await calm()
+	check(wrong == 0, "the gold that moves under her was not at her feet in %d pictures" % wrong)
+
+
+## Real land never has the steps that she makes on gold, and no move of the mirror takes any away.
+func _keeps_steps() -> void:
+	await _open(8, 0)
+	# Without a screen she has no cloth, and her feet tell nobody where they are (`StonePlace._dress`).
+	if not play.place.her.motion.stepped.is_connected(play.place._step):
+		play.place.her.motion.stepped.connect(play.place._step)
+	await slide(Vector2(0, 3))
+	await calm()
+	await tap(play.place.eye.shown(Vector2(2, 3)))
+	await calm()
+	var steps: Array = play.place._prints._steps
+	var real := steps.filter(func(step: Dictionary) -> bool: return not step["beyond"]).size()
+	var gold := steps.size() - real
+	check(real > 3 and gold > 1, "she leaves steps on her side (%d) and others on the gold (%d)" % [real, gold])
+	await slide(Vector2(1, 0))
+	await calm()
+	key(KEY_Z)
+	await calm()
+	check(play.place._prints._steps.size() >= real + gold, "her steps are still there when the mirror has moved")
+	play.restart()
+	await calm()
+	check(play.place._prints._steps.is_empty(), "a new start has fresh snow")
 
 
 func _back() -> void:
@@ -225,12 +284,16 @@ func slide(by: Vector2) -> void:
 func drag(from: Vector2, to: Vector2) -> void:
 	button(from, true)
 	for number: int in 10:
-		var event := InputEventMouseMotion.new()
-		event.position = from.lerp(to, (number + 1) / 10.0)
-		event.button_mask = MOUSE_BUTTON_MASK_LEFT
-		root.push_input(event)
+		move(from.lerp(to, (number + 1) / 10.0))
 		await process_frame
 	button(to, false)
+
+
+func move(at: Vector2) -> void:
+	var event := InputEventMouseMotion.new()
+	event.position = at
+	event.button_mask = MOUSE_BUTTON_MASK_LEFT
+	root.push_input(event)
 
 
 func tap(at: Vector2) -> void:
