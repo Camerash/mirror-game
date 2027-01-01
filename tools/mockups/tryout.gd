@@ -11,6 +11,7 @@ const MUSIC := preload("res://assets/audio/ambient_loop.wav")
 ## As in `app.gd`: the shape of a phone, in points.
 const WINDOW := Vector2(400, 866)
 const PALE := 0.55
+const SPEED := "user://speed.txt"
 
 var play: StonePlay
 var stage := 0
@@ -21,6 +22,8 @@ var _row := HFlowContainer.new()
 var _buttons: Array = []
 var _on := StyleBoxFlat.new()
 var _off := StyleBoxEmpty.new()
+var _took: Array[float] = []
+var _since := 0.0
 
 
 func _ready() -> void:
@@ -44,9 +47,26 @@ func _ready() -> void:
 
 
 ## It starts again after she has gone through the door.
-func _process(_delta: float) -> void:
+func _process(delta: float) -> void:
+	_measure(delta)
 	if play._done > play._gone + StonePlay.AFTER_HER and not play._busy_dark:
 		play._through_dark(play.open.bind(stage), 1.6)
+
+
+## Writes down how long the pictures take, as nobody has measured it on a phone: for every five
+## seconds the middle one, the slowest in a hundred and the slowest, in milliseconds.
+func _measure(delta: float) -> void:
+	_took.append(delta * 1000.0)
+	_since += delta
+	if _since < 5.0:
+		return
+	_took.sort()
+	var file := FileAccess.open(SPEED, FileAccess.READ_WRITE if FileAccess.file_exists(SPEED) else FileAccess.WRITE)
+	if file:
+		file.seek_end()
+		file.store_line("%.1f %.1f %.1f" % [_took[_took.size() / 2], _took[int(_took.size() * 0.99)], _took[-1]])
+	_took.clear()
+	_since = 0.0
 
 
 func _input(event: InputEvent) -> void:
@@ -128,7 +148,7 @@ func _place_row() -> void:
 
 
 func _shape_window() -> void:
-	if DisplayServer.get_name() == "headless" or "--keep-window" in OS.get_cmdline_user_args():
+	if DisplayServer.get_name() == "headless" or OS.has_feature("mobile") or "--keep-window" in OS.get_cmdline_user_args():
 		return
 	var size := WINDOW * DisplayServer.screen_get_scale()
 	var usable := Vector2(DisplayServer.screen_get_usable_rect().size) * 0.95
