@@ -534,7 +534,7 @@ index 4294bd4..7fcdfc4 100644
  var _enters := false
  var _gone := INF
 diff --git a/stones/set.gdshaderinc b/stones/set.gdshaderinc
-index 095034b..a894a2e 100644
+index 095034b..be8c5e4 100644
 --- a/stones/set.gdshaderinc
 +++ b/stones/set.gdshaderinc
 @@ -36,6 +36,8 @@ varying vec3 here;
@@ -546,15 +546,16 @@ index 095034b..a894a2e 100644
  varying float behind;
  // The land of a stage from above: how far inside its shore (over 0.5), and how high.
  uniform sampler2D land : filter_linear, repeat_disable;
-@@ -45,6 +47,7 @@ uniform sampler2D reaches : hint_default_black, filter_linear, repeat_disable;
+@@ -45,6 +47,8 @@ uniform sampler2D reaches : hint_default_black, filter_linear, repeat_disable;
  varying float fold;
  varying float left;
  varying float under_real;
 +varying float over;
++varying float splinter;
  const float BEND = 0.10;
  const float CORNER = 0.46;
  
-@@ -65,13 +68,30 @@ float in_shore(vec2 a, mat4 back) {
+@@ -65,13 +69,30 @@ float in_shore(vec2 a, mat4 back) {
  float in_window(vec2 a) {
  	float sways = 0.075 * smoothstep(0.30, 0.70, textureLod(noises, a * vec2(0.19, 0.15) + 0.3, 5.0).x) + 0.03 * textureLod(noises, a * 0.35, 5.0).y;
  	vec2 q = vec2(abs(a.x) - (1.0 - CORNER), a.y - (deep - CORNER));
@@ -587,7 +588,7 @@ index 095034b..a894a2e 100644
  	float h = clamp(0.5 + 0.5 * (window - shore) / MEET, 0.0, 1.0);
  	return mix(window, shore, h) - MEET * h * (1.0 - h);
  }
-@@ -92,7 +112,8 @@ bool joins(vec2 q, mat4 back) {
+@@ -92,7 +113,8 @@ bool joins(vec2 q, mat4 back) {
  
  vec4 steps_at(vec2 q) {
  	// She has no image, and no more have her steps: on an image are only those made there.
@@ -597,11 +598,12 @@ index 095034b..a894a2e 100644
  }
  
  float pressed(vec2 q) {
-@@ -141,17 +162,20 @@ void vertex() {
+@@ -141,17 +163,21 @@ void vertex() {
  	fold = 0.0;
  	left = 1.0;
  	under_real = 0.0;
 +	over = 0.0;
++	splinter = 0.0;
  	behind = 1.0;
  	if (mirrored) {
  		// Where the mirror stops, the snow bends down to the water, and its edge is no
@@ -620,18 +622,23 @@ index 095034b..a894a2e 100644
  			// Its own shore stays as it is.
  			float cuts = smoothstep(0.004, 0.045, in_shore(at.xz, back_) - in_);
  			if (past > 0.0 && cuts > 0.0) {
-@@ -159,8 +183,8 @@ void vertex() {
+@@ -159,32 +185,39 @@ void vertex() {
  				vec2 g = vec2(in_both(at.xz + vec2(NEAR_, 0.0), back_) - in_both(at.xz - vec2(NEAR_, 0.0), back_), in_both(at.xz + vec2(0.0, NEAR_), back_) - in_both(at.xz - vec2(0.0, NEAR_), back_)) / (2.0 * NEAR_);
  				float steep = max(length(g), 0.35);
  				vec2 out_ = -g / steep;
 -				float drop = past < BEND ? BEND - sqrt(BEND * BEND - past * past) : past;
 -				at.xz -= out_ * cuts * (min(max(-in_, 0.0) / steep, 0.6) + 0.030 * smoothstep(0.11, 0.15, drop));
+-				if (in_both(at.xz - out_ * 0.10, back_) < 0.03) {
+-					drop = 1.0;
+-				}
+-				drop *= cuts;
 +				float drop = past < bend_ ? bend_ - sqrt(bend_ * bend_ - past * past) : past;
 +				at.xz -= out_ * cuts * (min(max(-in_, 0.0) / steep, 0.6) + (edge_kind > 4.5 ? 0.055 : 0.030) * smoothstep(0.11, 0.15, drop));
- 				if (in_both(at.xz - out_ * 0.10, back_) < 0.03) {
- 					drop = 1.0;
- 				}
-@@ -170,21 +194,29 @@ void vertex() {
++				// A corner that is only a splinter goes, and the bit of its own bank goes with it.
++				splinter = in_both(at.xz - out_ * 0.10, back_) < 0.03 ? 1.0 : 0.0;
++				drop = mix(drop * cuts, 1.0, splinter);
+ 				vec2 from_ = (back_ * vec4(at.x, 0.0, -at.z, 1.0)).xz;
+ 				float top_ = mix(-0.05, 0.20, textureLod(land, (from_ - land_at.xy) / land_at.zw, 0.0).g) - drop;
  				if (top_ < at.y) {
  					at.y = top_;
  					fold = drop;
@@ -665,16 +672,16 @@ index 095034b..a894a2e 100644
  		VERTEX = (inverse(MODEL_MATRIX) * vec4(world, 1.0)).xyz;
  	}
  #endif
-@@ -201,7 +233,7 @@ void fragment() {
+@@ -201,7 +234,7 @@ void fragment() {
  #ifdef LAND
  	if (mirrored) {
  		cut = left;
 -		if (behind < 0.0002 || at.z < -0.30 || inside_land(world.xz) > 0.012 || (real_at(floor(world.xz + 0.5)) && !joins(world.xz, inverse(to_pane)))) {
-+		if (behind < 0.0002 || at.z < -0.30 || inside_land(world.xz) > 0.012 + 0.22 * over || (apart < 0.5 && real_at(floor(world.xz + 0.5)) && !joins(world.xz, inverse(to_pane)))) {
++		if (splinter > 0.5 || behind < 0.0002 || at.z < -0.30 || inside_land(world.xz) > 0.012 + 0.22 * over || (apart < 0.5 && real_at(floor(world.xz + 0.5)) && !joins(world.xz, inverse(to_pane)))) {
  			discard;
  		}
  	}
-@@ -317,11 +349,76 @@ void fragment() {
+@@ -317,11 +350,77 @@ void fragment() {
  	if (mirrored) {
  		vec3 rock = mix(vec3(0.105, 0.046, 0.016), vec3(0.330, 0.165, 0.062), smoothstep(0.2, 0.8, noise31(vec3(world.x * 2.0, world.y * 26.0, world.z * 2.0)))) * (0.55 + 0.75 * max(dot(up, sun), 0.0));
  		rock *= smoothstep(water - 0.02, water + 0.10, world.y) * 0.75 + 0.25;
@@ -712,6 +719,7 @@ index 095034b..a894a2e 100644
 +				// The side that the mirror made: it looks along the glass.
 +				float window = in_window(at.xz);
 +				float made = smoothstep(0.105, 0.080, window) * smoothstep(0.0, 0.05, at.z);
++				made = max(made, smoothstep(0.02, 0.20, splinter));
 +				float snowy = clamp(white.x * 1.4 - 0.2, 0.0, 1.0);
 +				// How far this point is below the top of the snow: from the map, as the mesh is too coarse for a clean line.
 +				float below = mix(-0.05, 0.20, textureLod(land, (from.xz - land_at.xy) / land_at.zw, 0.0).g) - world.y - 0.44 * sunk * step(0.001, apart);
@@ -752,7 +760,7 @@ index 095034b..a894a2e 100644
  	}
  	float hers_ = texture(reaches, (world.xz - cells_at.xy) / cells_at.zw).r;
  	float lights = wave_at(world) * smoothstep(0.3, 0.7, hers_);
-@@ -337,6 +434,11 @@ void fragment() {
+@@ -337,6 +436,11 @@ void fragment() {
  	}
  	float lights = 0.0;
  #endif

@@ -27,7 +27,8 @@ the control and stage more intuitive."
   light. The clear ice of the trial stays. See "A trial, and the owner's answer" in
   `docs/stones.md`. Do not build a look into the game before the choice.
 - Done in the game (owner, 2027-01-01): the mirror reflects land however far away it is, also
-  past the edge of the stage. Only its width bounds an image.
+  past the edge of the stage. Only its width bounds an image. A finger that goes diagonally
+  no longer makes the mirror jump to the other row (found in a clip).
 - How to make boards like these: `docs/art/mockups.md`, scripts in `tools/mockups/`.
 - After that (owner): better puzzles and tutorials, more intuitive controls and stages.
 - The goal (owner, 2026-12-31): an exit, as in Monument Valley; her sister only hinted at, and

@@ -38,6 +38,8 @@ show. No image generator is used.
    meet all that it can meet: other land, a tree, the door, her. The owner found two faults in the
    first clip that no still had shown: land in the ice that is not reflected, and real land that
    broke through the gold. Ask at each picture: does the rule say that this is here?
+   Compare each picture with the one before it, too: a jump of one picture is easy to miss by eye,
+   and may be a fault of the game itself (a diagonal drag was).
 10. **Send the pictures with an opinion:** what each look does well and what it costs, which one
     you would take and why, and one question at the end. If a look promises something that the
     rule does not do, say so. Then wait.
