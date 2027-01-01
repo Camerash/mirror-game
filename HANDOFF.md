@@ -21,6 +21,10 @@ the control and stage more intuitive."
   [...] focus on refining this on a single stage first"). Start it with `-- --stones=9`. Two
   things are ON TRIAL in it and wait for the owner's word: the lines of the lake with the
   morning on them, and the old stone door as the way out.
+- **Waiting for the owner's choice** ("Let me think about it", 2027-01-01): the gold's edge A, B
+  or C, and the light's reach 1, 2 or 3. The clear ice of the trial stays. See "A trial, and the
+  owner's answer" in `docs/stones.md`. Do not build a look into the game before the choice.
+- How to make boards like these: `docs/art/mockups.md`, scripts in `tools/mockups/`.
 - After that (owner): better puzzles and tutorials, more intuitive controls and stages.
 - The goal (owner, 2026-12-31): an exit, as in Monument Valley; her sister only hinted at, and
   not in every stage. Before, whether to complete the ring is the goal was open.

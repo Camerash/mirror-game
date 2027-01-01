@@ -1,0 +1,100 @@
+# How to make mock-ups of a look
+
+The owner on the first boards made this way (2027-01-01): "These mock-ups are really nice."
+Use this when a look has to be chosen before it is built: a material, an edge, a light. The
+mock-ups are stills from the game's own engine, so what the owner picks is what the game can
+show. No image generator is used.
+
+![The board of the gold's edge](mockups/gold_edges.jpg)
+
+## The way of working
+
+1. **Sort the owner's words first** into what to keep, what to go back to, what is refused and
+   what is asked. "Keep" and "go back" are the base of every picture. Nothing refused comes
+   back in a new dress (the lists are in `HANDOFF.md` and `docs/stones.md`).
+2. **One question for each board.** The example has two: how the gold ends, and how far the
+   light reaches. Never mix them in one picture, or the owner cannot say which part they like.
+3. **Three looks that are truly different**, and the present game as the first picture. Each
+   look needs one idea that can be said in a few words ("layers of snow", "thin fade", "cut by
+   ice"). Three strengths of one idea are not three looks.
+4. **Work in a copy.** The game does not change until the owner has picked.
+5. **Make the looks as switches in one shader**, not as three copies. Then everything else is
+   the same in all pictures, and one script takes them all at the same moment.
+6. **Reach the moment as a player does**, with a finger that slides and taps. The picture then
+   shows a state that the game really has, with her pose, the lines and the wave in it.
+7. **Look at small pictures yourself, and repair, before the full ones.** Plan for two or three
+   rounds. Crop close: faults in an edge do not show in the whole view.
+8. **Make the board for a phone:** the same crop for all, a letter or number and a short name
+   above each, two columns at most, under 400 KB. Letters for one board and numbers for the
+   other, so that an answer can be "A and 2".
+9. **If the question is about movement, add a short clip** with the looks one under the other
+   at the same moment. The stills could not show that the light changes its length; the clip did.
+10. **Send the pictures with an opinion:** what each look does well and what it costs, which one
+    you would take and why, and one question at the end. If a look promises something that the
+    rule does not do, say so. Then wait.
+
+## The steps, with the scripts
+
+The scripts are in `tools/mockups/`. `G` is the Godot program (`HANDOFF.md`, "How to run and
+check"), `W` a working folder outside the project that does not exist yet.
+
+```bash
+mkdir -p $W && cp -a . $W/game && cd $W/game      # the copy; with .godot, or import it first
+git apply docs/trials/stage9_looks.patch          # only for the example: its looks
+
+export GODOT=$G
+SIZE=half tools/mockups/render.sh . $W/pictures my_looks.txt             # for your own eyes
+SIZE=full tools/mockups/render.sh . $W/pictures my_looks.txt             # for the owner
+SIZE=small EVERY=1 tools/mockups/render.sh . $W/pictures my_clip.txt     # moving pictures
+python3 tools/mockups/board.py my_boards.json $W/pictures $W/out
+```
+
+- **The looks file** has one line for each picture: `name | switches | what the finger does`.
+  The words for the finger are at the top of `film.gd`. Example: `tools/mockups/stage9_looks/`
+  (`stills.txt`, `clip.txt`, `boards.json`, `clip.json`), which makes both boards above and
+  the clip.
+- **The switches** are plain shader uniforms, for example `uniform float edge_kind = 0.0;`, with
+  0 for the game as it is now. Put them in `stones/look.gdshaderinc`, which all shaders of the
+  stones include. `film.gd` sets them on every material, and stops if no shader knows the name.
+- `film.gd` plays the stones only (`StonePlay`). For another kind of stage, change the lines in
+  `run()` that make it.
+- Without a graphics chip, four full stills take about 40 seconds and the clip of three about a
+  minute and a half. Run more than that in the background. Name single looks at the end of the line to take only
+  those again.
+
+Keep afterwards: the looks as a patch in `docs/trials/` (in the copy: `git diff -- stones world`), the boards as JPG, and the owner's answer in `docs/stones.md`. Delete the patch when
+the chosen look is in the game. The clip is not for Git.
+
+## What made these looks work
+
+- **Colour a thing that goes into the water with the water's own colour.** The foot of the gold
+  calls `lake()` for the spot where it stands. A colour chosen by hand gave a pale band there.
+- **Fade the foot, keep the top edge.** The outline is read at the top. A thin bright line along
+  the fold (`exp(-pow((fold - 0.055) * 50.0, 2.0))`) makes it finer than any fade does.
+- **A cut by ice has to look like the ice beside it:** dark and blue, clear at the foot, with few
+  thin cracks. The first try was pale with a strong pattern and looked like marble.
+- **Uneven edges come from the noise that the game already has**, in wide, low waves. Strong noise
+  on an edge looks torn.
+- **Quiet light is a low, even strength with soft ends**, and more only by the land. Judge it
+  beside the present game: what is right close up is often too strong in the whole view.
+- **Say what the rule says.** The best reach for the light is the one the mirror really has.
+
+## Traps
+
+- `cp -a . $W/game` into a folder that exists puts the copy one level deeper.
+- An include into another shader can clash in its names (`light`, `wide`). Rename in the copy.
+- `skip` stops the drawing and `film` starts it again. Without `film` a shot is black or old.
+- Give the play time to rest (`wait:30` to `wait:50`) before a shot, or the lines still run.
+- The falling snow is different in each picture. That is not a fault of the look.
+- `--clean` hides the row of stage buttons of debug builds; `render.sh` sets it.
+- After an error in a shader a picture can still come, without the broken part. `render.sh` reads
+  the log and says FAILED; the log is beside the pictures.
+
+## When another way is better
+
+- **A new rule or a new puzzle:** a small sketch that can be played in the browser, at 45 degrees,
+  before any art. The rule of the stones was found and approved that way.
+- **A new thing** (the door, the ice): a drawing by code first, then model it in Blender
+  (`docs/art/blender-workflow.md`) and show it in the stage.
+- **The final look in the game** still needs the art gate of `AGENTS.md`: a picture beside the
+  target, a reviewer who did not make it, and the owner.

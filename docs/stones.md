@@ -86,6 +86,10 @@ Looks shown after that, for the owner to choose from:
   the whole lake. 3 is only true if the mirror reflected at any distance, which is a change of
   the rule.
 
+The owner (2027-01-01): "These mock-ups are really nice. Let me think about it." No look is
+chosen yet. The boards: [the edges](art/mockups/gold_edges.jpg), [the light](art/mockups/light_reach.jpg).
+How they were made: `docs/art/mockups.md`.
+
 `docs/trials/stage9_looks.patch` holds the ice, the hand and all these looks with their
 switches (`git apply`). Delete it once the choice is in the game.
 

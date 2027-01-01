@@ -47,6 +47,8 @@
   engine and shaders first, else Blender, SVG or canvas. Do not use Gemini or
   another image generator for them. `tools/gemini/image.py` is no longer used.
   Music is not affected.
+- To show the owner looks to choose from, follow `docs/art/mockups.md`: the method, the
+  scripts in `tools/mockups/` and an example.
 - AI 3D (Tripo, Meshy; keys `TRIPO_API_KEY`, `MESHY_API_KEY`): organic props
   only, never the gameplay ground. Treat the result as a draft: remesh or
   decimate it and repaint it in the project palette in Blender before it goes

@@ -1,0 +1,4 @@
+# The light's reach while the mirror slides away from the land. Run with SIZE=small EVERY=1.
+c0 | edge_kind=1,reach_kind=0 | skip wait:40 slide:1,2,30 wait:50 film wait:8 slide:-2,0,50 wait:16
+c1 | edge_kind=1,reach_kind=1 | skip wait:40 slide:1,2,30 wait:50 film wait:8 slide:-2,0,50 wait:16
+c2 | edge_kind=1,reach_kind=2 | skip wait:40 slide:1,2,30 wait:50 film wait:8 slide:-2,0,50 wait:16

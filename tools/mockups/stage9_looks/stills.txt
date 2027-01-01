@@ -1,0 +1,13 @@
+# The looks of 2027-01-01 for stage 9. They need docs/trials/stage9_looks.patch in the copy.
+# The gold's edge: she has crossed, and the finger still holds the mirror.
+e0 | edge_kind=0,reach_kind=0 | skip wait:40 slide:0,3,48 wait:30 tap:2,3 wait:100 hold:0,-1,20 wait:6 film shot:a
+e1 | edge_kind=1,reach_kind=0 | skip wait:40 slide:0,3,48 wait:30 tap:2,3 wait:100 hold:0,-1,20 wait:6 film shot:a
+e2 | edge_kind=2,reach_kind=0 | skip wait:40 slide:0,3,48 wait:30 tap:2,3 wait:100 hold:0,-1,20 wait:6 film shot:a
+e3 | edge_kind=3,reach_kind=0 | skip wait:40 slide:0,3,48 wait:30 tap:2,3 wait:100 hold:0,-1,20 wait:6 film shot:a
+# The light's reach: the mirror near the land (n) and far from it (f).
+r0n | edge_kind=1,reach_kind=0 | skip wait:40 slide:1,2,30 wait:50 film shot:a
+r0f | edge_kind=1,reach_kind=0 | skip wait:40 slide:-1,2,30 wait:50 film shot:a
+r1n | edge_kind=1,reach_kind=1 | skip wait:40 slide:1,2,30 wait:50 film shot:a
+r1f | edge_kind=1,reach_kind=1 | skip wait:40 slide:-1,2,30 wait:50 film shot:a
+r2n | edge_kind=1,reach_kind=2 | skip wait:40 slide:1,2,30 wait:50 film shot:a
+r2f | edge_kind=1,reach_kind=2 | skip wait:40 slide:-1,2,30 wait:50 film shot:a
