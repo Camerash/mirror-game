@@ -59,8 +59,12 @@ themselves are very satisfactory. So let's try to focus on refining this on a si
 first." The one stage is 9. Do not work on the other nine.
 
 Proposal of the agent, built: if the mirror slides along itself and the same image stays
-under her, she keeps standing. In the sketch every move made her fall. It changes the
-fewest moves of no stage.
+under her, she keeps standing. In the sketch every move made her fall. She is not carried:
+along the glass an image keeps its place, and only the part of it that shows changes. The
+present stages 8, 9 and 10 cannot be solved without this (stage 9: three of its four moves).
+In 89 random layouts it opened 21 that had no way, and made none of the other 68 shorter
+(2027-01-01). OPEN: the owner likes it and asks whether it limits the puzzles. To the owner
+it looks as if she rides the gold like a ship.
 
 ## The look: snow and one sheet of ice
 
