@@ -8,3 +8,6 @@ r0n | edge_kind=4,reach_kind=0 | skip wait:40 slide:1,2,30 wait:50 film shot:a
 r0f | edge_kind=4,reach_kind=0 | skip wait:40 slide:-1,2,30 wait:50 film shot:a
 r2n | edge_kind=4,reach_kind=2 | skip wait:40 slide:1,2,30 wait:50 film shot:a
 r2f | edge_kind=4,reach_kind=2 | skip wait:40 slide:-1,2,30 wait:50 film shot:a
+# The gold beside her land, the mirror at rest: it reaches over, or it keeps its outline.
+j0 | edge_kind=4,join_kind=0 | skip wait:40 slide:1,2,30 wait:50 film shot:a
+j1 | edge_kind=4,join_kind=1 | skip wait:40 slide:1,2,30 wait:50 film shot:a

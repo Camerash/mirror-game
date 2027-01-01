@@ -1,0 +1,8 @@
+{
+	"stage": 9,
+	"switches": [
+		{"name": "Edge", "uniform": "edge_kind", "key": "Tab", "first": 1, "choices": [["B", 2], ["D", 4], ["E", 5]]},
+		{"name": "Light", "uniform": "reach_kind", "key": "L", "first": 0, "choices": [["1", 0], ["3", 2]]},
+		{"name": "Reflection", "uniform": "join_kind", "key": "X", "first": 0, "choices": [["Exact", 1], ["Joined", 0]]}
+	]
+}

@@ -2,5 +2,7 @@
   {"file": "gold_edges.mp4", "width": 720, "crop": [40, 745, 640, 1125], "clips": [
     ["d2", "B  Thin fade"], ["d4", "D  Pale lip"], ["d5", "E  Hanging snow"]]},
   {"file": "light_reach.mp4", "width": 720, "crop": [0, 410, 585, 830], "clips": [
-    ["c0", "1  Follows the land (now)"], ["c2", "3  Across the whole lake"]]}
+    ["c0", "1  Follows the land (now)"], ["c2", "3  Across the whole lake"]]},
+  {"file": "gold_join.mp4", "width": 720, "crop": [40, 700, 800, 1200], "clips": [
+    ["m0", "Joined: reaches over to the land (now)"], ["m1", "Exact: keeps its own outline"]]}
 ]

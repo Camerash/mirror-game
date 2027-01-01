@@ -3,5 +3,7 @@
     ["e2/a.png", "B  Thin fade"], ["e4/a.png", "D  Pale lip"], ["e5/a.png", "E  Hanging snow"]]},
   {"file": "light_reach.jpg", "columns": 2, "width": 760, "crop": [0, 770, 1170, 1694], "quality": 86, "pictures": [
     ["r0n/a.png", "1  Follows the land (now)"], ["r0f/a.png", ""],
-    ["r2n/a.png", "3  Across the whole lake"], ["r2f/a.png", ""]]}
+    ["r2n/a.png", "3  Across the whole lake"], ["r2f/a.png", ""]]},
+  {"file": "gold_join.jpg", "columns": 1, "width": 900, "crop": [330, 1120, 1130, 1560], "quality": 86, "pictures": [
+    ["j0/a.png", "Joined: reaches over to the land (now)"], ["j1/a.png", "Exact: keeps its own outline"]]}
 ]

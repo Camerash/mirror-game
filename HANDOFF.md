@@ -23,8 +23,9 @@ the control and stage more intuitive."
   morning on them, and the old stone door as the way out.
 - **Waiting for the owner's choice** (2027-01-01): the gold's edge B (preferred of the first
   three, "but I do think we have potential to be better"), or the new D (proposed) or E; and the
-  light's reach 1 or 3 (2 is refused). The owner may want to play stage 9 before choosing the
-  light. The clear ice of the trial stays. See "A trial, and the owner's answer" in
+  light's reach 1 or 3 (2 is refused); and whether the gold keeps the exact outline of its
+  land (proposed) or reaches over to real land as now. The owner has a Mac app of stage 9 with
+  a switch for each, made with `tools/mockups/mac_app.sh` and not yet tried on a Mac. The clear ice of the trial stays. See "A trial, and the owner's answer" in
   `docs/stones.md`. Do not build a look into the game before the choice.
 - Done in the game (owner, 2027-01-01): the mirror reflects land however far away it is, also
   past the edge of the stage. Only its width bounds an image. A finger that goes diagonally

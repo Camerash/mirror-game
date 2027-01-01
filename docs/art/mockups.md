@@ -73,6 +73,21 @@ python3 tools/mockups/board.py my_boards.json $W/pictures $W/out
   four. Run clips in the background. To check a movement, `EVERY=4` takes only each fourth picture.
   Name single looks at the end of the line to take only those again.
 
+**When the owner has to play to decide**, make a Mac app with the looks as buttons. It works here,
+without a Mac:
+
+```bash
+TEMPLATES=$T LEAVE="assets/sets/bridge/*,assets/sets/isles/*,assets/materials/*,levels/*" \
+  tools/mockups/mac_app.sh . $W/app tools/mockups/stage9_looks/tryout.json "Mirror Stage 9"
+```
+
+- `$T` holds `macos.zip` out of Godot's export templates of the same version (the `.tpz` on the
+  release page is a zip; check it against `SHA512-SUMS.txt`). `LINUX=1` makes the same game for this
+  machine: start it with `xvfb-run` and look at it before you send the app.
+- The switches are in `tryout.json`; the shell round the stage is `tryout.gd`.
+- The app is signed without a certificate. A Mac with an Apple chip starts nothing that is not
+  signed at all. The owner still has to allow it once: System Settings, Privacy & Security, Open Anyway.
+
 Keep afterwards: the looks as a patch in `docs/trials/` (in the copy: `git diff -- stones world`), the boards as JPG, and the owner's answer in `docs/stones.md`. Delete the patch when
 the chosen look is in the game. The clip is not for Git.
 

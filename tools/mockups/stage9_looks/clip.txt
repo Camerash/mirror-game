@@ -6,3 +6,6 @@ c2 | edge_kind=4,reach_kind=2 | skip wait:40 slide:1,2,30 wait:50 film wait:8 sl
 d2 | edge_kind=2,reach_kind=0 | skip wait:40 slide:0,3,48 wait:40 film wait:8 slide:0,-1,44 wait:14 slide:-1,-1,46 wait:12 slide:0,-1,32 wait:8 slide:1,0,36 wait:12
 d4 | edge_kind=4,reach_kind=0 | skip wait:40 slide:0,3,48 wait:40 film wait:8 slide:0,-1,44 wait:14 slide:-1,-1,46 wait:12 slide:0,-1,32 wait:8 slide:1,0,36 wait:12
 d5 | edge_kind=5,reach_kind=0 | skip wait:40 slide:0,3,48 wait:40 film wait:8 slide:0,-1,44 wait:14 slide:-1,-1,46 wait:12 slide:0,-1,32 wait:8 slide:1,0,36 wait:12
+# How the gold meets real land once the mirror rests: it reaches over (now), or it stays true. SIZE=half EVERY=1, names m0 m1.
+m0 | edge_kind=4,join_kind=0 | skip wait:40 film wait:10 slide:1,2,44 wait:24 slide:-1,1,40 wait:24
+m1 | edge_kind=4,join_kind=1 | skip wait:40 film wait:10 slide:1,2,44 wait:24 slide:-1,1,40 wait:24

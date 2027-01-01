@@ -129,7 +129,19 @@ Two looks came out of it, shown beside B:
   only its reflection fading ("caramel"), a red line like a dried wash (bacon), and a real
   overhang in the mesh (it got table legs at its corners).
 
-No look is chosen yet. The boards: [the edges](art/mockups/gold_edges.jpg), [the light](art/mockups/light_reach.jpg).
+**Does the gold change its shape to meet real land?** (owner, 2027-01-01, OPEN): "the reflection
+should really just be the exact same look and feel and size and outline of the original object [...]
+But it can be because it's magic, right? [...] I'm just thinking which direction is better, like to
+stay true to the reflection or not". Two things change it when the mirror comes to rest: its snow
+reaches up to 0.46 of a place towards real land, and the channel round that land closes.
+
+- Joined (`join_kind` 0, as in the game now): one way without a gap, but a new outline.
+- Exact (`join_kind` 1, proposed): the outline of the land it shows, moving or not. A thin line of
+  water stays between them, and she steps over it. Only real land takes something from it. The
+  wave of light has to say more clearly that she can go there; not solved yet.
+
+No look is chosen yet. The boards: [the edges](art/mockups/gold_edges.jpg), [the light](art/mockups/light_reach.jpg),
+[the join](art/mockups/gold_join.jpg). The owner has a Mac app of stage 9 with a switch for each (2027-01-01).
 How they were made: `docs/art/mockups.md`.
 
 `docs/trials/stage9_looks.patch` holds the ice, the hand and all these looks with their

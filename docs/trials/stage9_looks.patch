@@ -164,7 +164,7 @@ index f9a9765..e037c6b 100644
  const bool mirrored = true;
  #include "res://stones/set.gdshaderinc"
 diff --git a/stones/lake.gdshaderinc b/stones/lake.gdshaderinc
-index 19c6cbb..07157cc 100644
+index 19c6cbb..3ef6474 100644
 --- a/stones/lake.gdshaderinc
 +++ b/stones/lake.gdshaderinc
 @@ -35,21 +35,40 @@ float from_land(vec2 p) {
@@ -173,7 +173,7 @@ index 19c6cbb..07157cc 100644
  
 +// How far it is to an image: inside the land it shows, as far as the mirror shows, and off the real land.
 +float image_from(float land_, float real_, vec3 at) {
-+	return both(both(land_, to_window(at.x, at.z)), mix(-1.0, CHANNEL, apart * smoothstep(-0.05, 0.30, at.z)) - real_) + 0.5 * sunk;
++	return both(both(land_, to_window(at.x, at.z)), mix(-1.0, clear_of_land(), yields() * smoothstep(-0.05, 0.30, at.z)) - real_) + 0.5 * sunk;
 +}
 +
  // How far it is to any land or image, and how far to what the mirror sees or shows.
@@ -345,10 +345,10 @@ index afeaa56..a463bbf 100644
  #define LAND
  #include "res://stones/set.gdshaderinc"
 diff --git a/stones/look.gdshaderinc b/stones/look.gdshaderinc
-index f7f221c..4dc81a3 100644
+index f7f221c..137d716 100644
 --- a/stones/look.gdshaderinc
 +++ b/stones/look.gdshaderinc
-@@ -11,6 +11,17 @@ uniform vec4 cells_at = vec4(0.0, 0.0, 1.0, 1.0);
+@@ -11,6 +11,30 @@ uniform vec4 cells_at = vec4(0.0, 0.0, 1.0, 1.0);
  uniform float deep = 24.0;
  // 1 while the mirror is held or moves.
  uniform float held = 0.0;
@@ -363,6 +363,19 @@ index f7f221c..4dc81a3 100644
 +// follows the land, 1 always as far as the mirror sees, 2 across the whole lake.
 +uniform float edge_kind = 0.0;
 +uniform float reach_kind = 0.0;
++// Where the gold meets real land: 0 it reaches over to it once the mirror rests, 1 it keeps the
++// outline of the land it shows, moving or not, and a thin line of water stays between them.
++uniform float join_kind = 0.0;
++const float CRACK = 0.07;
++
++// How much an image gives way to real land, and how far.
++float yields() {
++	return join_kind > 0.5 ? 1.0 : apart;
++}
++
++float clear_of_land() {
++	return join_kind > 0.5 ? CRACK : CHANNEL;
++}
  // A wave of light over what she can now walk to: where from (x, z), how far, how bright.
  uniform vec4 wave = vec4(0.0);
  // 0: it has the light of the morning. 1: it has that of the door.
@@ -534,7 +547,7 @@ index 4294bd4..7fcdfc4 100644
  var _enters := false
  var _gone := INF
 diff --git a/stones/set.gdshaderinc b/stones/set.gdshaderinc
-index 095034b..be8c5e4 100644
+index 095034b..fd1faec 100644
 --- a/stones/set.gdshaderinc
 +++ b/stones/set.gdshaderinc
 @@ -36,6 +36,8 @@ varying vec3 here;
@@ -572,10 +585,10 @@ index 095034b..be8c5e4 100644
 +
 +float in_reach(vec2 a, mat4 back) {
 +	float window = in_window(a);
-+	if (apart <= 0.0) {
++	if (yields() <= 0.0) {
 +		return window;
 +	}
-+	float off = from_real(a, back) - mix(-1.0, CHANNEL, apart * smoothstep(-0.05, 0.30, a.y));
++	float off = from_real(a, back) - mix(-1.0, clear_of_land(), yields() * smoothstep(-0.05, 0.30, a.y));
 +	float h = clamp(0.5 + 0.5 * (off - window) / 0.16, 0.0, 1.0);
 +	return mix(off, window, h) - 0.16 * h * (1.0 - h);
  }
@@ -648,7 +661,7 @@ index 095034b..be8c5e4 100644
  				world = (back_ * vec4(at, 1.0)).xyz;
  			}
  		}
-+		if (apart > 0.0) {
++		if (yields() > 0.0) {
 +			// Where real land leaves it little room an image goes down into the lake, level and whole, and
 +			// comes up again, so that it never pops and never sags.
 +			world.y -= 0.44 * sunk;
@@ -657,7 +670,7 @@ index 095034b..be8c5e4 100644
  		vec2 to = vec2(stone_near(world.xz + vec2(0.15, 0.0)) - stone_near(world.xz - vec2(0.15, 0.0)), stone_near(world.xz + vec2(0.0, 0.15)) - stone_near(world.xz - vec2(0.0, 0.15))) / 0.30;
 -		float close = smoothstep(0.12, 0.50, stone_near(world.xz));
 -		world.xz += to / max(length(to), 1.0) * 0.20 * close;
-+		float close = smoothstep(0.00, 0.50, stone_near(world.xz)) * (1.0 - apart);
++		float close = smoothstep(0.00, 0.50, stone_near(world.xz)) * (1.0 - yields());
 +		world.xz += to / max(length(to), 1.0) * 0.46 * close;
  		world.y += 0.6 * min(fold, 0.10) * close * (1.0 - smoothstep(0.10, 0.16, fold));
  		under_real = inside_land(world.xz);
@@ -677,7 +690,7 @@ index 095034b..be8c5e4 100644
  	if (mirrored) {
  		cut = left;
 -		if (behind < 0.0002 || at.z < -0.30 || inside_land(world.xz) > 0.012 || (real_at(floor(world.xz + 0.5)) && !joins(world.xz, inverse(to_pane)))) {
-+		if (splinter > 0.5 || behind < 0.0002 || at.z < -0.30 || inside_land(world.xz) > 0.012 + 0.22 * over || (apart < 0.5 && real_at(floor(world.xz + 0.5)) && !joins(world.xz, inverse(to_pane)))) {
++		if (splinter > 0.5 || behind < 0.0002 || at.z < -0.30 || inside_land(world.xz) > 0.012 + 0.22 * over || (yields() < 0.5 && real_at(floor(world.xz + 0.5)) && !joins(world.xz, inverse(to_pane)))) {
  			discard;
  		}
  	}
@@ -717,12 +730,12 @@ index 095034b..be8c5e4 100644
 +				seen = mix(seen, mix(foot, thin * 0.92, smoothstep(0.05, 1.0, high)), face);
 +			} else if (edge_kind > 3.5) {
 +				// The side that the mirror made: it looks along the glass.
-+				float window = in_window(at.xz);
++				float window = join_kind > 0.5 ? in_reach(at.xz, inverse(to_pane)) : in_window(at.xz);
 +				float made = smoothstep(0.105, 0.080, window) * smoothstep(0.0, 0.05, at.z);
 +				made = max(made, smoothstep(0.02, 0.20, splinter));
 +				float snowy = clamp(white.x * 1.4 - 0.2, 0.0, 1.0);
 +				// How far this point is below the top of the snow: from the map, as the mesh is too coarse for a clean line.
-+				float below = mix(-0.05, 0.20, textureLod(land, (from.xz - land_at.xy) / land_at.zw, 0.0).g) - world.y - 0.44 * sunk * step(0.001, apart);
++				float below = mix(-0.05, 0.20, textureLod(land, (from.xz - land_at.xy) / land_at.zw, 0.0).g) - world.y - 0.44 * sunk * step(0.001, yields());
 +				below = mix(below, fold, over);
 +				float fine = max(fwidth(below), 0.004);
 +				float in_top = smoothstep(0.35, 0.65, snowy) * at_cut;
