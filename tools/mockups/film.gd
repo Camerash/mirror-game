@@ -17,6 +17,7 @@ extends SceneTree
 ##   push:-1          touch the left side of the mirror (1: the right side), which turns it
 ##   swipe:P          swipe sideways by P points, which turns the view
 ##   tap:X,Z          touch a place, so that she walks there
+##   her:X,Z          put her on a place at once
 ##   key:R            press a key (key:Shift+R)
 ##   shot:NAME        save NAME.png at full quality
 
@@ -120,6 +121,8 @@ func do(what: String, arg: String) -> void:
 			if signf(eye.shown(middle + along).x - eye.shown(middle).x) != signf(p[0]):
 				along = -along
 			await press(eye.shown(middle + along * 0.75, 1.2))
+		"her":
+			play._put({"cell": Vector2i(int(p[0]), int(p[1])), "yaw": PI * 0.25, "glass": play.glass})
 		"key":
 			var e := InputEventKey.new()
 			e.shift_pressed = arg.begins_with("Shift+")
@@ -135,6 +138,9 @@ func do(what: String, arg: String) -> void:
 
 func go(count: int) -> void:
 	for i in count:
+		if every > 1:
+			# Pictures that are not saved need not be drawn (this needs --fixed-fps).
+			RenderingServer.render_loop_enabled = (passed + 1) % every == 0
 		await process_frame
 		passed += 1
 		if every > 0 and passed % every == 0:

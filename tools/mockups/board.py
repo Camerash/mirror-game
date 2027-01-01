@@ -6,7 +6,8 @@ SPEC is a list. PICTURES is the folder that render.sh filled. Needs Pillow, and 
 A board: {"file": "x.jpg", "columns": 2, "width": 760, "crop": [x0, y0, x1, y1],
           "pictures": [["folder/shot.png", "caption"], ...]}
 A clip:  {"file": "x.mp4", "width": 720, "crop": [...], "clips": [["folder", "caption"], ...]}
-         One under the other, at the same moment; it runs to the end, rests, and runs back.
+         One under the other, at the same moment. With "back": true it also runs back to the start;
+         without it the finger should bring the mirror back, which shows more.
 "crop" is in dots of the picture, the same for all. "quality" can be set for a board.
 """
 import glob
@@ -47,7 +48,9 @@ def clip(spec, pictures, out):
     count = min(map(len, runs))
     if count == 0:
         sys.exit("no moving pictures: run render.sh with EVERY=1")
-    order = list(range(count)) + [count - 1] * 18 + list(range(count - 1, -1, -1)) + [0] * 14
+    order = list(range(count))
+    if spec.get("back"):
+        order += [count - 1] * 18 + order[::-1] + [0] * 14
     with tempfile.TemporaryDirectory() as folder:
         made = {}
         for n, i in enumerate(order):

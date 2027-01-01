@@ -29,6 +29,10 @@ show. No image generator is used.
    other, so that an answer can be "A and 2".
 9. **If the question is about movement, add a short clip** with the looks one under the other
    at the same moment. The stills could not show that the light changes its length; the clip did.
+   **Look through the clip picture by picture before you send it**, and let the thing that moves
+   meet all that it can meet: other land, a tree, the door, her. The owner found two faults in the
+   first clip that no still had shown: land in the ice that is not reflected, and real land that
+   broke through the gold. Ask at each picture: does the rule say that this is here?
 10. **Send the pictures with an opinion:** what each look does well and what it costs, which one
     you would take and why, and one question at the end. If a look promises something that the
     rule does not do, say so. Then wait.
@@ -58,9 +62,9 @@ python3 tools/mockups/board.py my_boards.json $W/pictures $W/out
   stones include. `film.gd` sets them on every material, and stops if no shader knows the name.
 - `film.gd` plays the stones only (`StonePlay`). For another kind of stage, change the lines in
   `run()` that make it.
-- Without a graphics chip, four full stills take about 40 seconds and the clip of three about a
-  minute and a half. Run more than that in the background. Name single looks at the end of the line to take only
-  those again.
+- Without a graphics chip, four full stills take about a minute and a small clip of three about
+  four. Run clips in the background. To check a movement, `EVERY=4` takes only each fourth picture.
+  Name single looks at the end of the line to take only those again.
 
 Keep afterwards: the looks as a patch in `docs/trials/` (in the copy: `git diff -- stones world`), the boards as JPG, and the owner's answer in `docs/stones.md`. Delete the patch when
 the chosen look is in the game. The clip is not for Git.

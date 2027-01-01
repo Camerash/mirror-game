@@ -1,4 +1,50 @@
 [
-  {"file": "light_reach.mp4", "width": 720, "crop": [0, 420, 585, 810], "clips": [
-    ["c0", "1  Follows the land (now)"], ["c1", "2  Always the same length"], ["c2", "3  Across the whole lake"]]}
+  {
+    "file": "light_reach.mp4",
+    "width": 720,
+    "crop": [
+      0,
+      410,
+      585,
+      830
+    ],
+    "clips": [
+      [
+        "c0",
+        "1  Follows the land (now)"
+      ],
+      [
+        "c1",
+        "2  Always the same length"
+      ],
+      [
+        "c2",
+        "3  Across the whole lake"
+      ]
+    ]
+  },
+  {
+    "file": "gold_edges.mp4",
+    "width": 720,
+    "crop": [
+      30,
+      640,
+      630,
+      1000
+    ],
+    "clips": [
+      [
+        "d1",
+        "A  Layers of snow"
+      ],
+      [
+        "d2",
+        "B  Thin fade"
+      ],
+      [
+        "d3",
+        "C  Cut by ice"
+      ]
+    ]
+  }
 ]

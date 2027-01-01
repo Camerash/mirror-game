@@ -86,8 +86,26 @@ Looks shown after that, for the owner to choose from:
   the whole lake. 3 is only true if the mirror reflected at any distance, which is a change of
   the rule.
 
-The owner (2027-01-01): "These mock-ups are really nice. Let me think about it." No look is
-chosen yet. The boards: [the edges](art/mockups/gold_edges.jpg), [the light](art/mockups/light_reach.jpg).
+The owner (2027-01-01): "These mock-ups are really nice. Let me think about it." Then, on the
+clip, two faults to repair before the choice; the looks are shown again with both repaired:
+
+- "the reflection should be bound by the mirror's dimension". The ice showed all of the land
+  turned over, also an arm beside the mirror that is not reflected. Now it shows its morning water
+  and only the land that comes out of it, as wide and as far as the mirror reaches. What is real
+  behind it is not seen in it, but for her and the snow at her feet.
+- "the existing structure just goes through the reflection". Now what is real comes first: while
+  the mirror moves, the gold keeps a channel of water round the real land. Where that leaves it little
+  room, it goes down into the lake, level and whole, and comes up again. When the mirror rests it
+  closes up, and where the two are one path its snow lies over the edge of the real bank (`apart`,
+  `in_reach`, `sunk`, `over`). The image of a fir or a door near a real thing shrinks as a whole.
+  Where the ice itself goes through a real thing, a thin light runs along. To build: `sunk` is one
+  number for all the gold, and each piece of it needs its own.
+
+An idea the owner wants kept for later: the mirror as a portal to a whole mirrored world, where the
+ice shows also what does not come out of it. It was the fault above, made on purpose. To see it:
+`git show b037b4a:docs/trials/stage9_looks.patch` (`picture()` in `stones/ice.gdshaderinc`).
+
+No look is chosen yet. The boards: [the edges](art/mockups/gold_edges.jpg), [the light](art/mockups/light_reach.jpg).
 How they were made: `docs/art/mockups.md`.
 
 `docs/trials/stage9_looks.patch` holds the ice, the hand and all these looks with their
