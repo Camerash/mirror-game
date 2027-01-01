@@ -123,7 +123,7 @@ vec3 wakes(vec3 seen, vec3 at, vec3 from, vec3 n, float snow, float sparkle) {
 	float there = smoothstep(-0.12, 0.26, looks(at, 0.35) + (texture(noises, from.xz * 0.42).x - 0.5) * 0.30) * smoothstep(-0.02, 0.05, -at.z) * 0.80;
 	vec3 out_ = normalize((inverse(to_pane) * vec4(0.0, 0.0, 1.0, 0.0)).xyz);
 	float drift = texture(noises, vec2(at.x * 0.55, at.z * 0.085 + 0.2)).z * 0.6 + texture(noises, vec2(at.x * 1.4, at.z * 0.16)).x * 0.4;
-	float low = clamp(0.46 + 1.25 * (dot(n, normalize(out_ + vec3(0.0, 0.42, 0.0))) - 0.36) + 1.15 * (drift - 0.5), 0.0, 1.35) * mix(1.15, 0.70, clamp(-at.z / deep, 0.0, 1.0));
+	float low = clamp(0.46 + 1.25 * (dot(n, normalize(out_ + vec3(0.0, 0.42, 0.0))) - 0.36) + 1.15 * (drift - 0.5), 0.0, 1.35) * mix(1.15, 0.70, clamp(-at.z / 3.0, 0.0, 1.0));
 	vec3 risen = dot(seen, vec3(0.30, 0.50, 0.20)) * (vec3(1.02, 0.86, 0.96) + mix(vec3(1.10, 0.56, 0.36), vec3(1.10, 0.68, 0.36), low) * low * 0.92);
 	return mix(seen, risen, there * mix(0.55, 1.0, snow)) + vec3(2.8, 1.9, 1.2) * sparkle * there * 1.4;
 }

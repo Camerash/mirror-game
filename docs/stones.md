@@ -26,7 +26,10 @@ Decided by the owner:
 
 The rest of the rule as the owner played it:
 
-- The mirror sees only the blue stones straight before its glass, up to three deep.
+- The mirror sees only the blue stones straight before its glass: as wide as the glass, and
+  however far. Until 2027-01-01 it saw three places deep, and that cut an island off at the
+  edge of the stage ("We should not pose a restriction like this"). All ten stages keep
+  their fewest moves without it.
   Their images are gold and stand on the other side. She can walk on them. There is no
   image where a real stone stands. The image of a blocked stone is blocked.
 - She walks where stones touch by a side, also through the mirror, from either side of

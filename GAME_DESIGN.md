@@ -224,7 +224,7 @@ Proposal, not yet agreed: a few characters stand in some stage areas. Walking up
 
 The isles (the mirror divides the whole place) were refused on 2026-12-30. The rule that replaced them is approved ("The rule plays great") and plays in `stones/`; the older stages keep the rules above until the owner decides how the two join. [Its record](docs/stones.md) has the details.
 
-- Agreed: blue land is real and never changes. A small mirror, two places wide, slides freely and turns to four sides. It reflects only the real land straight before it, up to three places deep; she walks on the image. A tree blocks. No move is refused; when the ground under her goes, she falls and is back at the move before. The view stays at 45 degrees and turns to four sides.
+- Agreed: blue land is real and never changes. A small mirror, two places wide, slides freely and turns to four sides. It reflects only the real land straight before it, as wide as the mirror and however far away, also past the edge of the stage (owner, 2027-01-01: before, three places deep); she walks on the image. A tree blocks. No move is refused; when the ground under her goes, she falls and is back at the move before. The view stays at 45 degrees and turns to four sides.
 - Agreed (owner, 2026-12-31): the goal is a way out, as in Monument Valley. Her sister is only hinted at, and she is not the goal of every stage.
 - On trial in one stage: the way out is an old stone door with pale light in it.
 - Agreed (owner, 2027-01-01): refine one stage until it is right before building the others. The present ten are trial versions and their puzzles are not good enough yet.

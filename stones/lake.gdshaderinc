@@ -76,7 +76,7 @@ vec3 lake(vec3 seen, vec3 at, vec3 spot, vec2 run, float gold, float t, vec3 pal
 	vec2 q = spot.xz + 0.30 * vec2(sin(spot.z * 1.7 + t * 0.10), sin(spot.x * 1.5 - t * 0.08 + 1.0));
 	float drifts = (textureLod(noises, q * 0.11 + vec2(t * 0.005, -t * 0.003), 0.0).x - 0.5) * 0.85 + (textureLod(noises, q * 0.31 - t * 0.005, 0.0).z - 0.5) * 0.26;
 	float near = exp(-max(shore.y, 0.0) * 1.65);
-	float day = smoothstep(-0.38, 0.46, looks(at, 1.0) + drifts + 0.16 * near - 0.08) * clamp(0.17 + 0.93 * near, 0.0, 1.0);
+	float day = smoothstep(-0.38, 0.46, looks(at, 1.0) + drifts + 0.16 * near - 0.08) * clamp(0.17 * smoothstep(2.4, 0.8, shore.y) + 0.93 * near, 0.0, 1.0);
 	// A wave of light has no body of its own: it runs along the shores through the lines, here
 	// sooner and there later, and never as a ring over the open lake.
 	float comes = distance(spot.xz, wave.xy) + 2.6 * (textureLod(noises, spot.xz * 0.055 + 0.4, 1.0).y - 0.5) - wave.z;

@@ -164,7 +164,7 @@ index f9a9765..e037c6b 100644
  const bool mirrored = true;
  #include "res://stones/set.gdshaderinc"
 diff --git a/stones/lake.gdshaderinc b/stones/lake.gdshaderinc
-index 8bdbcc0..10be1ed 100644
+index 19c6cbb..a8017d9 100644
 --- a/stones/lake.gdshaderinc
 +++ b/stones/lake.gdshaderinc
 @@ -35,21 +35,40 @@ float from_land(vec2 p) {
@@ -257,7 +257,7 @@ index 8bdbcc0..10be1ed 100644
 @@ -77,25 +118,42 @@ vec3 lake(vec3 seen, vec3 at, vec3 spot, vec2 run, float gold, float t, vec3 pal
  	float drifts = (textureLod(noises, q * 0.11 + vec2(t * 0.005, -t * 0.003), 0.0).x - 0.5) * 0.85 + (textureLod(noises, q * 0.31 - t * 0.005, 0.0).z - 0.5) * 0.26;
  	float near = exp(-max(shore.y, 0.0) * 1.65);
- 	float day = smoothstep(-0.38, 0.46, looks(at, 1.0) + drifts + 0.16 * near - 0.08) * clamp(0.17 + 0.93 * near, 0.0, 1.0);
+ 	float day = smoothstep(-0.38, 0.46, looks(at, 1.0) + drifts + 0.16 * near - 0.08) * clamp(0.17 * smoothstep(2.4, 0.8, shore.y) + 0.93 * near, 0.0, 1.0);
 +	if (reach_kind > 0.5) {
 +		// The same length wherever the land is: quiet all over, and a little more by the land.
 +		float in_ = smoothstep(-0.34, 0.34, looks(at, 0.70) + drifts * 0.7);
@@ -318,11 +318,11 @@ index afeaa56..a463bbf 100644
  #define LAND
  #include "res://stones/set.gdshaderinc"
 diff --git a/stones/look.gdshaderinc b/stones/look.gdshaderinc
-index 44c289d..71237ad 100644
+index f7f221c..4dc81a3 100644
 --- a/stones/look.gdshaderinc
 +++ b/stones/look.gdshaderinc
 @@ -11,6 +11,17 @@ uniform vec4 cells_at = vec4(0.0, 0.0, 1.0, 1.0);
- uniform float deep = 3.0;
+ uniform float deep = 24.0;
  // 1 while the mirror is held or moves.
  uniform float held = 0.0;
 +// 1 while the mirror is on its way: then its images keep off the real land by a channel of water,
@@ -507,7 +507,7 @@ index 580d395..5849b5a 100644
  var _enters := false
  var _gone := INF
 diff --git a/stones/set.gdshaderinc b/stones/set.gdshaderinc
-index 3a45dca..dd78d57 100644
+index 095034b..2e33423 100644
 --- a/stones/set.gdshaderinc
 +++ b/stones/set.gdshaderinc
 @@ -36,6 +36,8 @@ varying vec3 here;

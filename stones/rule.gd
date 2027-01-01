@@ -4,7 +4,7 @@ extends RefCounted
 ## - The stones of a stage are real. They stand on a grid and never move.
 ## - The mirror is two stones wide. It stands on a corner between stones and
 ##   looks one of four ways. It can go to every corner of the stage.
-## - It reflects the real stones straight before it, up to three stones deep.
+## - It reflects the real stones straight before it, however far they are.
 ##   Each has its image (gold) as far behind the glass. Where a real stone
 ##   stands already, there is no image.
 ## - She stands on real stones and on images. A stone with a tree is full, and so
@@ -15,7 +15,8 @@ extends RefCounted
 ## looks along z, and a quarter more looks along x. Only a mirror that has come to
 ## rest has cells of gold; `image_of` and `carries` also work while it moves.
 
-const DEEP := 3.0
+## Farther than any stage is long: what bounds an image is the width of the mirror alone.
+const DEEP := 24.0
 const QUARTER := PI * 0.5
 const WAYS: Array[Vector2i] = [Vector2i.RIGHT, Vector2i.DOWN, Vector2i.LEFT, Vector2i.UP]
 ## A stone carries her as long as its middle is this near to her, on both axes.

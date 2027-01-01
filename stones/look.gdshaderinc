@@ -8,7 +8,7 @@ uniform sampler2D cells : hint_default_black, filter_linear, repeat_disable;
 // The corner (x, z) of that picture, and its size in places.
 uniform vec4 cells_at = vec4(0.0, 0.0, 1.0, 1.0);
 // How far the mirror sees.
-uniform float deep = 3.0;
+uniform float deep = 24.0;
 // 1 while the mirror is held or moves.
 uniform float held = 0.0;
 // A wave of light over what she can now walk to: where from (x, z), how far, how bright.

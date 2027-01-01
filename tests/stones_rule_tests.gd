@@ -54,6 +54,8 @@ func _rule() -> void:
 	check(not rule.ground(Vector3(0.5, 1.5, 0.0)).has(Vector2i(0, 1)), "the image of a tree is full, too")
 	check(not rule.gold(Vector3(0.5, 1.5, PI)).has(Vector2i(1, 0)), "the mirror sees with one side only")
 	check(rule.gold(Vector3(0.5, 3.5, 0.0)).is_empty(), "nothing before the glass, no image")
+	var long := StoneRule.from_map({"map": ["@*.....#"], "mirror": [3.5, 0.5, 1]})
+	check(long.gold(Vector3(3.5, 0.5, StoneRule.QUARTER)).is_empty() and long.gold(Vector3(2.5, 0.5, StoneRule.QUARTER)).has(Vector2i(-2, 0)), "however far the stone is, and over the edge of the stage")
 	var on := Vector2(1, 0)
 	check(rule.carries(Vector3(0.5, 1.5, 0.0), on), "an image carries her")
 	check(rule.carries(Vector3(0.5, 1.6, 0.0), on), "a small push does not drop her")
