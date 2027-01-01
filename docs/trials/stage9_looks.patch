@@ -497,10 +497,10 @@ index 59a6836..ee7322c 100644
  		material.set_shader_parameter("wave_pale", 1.0 if pale else 0.0)
  
 diff --git a/stones/play.gd b/stones/play.gd
-index 580d395..5849b5a 100644
+index 4294bd4..7fcdfc4 100644
 --- a/stones/play.gd
 +++ b/stones/play.gd
-@@ -686,6 +686,22 @@ func _walk(delta: float) -> void:
+@@ -688,6 +688,22 @@ func _walk(delta: float) -> void:
  			her.motion.look_at = Vector3(glass.x, 1.5, glass.y)
  			_looks = 0.6
  		_looks = maxf(_looks - delta, 0.0)
@@ -523,7 +523,7 @@ index 580d395..5849b5a 100644
  		her.motion.look_much = lerpf(her.motion.look_much, 1.0 if _looks > 0.0 and _route.is_empty() else 0.0, 1.0 - exp(-delta * 6.0))
  		her.motion.glad = lerpf(her.motion.glad, 1.0 if _done >= 0.0 else 0.0, 1.0 - exp(-delta * 3.0))
  	if _done >= 0.0 and _route.is_empty():
-@@ -697,6 +713,9 @@ func _walk(delta: float) -> void:
+@@ -699,6 +715,9 @@ func _walk(delta: float) -> void:
  
  
  var _looks := 0.0

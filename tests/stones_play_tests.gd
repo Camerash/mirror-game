@@ -171,6 +171,13 @@ func _back() -> void:
 	# A finger that drifts a little keeps the row.
 	await slide(Vector2(-2, 0.28))
 	check(play.rests.is_equal_approx(play.rule.mirror + Vector3(-2, 0, 0)), "a small drift does not move it to another row")
+	# Round the whole circle, near and far: the mirror goes as the finger goes, and never jumps.
+	var jump := 0.0
+	for far: float in [0.1, 0.3, 0.5, 0.7, 1.0, 2.0]:
+		for i in 720:
+			var on := Vector2.from_angle(TAU * i / 720.0) * far
+			jump = maxf(jump, StonePlay.straight(on).distance_to(StonePlay.straight(Vector2.from_angle(TAU * (i + 1) / 720.0) * far)) / far)
+	check(jump < 0.05, "a finger that goes across the rows does not make it jump: %.3f" % jump)
 
 
 ## The light that shows what a finger can do: it comes when nothing happens, moves nothing

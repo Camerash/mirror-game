@@ -299,10 +299,12 @@ func _release(at: Vector2) -> void:
 		tap(at)
 
 
-## A finger that goes along one row drifts a little to the side; the mirror does not.
+## A finger that goes along one row drifts a little to the side; the mirror does not. Halfway
+## between two rows it follows the finger as it is, so that it never jumps from one to the other.
 static func straight(off: Vector2) -> Vector2:
 	var much := off.abs()
-	var share := clampf((minf(much.x, much.y) - 0.3) / 0.35, 0.0, 1.0)
+	var less := minf(much.x, much.y)
+	var share := maxf(clampf((less - 0.3) / 0.35, 0.0, 1.0), smoothstep(0.45, 0.90, less / maxf(maxf(much.x, much.y), 0.001)))
 	return Vector2(off.x, off.y * share) if much.x > much.y else Vector2(off.x * share, off.y)
 
 
