@@ -1,0 +1,538 @@
+diff --git a/stones/ice.gdshaderinc b/stones/ice.gdshaderinc
+index 21a6b36..086749a 100644
+--- a/stones/ice.gdshaderinc
++++ b/stones/ice.gdshaderinc
+@@ -19,6 +19,53 @@ varying vec3 way;
+ varying vec3 own;
+ varying vec3 on;
+ varying float rim;
++#ifndef INNER
++#include "res://stones/lake.gdshaderinc"
++// The land of the stage from above: how far inside its shore (over 0.5), and how high.
++uniform sampler2D land : filter_linear, repeat_disable;
++uniform vec4 land_at = vec4(0.0, 0.0, 1.0, 1.0);
++
++vec2 land_there(vec3 spot) {
++	return textureLod(land, (behind_glass(spot).xz - land_at.xy) / land_at.zw, 0.0).rg;
++}
++
++// What the glass shows: the same place in the morning. All of it, also what is too far to the
++// side or too far away to come out of the glass; that stays in it, and is fainter.
++vec3 picture(vec3 from, vec3 on_, float t) {
++	vec3 to = normalize(on_ - from);
++	vec3 top = from + to * ((0.12 - from.y) / to.y);
++	vec3 spot = from + to * ((-0.17 - from.y) / to.y);
++	vec3 at = at_pane(spot);
++	vec2 p = behind_glass(spot).xz;
++	float shore = from_land(p);
++	vec3 there = vec3(p.x, spot.y, p.y), before = vec3(at.xy, -at.z);
++	vec4 one = lines_at(there, before, t, shore, 1.0);
++	float near = exp(-max(shore, 0.0) * 0.8);
++	float gleam = pow(smoothstep(0.40, 0.80, textureLod(noises, p * 0.15 + vec2(t * 0.022, t * 0.014), 0.0).x), 1.6);
++	float clouds = textureLod(noises, p * vec2(0.07, 0.12) + vec2(t * 0.0016, 0.31), 0.0).x * 0.7 + textureLod(noises, p * vec2(0.15, 0.25) + 0.2, 0.0).z * 0.3;
++	float warm = clamp(0.50 + 0.40 * near + (clouds - 0.5) * 1.35, 0.0, 1.1);
++	vec3 seen = mix(vec3(0.300, 0.220, 0.370), vec3(0.930, 0.540, 0.415), smoothstep(0.20, 0.80, warm));
++	seen = mix(seen, vec3(1.060, 0.760, 0.540), smoothstep(0.78, 1.10, warm)) * (0.86 + 0.15 * one.z);
++	seen += vec3(1.0, 0.82, 0.60) * one.x * (0.34 + 0.70 * gleam) * mix(0.45, 0.9, one.w);
++	// The farther in, the more light is in the air, up to a low sun.
++	float mist = smoothstep(0.4, 4.2, at.z);
++	vec2 low = vec2(at.x * 0.55 + 0.25, (on_.y - 1.85) * 0.9);
++	vec3 air = mix(vec3(0.700, 0.420, 0.420), vec3(1.260, 0.960, 0.640), exp(-dot(low, low) * 1.0));
++	seen = mix(seen, air, mist * 0.66);
++	vec2 snow = land_there(top);
++	float aa = max(fwidth(snow.x), 0.002) * 1.2;
++	float side = 0.0;
++	for (int i = 1; i < 4; i++) {
++		side = max(side, land_there(mix(top, spot, float(i) / 3.2)).x);
++	}
++	seen = mix(seen, mix(vec3(0.240, 0.120, 0.050), air, mist * 0.45), smoothstep(0.5 - aa, 0.5 + aa, side));
++	vec3 sun = normalize(vec3(0.92, 0.50, -0.10));
++	vec2 slope = vec2(land_there(top + vec3(0.06, 0.0, 0.0)).y - land_there(top - vec3(0.06, 0.0, 0.0)).y, land_there(top + vec3(0.0, 0.0, 0.06)).y - land_there(top - vec3(0.0, 0.0, 0.06)).y) * 0.25 / 0.12;
++	float lit_ = clamp(dot(normalize(vec3(-slope.x, 1.0, -slope.y)), sun) * 1.5 - 0.15, 0.0, 1.2);
++	vec3 white_ = mix(vec3(0.600, 0.370, 0.190), vec3(1.160, 0.850, 0.470), lit_) * mix(0.72, 1.0, smoothstep(0.50, 0.66, snow.x));
++	return mix(seen, mix(white_, air, mist * 0.34), smoothstep(0.5 - aa, 0.5 + aa, snow.x));
++}
++#endif
+ 
+ void vertex() {
+ 	world = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
+@@ -30,9 +77,17 @@ void vertex() {
+ 
+ void fragment() {
+ 	float open_ = her_on.z * (1.0 - smoothstep(0.42, 1.0, length((on.xy - her_on.xy) / vec2(0.72, 1.10))));
++	bool front_ = at_pane(CAMERA_POSITION_WORLD).z < 0.0;
++#ifndef GOLD
++	if (front_) {
++		// The picture is whole round her; only she herself stands in it.
++		open_ = 0.0;
++	}
++#endif
++	if (!front_) {
+ 	open_ = max(open_, 0.85 * ring_on.z * (1.0 - smoothstep(0.55, 1.0, length((on.xy - ring_on.xy) / vec2(0.62, 0.42)))));
+ 	open_ = max(open_, 0.88 * tree_on.z * (1.0 - smoothstep(0.50, 1.0, length((on.xy - tree_on.xy) / vec2(0.62, 0.90)))));
+-	bool front_ = at_pane(CAMERA_POSITION_WORLD).z < 0.0;
++	}
+ 	vec3 eye = normalize(CAMERA_POSITION_WORLD - world);
+ 	vec3 n = normalize(way);
+ 	float high = on.y / 2.80;
+@@ -68,7 +123,8 @@ void fragment() {
+ 	if (front_) {
+ 		seen = mix(vec3(0.200, 0.215, 0.300), vec3(0.900, 0.520, 0.255), smoothstep(0.10, 1.15, sun));
+ 		seen *= 1.0 + 0.25 * held;
+-		much = mix(0.08, 0.36, smoothstep(0.0, 1.0, sun)) * haze * (1.0 - 0.80 * open_);
++		// Its front is polished: nothing of it stands before the picture but its rim.
++		much = 0.0;
+ 		// Looking in at a slant, one sees the far sides from inside.
+ 		vec3 into = (inverse(MODEL_MATRIX) * vec4(-eye, 0.0)).xyz;
+ 		float past = abs(on.x + into.x / max(abs(into.z), 0.05) * 0.23) - 0.945;
+@@ -85,7 +141,7 @@ void fragment() {
+ 		seen = mix(seen, vec3(0.80, 0.89, 1.05), edge * 0.75);
+ 		much = max(much, edge * 0.62);
+ 		// Frost lies along the rim, thinner the farther in.
+-		float frosty = smoothstep(0.10, 0.95, rime.r) * mix(0.22, 0.60, exp(-rim * 8.0));
++		float frosty = smoothstep(0.10, 0.95, rime.r) * 0.70 * exp(-rim * 9.0);
+ 		// Small bubbles of air, frozen in as they rose.
+ 		for (int i = 0; i < 2; i++) {
+ 			vec2 grid = on.xy * (i == 0 ? vec2(6.0, 5.0) : vec2(12.0, 10.0)) + float(i) * 7.3;
+@@ -94,7 +150,7 @@ void fragment() {
+ 			vec2 off = (grid - home - 0.25 - 0.5 * luck.xy) / vec2(1.0, 0.83);
+ 			float size = mix(0.05, 0.16, luck.z * luck.z);
+ 			float gone = length(off) / size;
+-			float there = step(luck.w, 0.34) * smoothstep(1.15, 0.90, gone) * smoothstep(0.10, 0.24, rim);
++			float there = 0.55 * step(luck.w, 0.10) * smoothstep(1.15, 0.90, gone) * smoothstep(0.10, 0.24, rim);
+ 			vec3 air = mix(vec3(0.55, 0.62, 0.78), vec3(1.10, 0.86, 0.62), clamp(sun, 0.0, 1.0));
+ 			float light_ = smoothstep(0.55, 1.0, gone) * 0.55 + smoothstep(0.55, 0.15, length(off / size + vec2(0.35, -0.40))) * 1.2;
+ 			seen = mix(seen, air * (0.45 + 1.1 * light_), there * 0.85);
+@@ -104,7 +160,14 @@ void fragment() {
+ 		seen = mix(seen, white, frosty);
+ 		much = max(much, frosty * 0.95);
+ 		seen = mix(seen, mix(vec3(0.78, 0.88, 1.06), vec3(1.20, 0.95, 0.70), clamp(sun, 0.0, 1.0)), crack * 0.85);
+-		much = max(much, crack * 0.70);
++		much = max(much, crack * 0.40);
++		// The light of the evening lies on it in two slanting bands. They slide over it as it moves.
++		float slides = on.x * 0.80 - on.y * 0.52 + 2.2 * dot(eye, normalize((inverse(to_pane) * vec4(1.0, 0.0, 0.0, 0.0)).xyz)) + 0.16 * dot(MODEL_MATRIX[3].xyz, vec3(1.0, 0.0, 1.0));
++		float band = fract(slides * 0.27 + 0.1);
++		float sheen = smoothstep(0.08, 0.22, band) * smoothstep(0.36, 0.33, band) + 0.6 * smoothstep(0.42, 0.44, band) * smoothstep(0.50, 0.47, band);
++		sheen *= 0.24 * smoothstep(0.03, 0.14, rim) * (0.5 + 0.5 * high);
++		seen = mix(seen, vec3(0.95, 0.97, 1.05), sheen / max(sheen + much, 0.001));
++		much = clamp(much + sheen, 0.0, 1.0);
+ 		seen += vec3(0.8, 0.95, 1.1) * shine * 0.35;
+ 	} else {
+ 		float grown = rime.g;
+@@ -130,7 +193,7 @@ void fragment() {
+ 		// What is behind the ice is softer and more bent the farther behind it is.
+ 		vec4 there_ = INV_PROJECTION_MATRIX * vec4(SCREEN_UV * 2.0 - 1.0, textureLod(depths, SCREEN_UV, 0.0).r, 1.0);
+ 		float gap = clamp(VERTEX.z - there_.z / there_.w, 0.0, 6.0);
+-		float soft = mix(smoothstep(0.35, 2.2, gap) * (1.0 - open_), 1.0 - 0.8 * open_, 1.0 - face);
++		float soft = mix(smoothstep(0.35, 2.2, gap) * (1.0 - open_) * (front_ ? 0.10 : 1.0), 1.0 - 0.8 * open_, 1.0 - face);
+ 		vec2 lens = vec2(sin(on.y * 4.1 + on.x * 1.7), sin(on.x * 3.3 - on.y * 2.3 + 1.0)) * 0.0022 * soft;
+ 		// Not where she is: at the edge she would be there twice.
+ 		lens.x += (1.0 - face) * 0.02 * sign(own.x) * (1.0 - smoothstep(0.0, 0.5, open_));
+@@ -146,7 +209,20 @@ void fragment() {
+ 			back += textureLod(through, SCREEN_UV + lens + off, lod).rgb * w;
+ 			all += w;
+ 		}
+-		ALBEDO = mix(back / all * mix(vec3(1.0), vec3(1.10, 1.0, 0.90), soft * face), seen, much) + (front_ ? vec3(0.150, 0.078, 0.030) * sun * sun * face * (1.0 - 0.72 * open_) : vec3(0.0));
++		vec3 behind_ = back / all * mix(vec3(1.0), vec3(1.10, 1.0, 0.90), soft * face);
++		if (front_) {
++			// What really stands behind it is only a shade in the picture. Its own gold land has come
++			// out of it and is whole, and so is she.
++			vec3 stands = (INV_VIEW_MATRIX * vec4(there_.xyz / there_.w, 1.0)).xyz;
++			float real_ = smoothstep(-0.14, 0.0, stands.y) * 0.07;
++#ifdef GOLD
++			float covers = smoothstep(0.40, 0.34, from_land(stands.xz)) * smoothstep(0.0, 0.03, from_land(behind_glass(stands).xz) - from_land(stands.xz)) * smoothstep(0.26, 0.34, distance(stands.xz, figure.xz));
++#else
++			float covers = 1.0;
++#endif
++			behind_ = mix(behind_, film(picture(CAMERA_POSITION_WORLD, world, ice_time)), covers * face * (1.0 - real_));
++		}
++		ALBEDO = mix(behind_, seen, much);
+ 		ALPHA = 1.0;
+ 	}
+ #endif
+diff --git a/stones/ice_clear.gdshader b/stones/ice_clear.gdshader
+index 5d8a9fa..a23f662 100644
+--- a/stones/ice_clear.gdshader
++++ b/stones/ice_clear.gdshader
+@@ -1,4 +1,6 @@
+ shader_type spatial;
+ render_mode unshaded, blend_mix, cull_back, depth_draw_never, shadows_disabled;
+ stencil_mode read, compare_not_equal, 0;
++// What has come out of the glass stands in it as it is.
++#define GOLD
+ #include "res://stones/ice.gdshaderinc"
+diff --git a/stones/lake.gdshaderinc b/stones/lake.gdshaderinc
+index 8bdbcc0..0da3059 100644
+--- a/stones/lake.gdshaderinc
++++ b/stones/lake.gdshaderinc
+@@ -43,13 +43,27 @@ vec2 from_shores(vec3 spot, vec3 at) {
+ 	return vec2(soft_min(real_, image_, 0.30), soft_min(seen_, image_, 0.30));
+ }
+ 
+-// The line, the swell under it, the side of it (-1 to 1), and how much of it there is here.
+-vec4 lines_at(vec3 spot, vec3 at, float t, float shore, float day) {
+-	vec2 p = spot.xz + drag * 0.35 * exp(-dot(at.xz, at.xz) * 0.25);
+-	// Far from the land they loosen into wide turns, as ink on water does after a breath.
++// Where the water itself is an image: behind the glass, as far as the mirror shows.
++float twin(vec3 at, vec2 p) {
++	return smoothstep(0.0, 0.04, at.z) * smoothstep(-0.50, 0.15, looks(at, 1.0) + (textureLod(noises, p * 0.16 + 0.6, 1.0).y - 0.5) * 0.5);
++}
++
++// Far from the land the lines loosen into wide turns, as ink on water does after a breath.
++vec3 turns_at(vec2 p, float t) {
+ 	vec2 a = p + 0.85 * vec2(sin(p.y * 0.83 + t * 0.11 + 0.7), sin(p.x * 0.71 - t * 0.09 + 2.1));
+ 	vec2 b = a + 0.38 * vec2(sin(a.y * 1.90 - t * 0.16), sin(a.x * 1.63 + t * 0.14 + 1.3));
+-	float turns = 0.62 * sin(dot(b, vec2(0.62, 1.05)) + t * 0.07) + 0.38 * sin(dot(b, vec2(-1.55, 0.78)) + 1.7);
++	return vec3(0.62 * sin(dot(b, vec2(0.62, 1.05)) + t * 0.07) + 0.38 * sin(dot(b, vec2(-1.55, 0.78)) + 1.7), textureLod(noises, p * 0.075 + b * 0.022 + vec2(t * 0.0030, t * 0.0042), 1.0).z, 0.0);
++}
++
++// The line, the swell under it, the side of it (-1 to 1), and how much of it there is here.
++vec4 lines_at(vec3 spot, vec3 at, float t, float shore, float day) {
++	vec2 pulls = drag * 0.35 * exp(-dot(at.xz, at.xz) * 0.25);
++	vec3 own_ = turns_at(spot.xz + pulls, t);
++	float image_ = twin(at, spot.xz);
++	if (image_ > 0.0) {
++		own_ = mix(own_, turns_at(behind_glass(spot).xz + pulls, t), image_);
++	}
++	float turns = own_.x;
+ 	float far = max(shore, 0.0);
+ 	float loose = smoothstep(0.05, 1.3, far);
+ 	float f = 4.6 * log(1.0 + far * 2.6) * (1.0 - 0.30 * loose) + turns * (0.09 + 1.15 * loose) - t * 0.13;
+@@ -60,14 +74,36 @@ vec4 lines_at(vec3 spot, vec3 at, float t, float shore, float day) {
+ 	float off = abs(fract(f) - 0.5), held_steep = clamp(steep, 0.35, 40.0);
+ 	float dot_ = clamp(length(d) / held_steep, 0.0005, 0.08);
+ 	// One brush: broad here, a hair there, and gone for a while.
+-	float brush = textureLod(noises, p * 0.075 + b * 0.022 + vec2(t * 0.0030, t * 0.0042), 1.0).z;
+-	float wide = mix(0.005, 0.021, smoothstep(0.36, 0.72, brush)) * mix(0.8, 1.15, day);
++	float brush = own_.y;
++	float thick = mix(0.005, 0.021, smoothstep(0.36, 0.72, brush)) * mix(0.8, 1.15, day);
+ 	// Lines that stand too close for the picture become one tone.
+ 	float clear_ = smoothstep(0.55, 0.22, length(d));
+-	float line = smoothstep(wide + dot_, max(wide - dot_, 0.0), off / held_steep) * smoothstep(0.34 - 0.16 * day, 0.54 - 0.16 * day, brush) * smoothstep(0.45, 1.1, steep) * clear_;
++	float line = smoothstep(thick + dot_, max(thick - dot_, 0.0), off / held_steep) * smoothstep(0.34 - 0.16 * day, 0.54 - 0.16 * day, brush) * smoothstep(0.45, 1.1, steep) * clear_;
+ 	return vec4(line, smoothstep(0.50, 0.0, off) * clear_, sin(6.2832 * fract(f)) * clear_, exp(-far * 0.95) * smoothstep(-0.02, 0.06, shore));
+ }
+ 
++// Where the mirror cuts an image off there is no shore: the land goes over into this water, so
++// both have one colour there. 1 at the cut, and less to both sides of it.
++// Only where there is an image up to the cut: what lies just outside is no part of this.
++float up_to_cut(vec3 at) {
++	vec3 in_ = vec3(clamp(at.x, -0.80, 0.80), at.y, min(at.z, deep - 0.20));
++	return smoothstep(0.16, -0.16, from_land(behind_glass((inverse(to_pane) * vec4(in_, 1.0)).xyz).xz));
++}
++
++float melts(vec3 at, vec3 spot, float t) {
++	// It thins out quickly here and slowly there, so the light has no straight side.
++	float runs = 0.5 + 0.5 * sin(spot.x * 2.3 + 1.4 * sin(spot.z * 1.7 + 0.6) + t * 0.10) * sin(spot.z * 2.9 - 1.1 * sin(spot.x * 1.3) + 1.1);
++	float past = max(-looks(at, 0.46) - 0.05 - 0.30 * runs * runs, 0.0);
++	float ends = exp(-past * past * mix(20.0, 12.0, runs));
++	return ends * up_to_cut(at) * smoothstep(0.50, 0.0, from_land(behind_glass(spot).xz)) * smoothstep(-0.02, 0.05, from_land(spot.xz)) * step(0.0, at.z);
++}
++
++vec2 runs_at(vec2 p, float slow) {
++	vec2 run = vec2(dot(p, vec2(0.7071, -0.7071)), dot(p, vec2(0.7071)));
++	run.y += (texture(noises, run * vec2(0.075, 0.05) + 0.2).w - 0.5) * 1.5 + (slow - 0.5) * 1.2;
++	return run;
++}
++
+ // `gold`: how much of an image shows in the water here.
+ vec3 lake(vec3 seen, vec3 at, vec3 spot, vec2 run, float gold, float t, vec3 pale) {
+ 	vec2 shore = from_shores(spot, at);
+@@ -76,26 +112,34 @@ vec3 lake(vec3 seen, vec3 at, vec3 spot, vec2 run, float gold, float t, vec3 pal
+ 	vec2 q = spot.xz + 0.30 * vec2(sin(spot.z * 1.7 + t * 0.10), sin(spot.x * 1.5 - t * 0.08 + 1.0));
+ 	float drifts = (textureLod(noises, q * 0.11 + vec2(t * 0.005, -t * 0.003), 0.0).x - 0.5) * 0.85 + (textureLod(noises, q * 0.31 - t * 0.005, 0.0).z - 0.5) * 0.26;
+ 	float near = exp(-max(shore.y, 0.0) * 1.65);
+-	float day = smoothstep(-0.38, 0.46, looks(at, 1.0) + drifts + 0.16 * near - 0.08) * clamp(0.17 + 0.93 * near, 0.0, 1.0);
++	// All of its reach shows, also where there is nothing to reflect: quiet before the glass, and
++	// behind it a piece of the morning. While the mirror is held it is clear.
++	float whole = mix(mix(0.24, 0.50, held), mix(0.60, 0.95, held), smoothstep(-0.10, 0.10, at.z));
++	float day = smoothstep(-0.34, 0.40, looks(at, 1.0) + drifts * 0.8 + 0.16 * near - 0.02) * clamp(whole + (1.06 - whole) * near, 0.0, 1.0);
+ 	// A wave of light has no body of its own: it runs along the shores through the lines, here
+ 	// sooner and there later, and never as a ring over the open lake.
+ 	float comes = distance(spot.xz, wave.xy) + 2.6 * (textureLod(noises, spot.xz * 0.055 + 0.4, 1.0).y - 0.5) - wave.z;
+-	float light = wave.w * exp(-comes * comes * (comes > 0.0 ? 5.0 : 0.9)) * exp(-max(shore.x, 0.0) * 1.5);
+-	vec4 one = lines_at(spot, at, t, shore.x, max(day, light * 0.9));
+-	float open_ = smoothstep(-0.02, 0.05, shore.x) * (1.0 - 0.6 * gold);
++	float glows = wave.w * exp(-comes * comes * (comes > 0.0 ? 5.0 : 0.9)) * exp(-max(shore.x, 0.0) * 1.5);
++	vec4 one = lines_at(spot, at, t, shore.x, max(day, glows * 0.9));
++	float end = melts(at, spot, t);
++	// Lines follow shores, and here is none.
++	one.xyz *= 1.0 - 0.62 * up_to_cut(at) * smoothstep(-0.25, 0.0, -looks(at, 0.46)) * step(0.0, at.z);
++	day = max(day, end * 0.94);
++	float open_ = mix(smoothstep(-0.02, 0.05, shore.x) * (1.0 - 0.6 * gold), 1.0, end);
+ 	float much = day * open_, dusk = one.w * open_ * (1.0 - day);
+ 	// Light wanders over them.
+-	float gleam = pow(smoothstep(0.40, 0.80, textureLod(noises, spot.xz * 0.15 + vec2(t * 0.022, t * 0.014), 0.0).x), 1.6);
++	vec2 wanders = mix(spot.xz, behind_glass(spot).xz, step(0.0, at.z) * step(0.5, twin(at, spot.xz)));
++	float gleam = pow(smoothstep(0.40, 0.80, textureLod(noises, wanders * 0.15 + vec2(t * 0.022, t * 0.014), 0.0).x), 1.6);
+ 	// At dusk they are only a breath of the sky.
+ 	seen *= 1.0 - 0.10 * one.z * dusk;
+ 	seen += pale * (one.x * (0.16 + 0.34 * gleam) + 0.03 * one.y) * dusk;
+-	seen += mix(vec3(1.00, 0.70, 0.44), DOOR_PALE, wave_pale) * light * open_ * (1.0 - 0.6 * day) * (one.x * (0.42 + 0.50 * gleam) + 0.030 * (0.4 + one.y));
++	seen += mix(vec3(1.00, 0.70, 0.44), DOOR_PALE, wave_pale) * glows * open_ * (1.0 - 0.6 * day) * (one.x * (0.42 + 0.50 * gleam) + 0.030 * (0.4 + one.y));
+ 	// The sky of the morning: peach by the land, and through rose and violet into the dusk.
+ 	vec2 s = (run + vec2(0.25 * sin(dot(spot.xz, vec2(0.9, -0.6)) + t * 0.3), one.z * 0.16)) * vec2(0.070, 0.150) + vec2(t * 0.0016, 0.31);
+ 	float warm = clamp(day * 1.15 + (textureLod(noises, s, 1.0).x * 0.7 + textureLod(noises, s * 2.1, 1.0).z * 0.3 - 0.5) * 0.75, 0.0, 1.0);
+ 	vec3 sky = mix(vec3(0.140, 0.150, 0.290), vec3(0.430, 0.270, 0.390), smoothstep(0.05, 0.45, warm));
+ 	sky = mix(sky, vec3(0.930, 0.540, 0.415), smoothstep(0.38, 0.80, warm));
+ 	sky = mix(sky, vec3(1.060, 0.735, 0.520), smoothstep(0.80, 1.08, warm));
+-	seen = mix(seen, sky * (0.86 + 0.15 * one.z), much * 0.76);
+-	return seen + vec3(1.0, 0.82, 0.60) * one.x * (0.34 + 0.70 * gleam) * mix(0.55, 1.0, one.w) * much * (1.0 + 0.3 * held);
++	seen = mix(seen, mix(sky, vec3(1.02, 0.735, 0.515), end * 0.6) * (0.86 + 0.15 * one.z), much * mix(0.76, 1.0, end));
++	return seen + vec3(1.0, 0.82, 0.60) * one.x * (0.34 + 0.70 * gleam) * mix(0.55, 1.0, one.w) * much * (1.0 - 0.45 * end) * (1.0 + 0.3 * held);
+ }
+diff --git a/stones/place.gd b/stones/place.gd
+index 59a6836..9741588 100644
+--- a/stones/place.gd
++++ b/stones/place.gd
+@@ -367,6 +367,11 @@ func _show_land(stage: StoneRule) -> void:
+ 	_map = map.get_image()
+ 	_map_at = Rect2(-1.5, -1.5, stage.size.x + 2.0, stage.size.y + 2.0)
+ 	var far: Texture2D = load(name_ + "_far.exr")
++	for material: ShaderMaterial in [_glass, _glass_clear]:
++		material.set_shader_parameter("land", map)
++		material.set_shader_parameter("land_at", Vector4(_map_at.position.x, _map_at.position.y, _map_at.size.x, _map_at.size.y))
++		material.set_shader_parameter("far_land", far)
++		material.set_shader_parameter("far_at", Vector4(_map_at.position.x - FAR, _map_at.position.y - FAR, _map_at.size.x + FAR * 2.0, _map_at.size.y + FAR * 2.0))
+ 	ice.material.set_shader_parameter("far_land", far)
+ 	ice.material.set_shader_parameter("far_at", Vector4(_map_at.position.x - FAR, _map_at.position.y - FAR, _map_at.size.x + FAR * 2.0, _map_at.size.y + FAR * 2.0))
+ 	_land_real.set_shader_parameter("light", load(name_ + "_dusk.webp"))
+@@ -374,6 +379,8 @@ func _show_land(stage: StoneRule) -> void:
+ 	_land_image.set_shader_parameter("light", load(name_ + "_morning_z.webp"))
+ 	_land_image.set_shader_parameter("light_x", load(name_ + "_morning_x.webp"))
+ 	_land_image.set_shader_parameter("scale", MORNING)
++	_land_image.set_shader_parameter("far_land", far)
++	_land_image.set_shader_parameter("far_at", Vector4(_map_at.position.x - FAR, _map_at.position.y - FAR, _map_at.size.x + FAR * 2.0, _map_at.size.y + FAR * 2.0))
+ 	for material: ShaderMaterial in [_land_real, _land_image]:
+ 		material.set_shader_parameter("land", map)
+ 		material.set_shader_parameter("land_at", Vector4(_map_at.position.x, _map_at.position.y, _map_at.size.x, _map_at.size.y))
+@@ -441,7 +448,7 @@ func follow(glass: Vector3, lift: float, held: float, delta: float) -> void:
+ 	_tap.w = maxf(_tap.w - delta / TAP_SECONDS, 0.0)
+ 	if _wave.w > 0.0:
+ 		_wave.z += delta * WAVE_SPEED
+-		_wave.w = 1.0 - smoothstep(WAVE_FAR * 0.35, WAVE_FAR, _wave.z)
++		_wave.w = maxf(smoothstep(0.0, 0.14 * WAVE_SPEED, _wave.z), 0.001) * (1.0 - smoothstep(WAVE_FAR * 0.35, WAVE_FAR, _wave.z))
+ 	_trail(glass, delta)
+ 	var feet := her.position
+ 	# Her shade goes with her.
+@@ -458,7 +465,8 @@ func follow(glass: Vector3, lift: float, held: float, delta: float) -> void:
+ 		material.set_shader_parameter("tap", _tap)
+ 		material.set_shader_parameter("figure", Vector4(feet.x, feet.y, feet.z, 0.8 * HER))
+ 		material.set_shader_parameter("lit", _lit)
+-	ice.material.set_shader_parameter("drag", _drag)
++	for material: ShaderMaterial in [ice.material, _glass, _glass_clear]:
++		material.set_shader_parameter("drag", _drag)
+ 	_image.set_shader_parameter("over_x", sin(glass.z) * sin(glass.z))
+ 	_door_image.set_shader_parameter("over_x", sin(glass.z) * sin(glass.z))
+ 	_land_image.set_shader_parameter("over_x", sin(glass.z) * sin(glass.z))
+@@ -558,7 +566,7 @@ func _land(at: Vector2) -> Color:
+ ## Lights what she can walk to with a wave that starts at `from`, warm, or `pale` as a door.
+ func light_way(cells: Dictionary, from: Vector2, pale := false) -> void:
+ 	mark(cells)
+-	_wave = Vector4(from.x, from.y, 0.0, 1.0)
++	_wave = Vector4(from.x, from.y, 0.0, 0.001)
+ 	for material: ShaderMaterial in _all():
+ 		material.set_shader_parameter("wave_pale", 1.0 if pale else 0.0)
+ 
+diff --git a/stones/play.gd b/stones/play.gd
+index 580d395..5849b5a 100644
+--- a/stones/play.gd
++++ b/stones/play.gd
+@@ -686,6 +686,22 @@ func _walk(delta: float) -> void:
+ 			her.motion.look_at = Vector3(glass.x, 1.5, glass.y)
+ 			_looks = 0.6
+ 		_looks = maxf(_looks - delta, 0.0)
++		# She moves the mirror from afar: her hand with the red mitten goes up first, follows it,
++		# and sinks when it rests.
++		var takes := not _drag.is_empty() or not _swing.is_empty() or _hand.holds > 0.3
++		_moves_it = 0.22 if takes else maxf(_moves_it - delta, 0.0)
++		var raises := _moves_it > 0.0 and _route.is_empty() and _done < 0.0
++		her.motion.reach_at = Vector3(glass.x, 1.35, glass.y)
++		her.motion.reach_much = move_toward(her.motion.reach_much, 1.0 if raises else 0.0, delta / (0.38 if raises else 0.62))
++		her.motion.reach_turn = clampf(angle_difference(rests.z, glass.z) * 0.6, -0.9, 0.9)
++		if raises:
++			# It is a little to her left, so that her arm goes out beside her.
++			var to := Vector2(glass.x - her.position.x, glass.y - her.position.z)
++			if to.length() > 0.3:
++				var yaw := atan2(to.x, to.y) - 0.22
++				if absf(angle_difference(her.rotation.y, yaw)) > 0.35 or _turns_to:
++					_turns_to = absf(angle_difference(her.rotation.y, yaw)) > 0.04
++					her.turn_to(yaw, delta, 0.25)
+ 		her.motion.look_much = lerpf(her.motion.look_much, 1.0 if _looks > 0.0 and _route.is_empty() else 0.0, 1.0 - exp(-delta * 6.0))
+ 		her.motion.glad = lerpf(her.motion.glad, 1.0 if _done >= 0.0 else 0.0, 1.0 - exp(-delta * 3.0))
+ 	if _done >= 0.0 and _route.is_empty():
+@@ -697,6 +713,9 @@ func _walk(delta: float) -> void:
+ 
+ 
+ var _looks := 0.0
++## For how long she still holds the mirror from afar, and whether she turns to it.
++var _moves_it := 0.0
++var _turns_to := false
+ ## Whether she goes through the door, and when she was gone.
+ var _enters := false
+ var _gone := INF
+diff --git a/stones/set.gdshaderinc b/stones/set.gdshaderinc
+index 3a45dca..90b0cca 100644
+--- a/stones/set.gdshaderinc
++++ b/stones/set.gdshaderinc
+@@ -36,6 +36,8 @@ varying vec3 here;
+ varying vec3 real;
+ varying flat float gust;
+ #ifdef LAND
++uniform float ice_time = 0.0;
++#include "res://stones/lake.gdshaderinc"
+ varying float behind;
+ // The land of a stage from above: how far inside its shore (over 0.5), and how high.
+ uniform sampler2D land : filter_linear, repeat_disable;
+@@ -92,7 +94,8 @@ bool joins(vec2 q, mat4 back) {
+ 
+ vec4 steps_at(vec2 q) {
+ 	// She has no image, and no more have her steps: on an image are only those made there.
+-	return texture(prints, vec2(q.x * 0.5 + (mirrored ? 0.5 : 0.0), q.y));
++	// On both sides, whichever side she made them on: an image is the same snow.
++	return max(texture(prints, vec2(q.x * 0.5, q.y)), texture(prints, vec2(q.x * 0.5 + 0.5, q.y)));
+ }
+ 
+ float pressed(vec2 q) {
+@@ -151,27 +154,12 @@ void vertex() {
+ 		behind = at.z;
+ 		if (left < in_shore(at.xz, back_) + MEET) {
+ 			float in_ = in_both(at.xz, back_);
+-			float past = BEND - in_;
+-			// Its own shore stays as it is.
+-			float cuts = smoothstep(0.004, 0.045, in_shore(at.xz, back_) - in_);
+-			if (past > 0.0 && cuts > 0.0) {
+-				const float NEAR_ = 0.07;
+-				vec2 g = vec2(in_both(at.xz + vec2(NEAR_, 0.0), back_) - in_both(at.xz - vec2(NEAR_, 0.0), back_), in_both(at.xz + vec2(0.0, NEAR_), back_) - in_both(at.xz - vec2(0.0, NEAR_), back_)) / (2.0 * NEAR_);
+-				float steep = max(length(g), 0.35);
+-				vec2 out_ = -g / steep;
+-				float drop = past < BEND ? BEND - sqrt(BEND * BEND - past * past) : past;
+-				at.xz -= out_ * cuts * (min(max(-in_, 0.0) / steep, 0.6) + 0.030 * smoothstep(0.11, 0.15, drop));
+-				if (in_both(at.xz - out_ * 0.10, back_) < 0.03) {
+-					drop = 1.0;
+-				}
+-				drop *= cuts;
+-				vec2 from_ = (back_ * vec4(at.x, 0.0, -at.z, 1.0)).xz;
+-				float top_ = mix(-0.05, 0.20, textureLod(land, (from_ - land_at.xy) / land_at.zw, 0.0).g) - drop;
+-				if (top_ < at.y) {
+-					at.y = top_;
+-					fold = drop;
+-					way = normalize(mix(way, (back_ * vec4(out_.x, 0.0, out_.y, 0.0)).xyz, clamp(past / BEND, 0.0, 1.0)));
+-				}
++			// Its own shore stays as it is. Where only the mirror ends, the snow goes down to the
++			// water as a beach does, and lies under it there.
++			float cuts = smoothstep(0.004, 0.10, in_shore(at.xz, back_) - in_);
++			if (cuts > 0.0 && in_ < 0.46) {
++				float goes = smoothstep(0.46, 0.02, in_ + (textureLod(noises, at.xz * 0.55, 1.0).x - 0.5) * 0.16);
++				at.y = mix(at.y, min(at.y, water + 0.012) + clamp(in_ - 0.05, -0.6, 0.0) * 0.30, goes * cuts);
+ 				world = (back_ * vec4(at, 1.0)).xyz;
+ 			}
+ 		}
+@@ -321,7 +309,15 @@ void fragment() {
+ 		if (dot(up, eye) < -0.30 && dot(cross(dFdx(world), dFdy(world)), up) * dot(cross(dFdx(world), dFdy(world)), eye) < 0.0) {
+ 			seen = vec3(0.10, 0.045, 0.016);
+ 		}
+-		seen += morning_color * 0.10 * exp(-max(cut, 0.0) * 12.0) * held;
++		// Only a real shore has an edge. Where the mirror stops, its image goes over into light.
++		float in_land = in_shore(at.xz, inverse(to_pane));
++		float ends = smoothstep(0.52, 0.10, cut + (texture(noises, from.xz * 0.9).x - 0.5) * 0.26) * smoothstep(-0.10, 0.12, in_land - cut);
++		ends = max(ends, smoothstep(0.24, 0.06, cut) * smoothstep(-0.30, -0.10, in_land - cut));
++		if (ends > 0.0) {
++			vec3 flat_ = vec3(world.x, water, world.z);
++			float slow = texture(noises, flat_.xz * vec2(0.060, 0.105) + vec2(ice_time * 0.0030, ice_time * 0.0050)).x;
++			seen = mix(seen, lake(vec3(0.10, 0.12, 0.18), at, flat_, runs_at(flat_.xz, slow), 0.0, ice_time, vec3(0.26, 0.33, 0.44)), ends);
++		}
+ 	}
+ 	float hers_ = texture(reaches, (world.xz - cells_at.xy) / cells_at.zw).r;
+ 	float lights = wave_at(world) * smoothstep(0.3, 0.7, hers_);
+diff --git a/world/her_motion.gd b/world/her_motion.gd
+index 14e0798..3e9d03e 100644
+--- a/world/her_motion.gd
++++ b/world/her_motion.gd
+@@ -18,6 +18,14 @@ extends RefCounted
+ signal stepped(side: int, at: Vector3, way: Vector3)
+ 
+ const LN2 := 0.69314718
++## Her left hand goes up to what she moves from afar: where that is, how much (0 to 1), and
++## how far it is turned. The elbow hangs low, and the open hand looks at the thing.
++var reach_at := Vector3.ZERO
++var reach_much := 0.0
++var reach_turn := 0.0
++var _reach_way := Vector3.ZERO
++var _reach_speed := Vector3.ZERO
++var _roll := 0.0
+ ## What is left of a motion is (1 + yt + y²t²/2) e^-yt; half of it after 1 / y
+ ## times this.
+ const HALF := 2.6740603
+@@ -279,6 +287,7 @@ func finish(name: String, time: float, delta: float, stands: bool, movement: Vec
+ 		_hold_foot(delta, place)
+ 	_remember_turns(delta)
+ 	_remember_feet(delta, place)
++	_reach(delta, place)
+ 	_standing = stands
+ 	_hang(delta, place)
+ 	_blink_eyes(delta)
+@@ -533,6 +542,63 @@ func _stack(delta: float, turning: float, place: Transform3D) -> void:
+ 	_look_speed = pair[1]
+ 
+ 
++func _reach(delta: float, place: Transform3D) -> void:
++	if reach_much <= 0.001:
++		_reach_way = Vector3.ZERO
++		return
++	var up: int = _id[ARM[0]]
++	var low: int = _id[ARM[1]]
++	var end: int = _id[ARM[2]]
++	var upper := _rest_at[low].length()
++	var fore := _rest_at[end].length()
++	# Where the thing is from her shoulder. Her arm goes out to her side, never through her.
++	var to := place.affine_inverse() * reach_at - _at[up]
++	# Out beside her head, where it is seen from behind her, too.
++	var yaw := clampf(1.12 + atan2(to.x, to.z) * 0.85, 0.75, 1.95)
++	var pitch := clampf(atan2(to.y, Vector2(to.x, to.z).length()) + 0.34, 0.42, 0.72)
++	var goal := Vector3(sin(yaw) * cos(pitch), sin(pitch), cos(yaw) * cos(pitch))
++	if _reach_way == Vector3.ZERO:
++		_reach_way = goal
++		_reach_speed = Vector3.ZERO
++	var pair := _spring(_reach_way, _reach_speed, goal, 0.075, delta)
++	_reach_way = pair[0]
++	_reach_speed = pair[1]
++	_roll = lerpf(_roll, reach_turn, 1.0 - exp(-delta * 9.0))
++	var way := _reach_way.normalized()
++	var much := reach_much * reach_much * (3.0 - 2.0 * reach_much)
++	# The hand goes up in a bow in front of her, and the arm is never quite straight.
++	var hangs := (_at[end] - _at[up]).normalized()
++	var bow := hangs.slerp(way, much).normalized()
++	var far := lerpf((_at[end] - _at[up]).length(), (upper + fore) * 0.93, much) * (1.0 - 0.10 * sin(PI * much))
++	far = clampf(far, absf(upper - fore) + 0.001, (upper + fore) * 0.998)
++	var pole := (Vector3(0.35, -1.0, -0.25) - bow * Vector3(0.35, -1.0, -0.25).dot(bow)).normalized()
++	var was_pole := _at[low] - _at[up]
++	was_pole = was_pole - bow * was_pole.dot(bow)
++	if was_pole.length() > 0.002:
++		pole = was_pole.normalized().slerp(pole, much).normalized()
++	var k := clampf((upper * upper + far * far - fore * fore) / (2.0 * upper * far), -1.0, 1.0)
++	var elbow := _at[up] + bow * upper * k + pole * upper * sqrt(1.0 - k * k)
++	var end_at := _at[up] + bow * far
++	var hand := (_whole[low].inverse() * _whole[end]).normalized()
++	_whole[up] = (Quaternion((_whole[up] * _rest_at[low]).normalized(), (elbow - _at[up]).normalized()) * _whole[up]).normalized()
++	_at[low] = elbow
++	_whole[low] = (Quaternion((_whole[low] * _rest_at[end]).normalized(), (end_at - elbow).normalized()) * _whole[low]).normalized()
++	_at[end] = end_at
++	_whole[end] = (_whole[low] * hand).normalized()
++	# Its fingers up, its palm to the thing.
++	var fingers := _rest_whole[end] * Vector3.UP
++	var palm := (Vector3.LEFT - fingers * Vector3.LEFT.dot(fingers)).normalized()
++	var fore_way := (end_at - elbow).normalized()
++	var fingers_to := (Vector3.UP * 0.85 + fore_way * 0.55).normalized()
++	fingers_to = Quaternion(way, _roll) * fingers_to
++	var thing := (to.normalized() + way * 0.5).normalized()
++	var palm_to := (thing - fingers_to * thing.dot(fingers_to)).normalized()
++	var was := Basis(palm, fingers, palm.cross(fingers))
++	var goes := Basis(palm_to, fingers_to, palm_to.cross(fingers_to))
++	var open_ := ((goes * was.inverse()).get_rotation_quaternion() * _rest_whole[end]).normalized()
++	_whole[end] = _whole[end].slerp(open_, smoothstep(0.25, 1.0, much)).normalized()
++
++
+ ## Puts each foot on its place on the ground and bends the leg to it.
+ func _plant(place: Transform3D) -> void:
+ 	var flat := _flat(place)

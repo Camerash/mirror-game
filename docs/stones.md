@@ -66,6 +66,21 @@ In 89 random layouts it opened 21 that had no way, and made none of the other 68
 (2027-01-01). OPEN: the owner likes it and asks whether it limits the puzzles. To the owner
 it looks as if she rides the gold like a ship.
 
+### A trial, not decided (2027-01-01)
+
+Four ideas for stage 9, made in a copy and shown as a film. The game does not have them.
+`docs/trials/stage9_four_ideas.patch` holds the changes (`git apply`); delete it once the
+owner has answered.
+
+- The whole reach of the mirror shows, before the ice and behind it, and more clearly while
+  the mirror is held. Behind the ice the lines of the water are the image of those before it.
+- The ice shows the morning world in its frame, and her steps are in the image too.
+- Where only the reach ends, the gold melts into the morning water. Real shores stay solid.
+- She raises her red mitten, follows the mirror with it and lowers it calmly.
+
+Staying on the gold would stay allowed, but a puzzle would need it once at most. Stage 9
+still needs it in three of four moves; its puzzle would be made again after the answer.
+
 ## The look: snow and one sheet of ice
 
 The owner refused square stones ("very rigid square shape") and separate round ones
