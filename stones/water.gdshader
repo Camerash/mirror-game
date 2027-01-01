@@ -58,7 +58,9 @@ void fragment() {
 	vec2 bent = ripples * vec2(0.22, 0.22);
 	float under = stone_near(p + bent);
 	float beyond = in_strip(at, 1.0, 0.03);
-	under = max(under, stone_near(behind_glass(world).xz + bent) * beyond);
+	if (beyond > 0.0) {
+		under = max(under, stone_near(twin_ + bent) * beyond * (1.0 - sunk_near(twin_)));
+	}
 	under = smoothstep(0.05, 0.95, under);
 	dusk *= mix(vec3(1.0), vec3(0.42, 0.44, 0.50), under);
 

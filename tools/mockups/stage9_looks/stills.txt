@@ -1,4 +1,4 @@
-# The looks of 2027-01-01 for stage 9, second round. They need docs/trials/stage9_looks.patch in the copy.
+# The looks of 2027-01-01 for stage 9, second round. They need the game of that day (docs/art/mockups.md).
 # The gold's edge: she has crossed, and the finger still holds the mirror.
 e2 | edge_kind=2,reach_kind=0 | skip wait:40 slide:0,3,48 wait:30 tap:2,3 wait:100 hold:0,-1,20 wait:6 film shot:a
 e4 | edge_kind=4,reach_kind=0 | skip wait:40 slide:0,3,48 wait:30 tap:2,3 wait:100 hold:0,-1,20 wait:6 film shot:a

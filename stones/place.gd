@@ -112,6 +112,8 @@ var _apart := 0.0
 var _rested := 99.0
 ## The pieces of land. Of each: its cells, and how far its image lies under the lake, now and soon.
 var _pieces: Array[Dictionary] = []
+## The piece that each place belongs to.
+var _piece_of := {}
 var _sank_for := Vector4.INF
 var _sank_on := Vector2i.ZERO
 var _ring_at := Vector3.ZERO
@@ -457,7 +459,8 @@ func follow(glass: Vector3, lift: float, held: float, delta: float) -> void:
 				var off := at.distance_to(Vector2(her.position.x, her.position.z)) if her.position.y > -0.3 else 1.0
 				for real: Vector2i in rule.stones:
 					off = minf(off, at.distance_to(real))
-				var grown := smoothstep(0.50, 0.96, off)
+				# It goes into the lake and comes out of it with its land.
+				var grown := smoothstep(0.50, 0.96, off) * (1.0 - smoothstep(0.0, 1.0, float(_piece_of[cell]["sunk"])))
 				var stands: MeshInstance3D = one["fir_image" if one["tree"] else "stands_image"]
 				stands.visible = grown > 0.02 and absf(seen.x) < 1.42
 				image.transform.basis = over * Basis.from_scale(Vector3.ONE * maxf(grown, 0.01))
@@ -559,6 +562,7 @@ func rise() -> void:
 ## Finds the pieces of land of a stage. Returns a picture with the nearest of them for every place.
 func _find_pieces(stage: StoneRule, size: Vector2i) -> ImageTexture:
 	_pieces.clear()
+	_piece_of.clear()
 	var left := stage.stones.keys()
 	while not left.is_empty():
 		var open: Array = [left.pop_back()]
@@ -571,6 +575,8 @@ func _find_pieces(stage: StoneRule, size: Vector2i) -> ImageTexture:
 					left.erase(cell + way)
 					open.append(cell + way)
 		_pieces.append({"cells": cells, "goal": 0.0, "sunk": 1.0})
+		for cell: Vector2i in cells:
+			_piece_of[cell] = _pieces.back()
 	var nearest := Image.create(size.x, size.y, false, Image.FORMAT_R8)
 	for z: int in size.y:
 		for x: int in size.x:

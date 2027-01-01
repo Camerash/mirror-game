@@ -643,6 +643,7 @@ func _ground(_delta: float) -> void:
 		if _slides:
 			history.pop_back()
 		falls += 1
+		_moves_it = 0.0
 		if place.her.motion != null:
 			place.her.motion.reaches = false
 		_fall = {"t": 0.0, "speed": 0.0, "before": before, "splash": false}
@@ -705,34 +706,43 @@ func _walk(delta: float) -> void:
 	var rides: bool = _route.is_empty() and (_slides or not _swing.is_empty() or _drag.get("moves", false))
 	her.position.y = lerpf(her.position.y, high, 1.0 - exp(-delta * (60.0 if rides else 16.0)))
 	if her.motion != null:
-		var watches: bool = _drag.get("moves", false) or not _swing.is_empty() or _hand.holds > 0.3
-		if watches:
-			her.motion.look_at = Vector3(glass.x, 1.5, glass.y)
-			_looks = 0.6
-		_looks = maxf(_looks - delta, 0.0)
-		# She moves the mirror from afar: her hand with the red mitten goes up first, follows it,
-		# and sinks when it rests.
+		# She moves the mirror from afar: her eyes and her head go to it first, then she turns, and her
+		# hand with the red mitten goes up and follows it. Between two moves the hand stays up, then
+		# waits half way, and only then it sinks.
 		var takes := not _drag.is_empty() or not _swing.is_empty() or _hand.holds > 0.3
-		_moves_it = 0.22 if takes else maxf(_moves_it - delta, 0.0)
+		if takes:
+			her.motion.look_at = Vector3(glass.x, 1.5, glass.y)
+			_looks = 0.9
+		_looks = maxf(_looks - delta, 0.0)
+		_moves_it = STAYS_UP + STAYS_LOW if takes else maxf(_moves_it - delta, 0.0)
 		var raises := _moves_it > 0.0 and _route.is_empty() and _done < 0.0 and _fall.is_empty()
 		her.motion.reach_at = Vector3(glass.x, 1.35, glass.y)
 		her.motion.reaches = raises
 		her.motion.reach_aside = smoothstep(0.5, -0.3, Vector2(sin(her.rotation.y), cos(her.rotation.y)).dot(place.eye.toward()))
 		her.motion.reach_turn = clampf(angle_difference(rests.z, glass.z) * 0.6, -0.9, 0.9)
+		her.motion.reach_much = 1.0 if _moves_it > STAYS_LOW else 0.45
+		her.motion.reach_turns = false
 		if raises:
+			_watched += delta
+			if _watched < 0.11:
+				her.motion.reach_much = 0.0
 			# It is a little to her left, so that her arm goes out beside her.
 			var to := Vector2(glass.x - her.position.x, glass.y - her.position.z)
 			if to.length() > 0.3:
 				var yaw := atan2(to.x, to.y) - 0.22
 				# Her eyes and her head go to it first. She turns only when it is far to her side.
-				_watched += delta
-				if _watched > 0.14 and absf(angle_difference(her.rotation.y, yaw)) > 0.50 or _turns_to:
-					_turns_to = absf(angle_difference(her.rotation.y, yaw)) > 0.06
+				var off := absf(angle_difference(her.rotation.y, yaw))
+				if _watched > 0.10 and off > 0.50 or _turns_to:
+					_turns_to = off > 0.06
 					her.turn_to(yaw, delta, 0.30)
+				if off > 0.50:
+					# Her hand is up when her body is round, not before.
+					her.motion.reach_much = minf(her.motion.reach_much, 0.45)
+					her.motion.reach_turns = true
 		else:
 			_watched = 0.0
 			_turns_to = false
-		her.motion.look_much = lerpf(her.motion.look_much, 1.0 if _looks > 0.0 and _route.is_empty() else 0.0, 1.0 - exp(-delta * 6.0))
+		her.motion.look_much = lerpf(her.motion.look_much, 1.0 if _looks > 0.0 and _route.is_empty() else 0.0, 1.0 - exp(-delta * (14.0 if _looks > 0.0 else 6.0)))
 		her.motion.glad = lerpf(her.motion.glad, 1.0 if _done >= 0.0 else 0.0, 1.0 - exp(-delta * 3.0))
 	if _done >= 0.0 and _route.is_empty():
 		var face := Vector2(place.eye.global_basis.z.x, place.eye.global_basis.z.z)
@@ -741,6 +751,10 @@ func _walk(delta: float) -> void:
 		her.turn_to(atan2(face.x, face.y), delta, 0.16)
 	her.update_motion(delta, velocity, true, false, left if left > 0.0 else INF)
 
+
+## For so long her hand stays up after a move, and then it waits half way.
+const STAYS_UP := 0.7
+const STAYS_LOW := 0.6
 
 var _looks := 0.0
 ## For how long she still holds the mirror from afar, and whether she turns to it.

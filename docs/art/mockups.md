@@ -51,7 +51,8 @@ check"), `W` a working folder outside the project that does not exist yet.
 
 ```bash
 mkdir -p $W && cp -a . $W/game && cd $W/game      # the copy; with .godot, or import it first
-git apply docs/trials/stage9_looks.patch          # only for the example: its looks
+# Only for the example, whose chosen look is in the game now: the game as it was then, and its looks.
+git checkout -q 1334402 && git apply docs/trials/stage9_looks.patch
 
 export GODOT=$G
 SIZE=half tools/mockups/render.sh . $W/pictures my_looks.txt             # for your own eyes
@@ -62,8 +63,8 @@ python3 tools/mockups/board.py my_boards.json $W/pictures $W/out
 
 - **The looks file** has one line for each picture: `name | switches | what the finger does`.
   The words for the finger are at the top of `film.gd`. Example: `tools/mockups/stage9_looks/`
-  (`stills.txt`, `clip.txt`, `boards.json`, `clip.json`), which makes both boards above and
-  the clip.
+  (`stills.txt`, `clip.txt`, `boards.json`, `clip.json`), which made the boards and the clip
+  that the owner chose from.
 - **The switches** are plain shader uniforms, for example `uniform float edge_kind = 0.0;`, with
   0 for the game as it is now. Put them in `stones/look.gdshaderinc`, which all shaders of the
   stones include. `film.gd` sets them on every material, and stops if no shader knows the name.
@@ -84,7 +85,8 @@ TEMPLATES=$T LEAVE="assets/sets/bridge/*,assets/sets/isles/*,assets/materials/*,
 - `$T` holds `macos.zip` out of Godot's export templates of the same version (the `.tpz` on the
   release page is a zip; check it against `SHA512-SUMS.txt`). `LINUX=1` makes the same game for this
   machine: start it with `xvfb-run` and look at it before you send the app.
-- The switches are in `tryout.json`; the shell round the stage is `tryout.gd`.
+- The switches are in `tryout.json`; the shell round the stage is `tryout.gd`. An empty list of
+  switches gives the stage alone.
 - The app is signed without a certificate. A Mac with an Apple chip starts nothing that is not
   signed at all. The owner still has to allow it once: System Settings, Privacy & Security, Open Anyway.
 
