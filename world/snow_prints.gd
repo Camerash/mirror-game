@@ -22,6 +22,8 @@ const FURROW_STEP := 0.42
 const OPEN_SECONDS := 9.0
 const FILL_SECONDS := 26.0
 const SIZE := Vector2(0.066, 0.112)
+## So long a foot takes to come down.
+const WHOLE_SECONDS := 0.12
 
 ## The ground that it shows: the corner (x, z) and the size.
 var place := Rect2()
@@ -34,6 +36,10 @@ var larger := 1.0
 var keeps := false
 var _steps: Array[Dictionary] = []
 var _paper := Node2D.new()
+## Where they stay, those that are whole have their own sheet, which is drawn again only when
+## one more joins them: `_whole` of them. `_paper` then has only the new one.
+var _kept := Node2D.new()
+var _whole := 0
 var _since := 0.0
 static var _sole: ImageTexture
 
@@ -43,6 +49,8 @@ func _init() -> void:
 	render_target_clear_mode = SubViewport.CLEAR_MODE_ALWAYS
 	render_target_update_mode = SubViewport.UPDATE_DISABLED
 	gui_disable_input = true
+	_kept.draw.connect(func() -> void: _draw_soles(_kept, 0, _whole))
+	add_child(_kept)
 	_paper.draw.connect(_draw_steps)
 	add_child(_paper)
 
@@ -51,8 +59,7 @@ func show_place(area: Rect2, dots_ := DOTS, open_seconds_ := OPEN_SECONDS) -> vo
 	open_seconds = open_seconds_
 	dots = dots_
 	size = Vector2i(area.size * dots * Vector2(2.0, 1.0))
-	_steps.clear()
-	_renew()
+	forget()
 
 ## A foot comes down at `at` (x, z) and points along `way`.
 func press(at: Vector2, way: Vector2, left: bool, beyond: bool) -> void:
@@ -60,23 +67,33 @@ func press(at: Vector2, way: Vector2, left: bool, beyond: bool) -> void:
 		return
 	if _steps.size() >= (MOST_KEPT if keeps else MOST if open_seconds <= OPEN_SECONDS else MOST_STAY):
 		_steps.pop_front()
+		_whole = maxi(_whole - 1, 0)
+		_kept.queue_redraw()
 	_steps.append({"at": at, "way": way.angle() + PI * 0.5, "left": left, "beyond": beyond, "age": 0.0})
 	_renew()
 
 func forget() -> void:
 	_steps.clear()
+	_whole = 0
+	_kept.queue_redraw()
 	_renew()
 
 func _process(delta: float) -> void:
 	if _steps.is_empty():
 		return
-	for step: Dictionary in _steps:
-		step["age"] += delta
 	if keeps:
 		# Only a new step changes the picture, until it is whole.
-		if _steps.back()["age"] < 0.12:
-			_renew()
+		if _whole == _steps.size():
+			return
+		for index: int in range(_whole, _steps.size()):
+			_steps[index]["age"] += delta
+		while _whole < _steps.size() and _steps[_whole]["age"] >= WHOLE_SECONDS:
+			_whole += 1
+			_kept.queue_redraw()
+		_renew()
 		return
+	for step: Dictionary in _steps:
+		step["age"] += delta
 	while not _steps.is_empty() and _steps[0]["age"] >= open_seconds + FILL_SECONDS:
 		_steps.pop_front()
 	# They fill slowly, so a few pictures in a second are enough.
@@ -104,7 +121,11 @@ func _draw_steps() -> void:
 					var ink := Color(band[1], 0.10, 1.0, 1.0)
 					_paper.draw_line(from, to, ink, float(band[0]) * dots, true)
 					_paper.draw_circle(to, float(band[0]) * dots * 0.5, ink, true, -1.0, true)
-	for index: int in _steps.size():
+	_draw_soles(_paper, _whole, _steps.size())
+
+func _draw_soles(paper: Node2D, from_: int, to_: int) -> void:
+	var far := open_seconds > OPEN_SECONDS
+	for index: int in range(from_, to_):
 		var step := _steps[index]
 		var left := 1.0 - smoothstep(0.0, FILL_SECONDS, float(step["age"]) - open_seconds)
 		if keeps:
@@ -112,9 +133,9 @@ func _draw_steps() -> void:
 		# It comes down in a moment, not at once.
 		left *= smoothstep(-0.02, 0.10, step["age"])
 		var turn := Transform2D(step["way"], _on_paper(step))
-		_paper.draw_set_transform_matrix(turn.scaled_local(Vector2(1.0 if step["left"] else -1.0, 1.0)))
+		paper.draw_set_transform_matrix(turn.scaled_local(Vector2(1.0 if step["left"] else -1.0, 1.0)))
 		var sole := SIZE * larger * dots * 1.5 * (FAR_SIZE if far else 1.0)
-		_paper.draw_texture_rect(_sole, Rect2(-sole * 0.5, sole), false, Color(left, left, 1.0, 1.0))
+		paper.draw_texture_rect(_sole, Rect2(-sole * 0.5, sole), false, Color(left, left, 1.0, 1.0))
 
 func _on_paper(step: Dictionary) -> Vector2:
 	return (step["at"] - place.position + (Vector2(place.size.x, 0.0) if step["beyond"] else Vector2.ZERO)) * dots

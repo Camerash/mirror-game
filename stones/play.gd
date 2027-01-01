@@ -124,6 +124,7 @@ func open(number: int) -> void:
 	place.eye.side = 0.0
 	_put({"cell": rule.her, "yaw": PI * 0.25, "glass": rule.mirror})
 	_frame()
+	place.meet()
 	_meet(false)
 	for number_: int in _tabs.get_child_count():
 		(_tabs.get_child(number_) as Button).modulate.a = 1.0 if number_ == index else 0.45
@@ -166,6 +167,8 @@ func _build() -> void:
 	_dark.color = Color(0.022, 0.032, 0.056, 0.0)
 	_dark.set_anchors_preset(Control.PRESET_FULL_RECT)
 	_dark.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	# Clear as it is, it would still be drawn over the whole screen.
+	_dark.visible = false
 	_top.add_child(_dark)
 	# Only while the stages are on trial: go straight to one.
 	if OS.is_debug_build() and not "--clean" in OS.get_cmdline_user_args():
@@ -541,6 +544,7 @@ func _put(state: Dictionary) -> void:
 func _through_dark(does: Callable, share := 1.0) -> void:
 	_busy_dark = true
 	_touched()
+	_dark.visible = true
 	var tween := create_tween()
 	tween.tween_property(_dark, "color:a", 1.0, DARK_SECONDS * share / speed)
 	tween.tween_callback(func() -> void:
@@ -548,6 +552,7 @@ func _through_dark(does: Callable, share := 1.0) -> void:
 		_busy_dark = false)
 	tween.tween_interval(0.06 / speed)
 	tween.tween_property(_dark, "color:a", 0.0, LIGHT_SECONDS * share / speed).set_ease(Tween.EASE_OUT)
+	tween.tween_callback(func() -> void: _dark.visible = _dark.color.a > 0.0)
 
 
 ## Lets the mirror come to rest on the nearest corner.
@@ -638,7 +643,7 @@ func _meet(moved: bool) -> void:
 		place.mark(free)
 		if moved:
 			sounds.play("ui", -10.0)
-	_know()
+	_knows = free
 
 
 func _know() -> void:

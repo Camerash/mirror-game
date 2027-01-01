@@ -3,8 +3,12 @@
 #include "res://stones/look.gdshaderinc"
 
 uniform sampler2D frost : filter_linear_mipmap_anisotropic, repeat_disable;
+// READS: it looks at the finished picture behind it (the stage's own view). The lake's view of it
+// does not need that, and a view where nothing does is drawn in one part.
+#ifdef READS
 uniform sampler2D through : hint_screen_texture, repeat_disable, filter_linear_mipmap;
 uniform sampler2D depths : hint_depth_texture, repeat_disable, filter_nearest;
+#endif
 uniform float clear = 0.0;
 // Where on the ice she, the ring and a tree are seen (x, y), and 1 while they are behind it:
 // there it is clearer.
@@ -172,6 +176,7 @@ void fragment() {
 	much = clamp(max(much, run * 0.75), 0.0, 1.0);
 	ALBEDO = seen;
 	ALPHA = much;
+#ifdef READS
 	if (CAMERA_POSITION_WORLD.y > 0.0) {
 		// What is behind the ice is softer and more bent the farther behind it is.
 		vec4 there_ = INV_PROJECTION_MATRIX * vec4(SCREEN_UV * 2.0 - 1.0, textureLod(depths, SCREEN_UV, 0.0).r, 1.0);
@@ -206,5 +211,20 @@ void fragment() {
 		ALBEDO = mix(behind_, seen, much);
 		ALPHA = 1.0;
 	}
+#else
+#ifndef GOLD
+	if (front_ && CAMERA_POSITION_WORLD.y > 0.0) {
+		// The same without a look at the finished picture: that makes a phone draw everything in two
+		// parts. All is laid over what is there, and the land itself warms the snow at her feet
+		// (`set.gdshaderinc`). Only what is seen through the cut sides is not bent and not soft.
+		vec3 to_ = world - CAMERA_POSITION_WORLD;
+		vec2 stands = world.xz + to_.xz / to_.y * (figure.y - world.y);
+		float feet = smoothstep(0.62, 0.30, distance(stands, figure.xz) + 0.10 * (waves - 0.5)) * smoothstep(-0.02, -0.10, from_land(stands));
+		float shows = face * (1.0 - feet);
+		ALPHA = 1.0 - (1.0 - much) * (1.0 - shows);
+		ALBEDO = (seen * much + film(picture(CAMERA_POSITION_WORLD, world, ice_time)) * (1.0 - much) * shows) / max(ALPHA, 0.0001);
+	}
+#endif
+#endif
 #endif
 }

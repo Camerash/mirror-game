@@ -58,6 +58,8 @@ func keep(points: PackedVector3Array, rect: Rect2, at_once := false) -> void:
 					off[axis] = (low + high) * 0.5
 				else:
 					off[axis] = minf(low, 0.0) + maxf(high, 0.0)
+			if off == Vector2.ZERO:
+				break
 			aside += (turned.x * off.x - turned.y * off.y) * _far
 		_asides[quarter] = aside
 		if at_once:
@@ -75,8 +77,9 @@ func _area(rect: Rect2) -> Rect2:
 static func _seen(points: PackedVector3Array, turned: Basis, middle: Vector3, away: float) -> Rect2:
 	var low := Vector2(INF, INF)
 	var high := -low
+	var back := turned.inverse()
 	for point: Vector3 in points:
-		var at := turned.inverse() * (point - middle)
+		var at := back * (point - middle)
 		var shown_ := Vector2(at.x, -at.y) / (away - at.z)
 		low = low.min(shown_)
 		high = high.max(shown_)

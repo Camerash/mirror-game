@@ -20,6 +20,8 @@ const LandImageShader := preload("res://stones/land_image.gdshader")
 const IceShader := preload("res://stones/ice.gdshader")
 const IceClearShader := preload("res://stones/ice_clear.gdshader")
 const IceInnerShader := preload("res://stones/ice_inner.gdshader")
+const IceLowShader := preload("res://stones/ice_low.gdshader")
+const IceClearLowShader := preload("res://stones/ice_clear_low.gdshader")
 const DoorShader := preload("res://stones/door.gdshader")
 const DoorLightShader := preload("res://stones/door_light.gdshader")
 const FlakeShader := preload("res://world/two_lights_flake.gdshader")
@@ -69,6 +71,18 @@ var reached := 0.0
 ## 0 to 1: how much what is behind the back of the mirror shows through it.
 var clear := 0.0
 
+## Whether the glass is laid over the picture, and does not look at the finished picture behind it.
+## On a phone this is much quicker; the cut sides of the ice then bend nothing. Proposed: the owner
+## has to see it first.
+var ice_blends := false:
+	set(value):
+		ice_blends = value
+		_glass.shader = IceLowShader if value else IceShader
+		_glass_clear.shader = IceClearLowShader if value else IceClearShader
+		_land_real.set_shader_parameter("blends", value)
+		_hear.clear()
+		_told.clear()
+
 var _set: Node3D = Node3D.new()
 var _mirror := Node3D.new()
 var _pane: MeshInstance3D
@@ -90,6 +104,11 @@ var _map_at := Rect2()
 var _inner := _material(IceInnerShader)
 var _glass := _material(IceShader)
 var _glass_clear := _material(IceClearShader)
+## The same three for the view of the lake.
+var _inner_low := _material(IceInnerShader)
+var _glass_low := _material(IceLowShader)
+var _glass_clear_low := _material(IceClearLowShader)
+var _sheets: Array[ShaderMaterial] = [_glass, _glass_clear, _glass_low, _glass_clear_low]
 var _cloth: Array[ShaderMaterial] = []
 var _flakes: Array[ShaderMaterial] = []
 var _falls: Array[GPUParticles3D] = []
@@ -118,6 +137,15 @@ var _pieces: Array[Dictionary] = []
 ## The piece that each place belongs to.
 var _piece_of := {}
 var _sank_for := Vector4.INF
+## The last value of each uniform that `follow` tells, and the materials that know it.
+var _told := {}
+var _hear := {}
+## The materials that show the water of the lake.
+var _shows_lake: Array[ShaderMaterial] = []
+var _sinks_go := false
+## For how many pictures nothing has moved that the lake shows, and what it showed.
+var _calm := 0
+var _lake_saw := []
 var _sank_on := Vector2i.ZERO
 var _ring_at := Vector3.ZERO
 var _trees_at: Array[Vector3] = []
@@ -132,6 +160,8 @@ func _ready() -> void:
 	_light()
 	add_child(eye)
 	eye.current = true
+	# What only the lake sees is not in the stage's own view.
+	eye.cull_mask &= ~Ice.MIRRORED_LAYER
 	ice.camera = eye
 	ice.height = WATER
 	add_child(ice)
@@ -169,7 +199,13 @@ func _ready() -> void:
 	_door_image.set_shader_parameter("scale", MORNING)
 	_ring_image.set_shader_parameter("image", true)
 	# It lies on its stone, which has said already that the glass leaves it clear.
-	_ring_image.render_priority = 1
+	_ring_image.render_priority = 3
+	# What is real, then the lake, then the images: most of them lies under the lake.
+	ice.material.render_priority = 1
+	for material: ShaderMaterial in [_land_image, _image, _door_image]:
+		material.render_priority = 2
+	_shows_lake.append(ice.material)
+	_shows_lake.append_array(_sheets)
 	_make_mirror()
 	_make_snow()
 	_dress()
@@ -198,6 +234,10 @@ func _light() -> void:
 	settings.glow_hdr_threshold = 0.92
 	around.environment = settings
 	add_child(around)
+	# The lake is too dark to show a glow, so its own view has none.
+	var still := settings.duplicate() as Environment
+	still.glow_enabled = false
+	ice.eye.environment = still
 
 
 func _material(shader: Shader) -> ShaderMaterial:
@@ -208,7 +248,8 @@ func _material(shader: Shader) -> ShaderMaterial:
 
 ## Everything that has to know where the mirror is.
 func _all() -> Array[ShaderMaterial]:
-	var all: Array[ShaderMaterial] = [_real, _image, _land_real, _land_image, _ring, _ring_image, _door, _door_light, _door_image, _inner, _glass, _glass_clear, ice.material]
+	var all: Array[ShaderMaterial] = [_real, _image, _land_real, _land_image, _ring, _ring_image, _door, _door_light, _door_image, _inner, _inner_low, ice.material]
+	all.append_array(_sheets)
 	all.append_array(_cloth)
 	all.append_array(_flakes)
 	return all
@@ -217,14 +258,19 @@ func _all() -> Array[ShaderMaterial]:
 func _make_mirror() -> void:
 	var made := (load(FOLDER + "ice.glb") as PackedScene).instantiate() as Node3D
 	for part: MeshInstance3D in made.find_children("*", "MeshInstance3D", true, false):
-		part.layers = 1 | Ice.MIRRORED_LAYER
 		part.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		_pane = part
 		part.material_override = _inner
 		_inner.next_pass = _glass
 		_glass.next_pass = _glass_clear
-		_glass_clear.set_shader_parameter("haze", 1.0)
-	for material: ShaderMaterial in [_inner, _glass, _glass_clear]:
+		# The lake sees it in plainer layers.
+		var low := part.duplicate() as MeshInstance3D
+		low.layers = Ice.MIRRORED_LAYER
+		low.material_override = _inner_low
+		_inner_low.next_pass = _glass_low
+		_glass_low.next_pass = _glass_clear_low
+		part.get_parent().add_child(low)
+	for material: ShaderMaterial in _sheets + [_inner, _inner_low]:
 		material.set_shader_parameter("frost", load(FOLDER + "frost.png"))
 	_mirror.add_child(made)
 	add_child(_mirror)
@@ -361,15 +407,24 @@ func show_stage(stage: StoneRule) -> void:
 	var pieces := _find_pieces(stage, picture.get_size())
 	var ground := Rect2(-0.6, -0.6, stage.size.x + 0.2, stage.size.y + 0.2)
 	_prints.show_place(ground, PRINT_DOTS)
-	for material: ShaderMaterial in [_real, _image, _land_real, _land_image, _ring_image, _door, _door_image, _glass, _glass_clear, ice.material]:
+	for material: ShaderMaterial in [_real, _image, _land_real, _land_image, _ring_image, _door, _door_image, ice.material] + _sheets:
 		material.set_shader_parameter("cells", cells)
 		material.set_shader_parameter("pieces", pieces)
 		material.set_shader_parameter("cells_at", Vector4(-0.5 - ROUND, -0.5 - ROUND, picture.get_width(), picture.get_height()))
 		material.set_shader_parameter("prints", _prints.get_texture())
 		material.set_shader_parameter("prints_at", Vector4(ground.position.x, ground.position.y, ground.size.x, ground.size.y))
 	follow(stage.mirror, 0.0, 0.0, 0.0)
-	var later: Array = _stones.filter(func(one: Dictionary) -> bool: return one["tree"] or one["door"] or one["cell"] == stage.ring).map(func(one: Dictionary) -> Node: return one["image"])
+
+
+## What comes later is drawn once, tiny, while the stage opens, in both views, so that nothing
+## waits for it then. The eye has to stand where the stage wants it.
+func meet() -> void:
+	if DisplayServer.get_name() == "headless":
+		return
+	var later: Array = _stones.filter(func(one: Dictionary) -> bool: return one["tree"] or one["door"] or one["cell"] == rule.ring).map(func(one: Dictionary) -> Node: return one["image"])
 	FirstLook.meet(self, later + [_mirror, _kicks[0], _drops], eye)
+	ice.follow()
+	FirstLook.meet(self, later + [_mirror, _land_over], ice.eye)
 
 
 ## The land of a stage is one mesh with its own light. It is there twice: as it is, and
@@ -385,7 +440,7 @@ func _show_land(stage: StoneRule) -> void:
 	_map = map.get_image()
 	_map_at = Rect2(-1.5, -1.5, stage.size.x + 2.0, stage.size.y + 2.0)
 	var far: Texture2D = load(name_ + "_far.exr")
-	for material: ShaderMaterial in [_glass, _glass_clear]:
+	for material: ShaderMaterial in _sheets:
 		material.set_shader_parameter("land", map)
 		material.set_shader_parameter("land_at", Vector4(_map_at.position.x, _map_at.position.y, _map_at.size.x, _map_at.size.y))
 		material.set_shader_parameter("far_land", far)
@@ -477,7 +532,7 @@ func follow(glass: Vector3, lift: float, held: float, delta: float) -> void:
 				var number: int = _piece_of[cell]["number"]
 				bare[number] = maxf(bare[number], 1.0 - grown * (1.0 - drowned))
 				stands.set_instance_shader_parameter("wide", FIR_WIDE * clampf(minf(off * 2.0, seen.y * 4.0), 0.0, 1.0))
-	_land_image.set_shader_parameter("bare", bare)
+	_tell("bare", bare, [_land_image])
 	_shake(delta)
 	_tap.w = maxf(_tap.w - delta / TAP_SECONDS, 0.0)
 	if _wave.w > 0.0:
@@ -497,43 +552,57 @@ func follow(glass: Vector3, lift: float, held: float, delta: float) -> void:
 		take_her(true)
 	var on_gold: bool = rule.stones.get(cell_of(feet), true) != false and carried(feet)
 	_lit = move_toward(_lit, 1.0 if on_gold else 0.0, delta / 0.28)
-	for material: ShaderMaterial in _all():
-		material.set_shader_parameter("to_pane", Projection(pane))
-		material.set_shader_parameter("from_pane", from_pane)
-		material.set_shader_parameter("ice_time", _time)
-		material.set_shader_parameter("held", held)
-		material.set_shader_parameter("apart", smoothstep(0.0, 1.0, _apart))
-		material.set_shader_parameter("wave", _wave)
-		material.set_shader_parameter("tap", _tap)
-		material.set_shader_parameter("figure", Vector4(feet.x, feet.y, feet.z, 0.8 * HER))
-		material.set_shader_parameter("lit", _lit)
-	for material: ShaderMaterial in [ice.material, _glass, _glass_clear]:
-		material.set_shader_parameter("to_pane_late", Projection(pane_late))
-		material.set_shader_parameter("from_pane_late", from_late)
-		material.set_shader_parameter("rested", _rested)
-	_image.set_shader_parameter("over_x", sin(glass.z) * sin(glass.z))
-	_door_image.set_shader_parameter("over_x", sin(glass.z) * sin(glass.z))
-	_land_image.set_shader_parameter("over_x", sin(glass.z) * sin(glass.z))
-	_ring.set_shader_parameter("reached", reached)
-	for material: ShaderMaterial in [_door, _door_light, _land_real]:
-		material.set_shader_parameter("woken", reached)
-		material.set_shader_parameter("door_time", _time)
-	_ring.set_shader_parameter("breath", 0.5 + 0.5 * sin(_time * 1.6))
+	_tell("to_pane", Projection(pane))
+	_tell("from_pane", from_pane)
+	_tell("ice_time", _time)
+	_tell("held", held)
+	_tell("apart", smoothstep(0.0, 1.0, _apart))
+	_tell("wave", _wave)
+	_tell("tap", _tap)
+	_tell("figure", Vector4(feet.x, feet.y, feet.z, 0.8 * HER))
+	_tell("lit", _lit)
+	_tell("to_pane_late", Projection(pane_late), _shows_lake)
+	_tell("from_pane_late", from_late, _shows_lake)
+	# What is long at rest stays so.
+	_tell("rested", minf(_rested, 99.0), _shows_lake)
+	_tell("over_x", sin(glass.z) * sin(glass.z), [_image, _door_image, _land_image])
+	_tell("reached", reached, [_ring])
+	_tell("breath", 0.5 + 0.5 * sin(_time * 1.6), [_ring])
+	_tell("woken", reached, [_door, _door_light, _land_real])
+	_tell("door_time", _time, [_door, _door_light, _land_real])
 	var tree := Vector3.ZERO
 	for at: Vector3 in _trees_at:
 		var on := _on_glass(at)
 		if on.z > tree.z and absf(on.x) < 1.5:
 			tree = on
-	for material: ShaderMaterial in [_glass, _glass_clear]:
-		material.set_shader_parameter("clear", clear)
-		material.set_shader_parameter("her_on", _on_glass(feet + Vector3.UP * 0.40 * HER))
-		material.set_shader_parameter("ring_on", _on_glass(_ring_at))
-		material.set_shader_parameter("tree_on", tree)
-		material.set_shader_parameter("passes", _passes)
+	_tell("clear", clear, _sheets)
+	_tell("her_on", _on_glass(feet + Vector3.UP * 0.40 * HER), _sheets)
+	_tell("ring_on", _on_glass(_ring_at), _sheets)
+	_tell("tree_on", tree, _sheets)
+	_tell("passes", _passes, _sheets)
 	var sight := -eye.global_basis.z
 	var middle := eye.global_position + sight * (-eye.global_position.y / minf(sight.y, -0.05))
 	for index: int in _falls.size():
 		_falls[index].global_position = middle + Vector3(-0.6, 5.0, -0.2) - (sight * 4.0 if index == 2 else Vector3.ZERO)
+	# The lake shows only blurred, pale images. While none of them moves it needs them anew only in
+	# every second picture.
+	var now := [eye.global_transform, glass, feet, lift, held, reached, ice.view.size]
+	_calm = _calm + 1 if now == _lake_saw and _apart == 0.0 and _wave.w <= 0.0 and _tap.w <= 0.0 and _passes.w <= 0.0 and _shakes.is_empty() and not _sinks_go else 0
+	_lake_saw = now
+	ice.view.render_target_update_mode = SubViewport.UPDATE_ALWAYS if _calm < 4 else SubViewport.UPDATE_ONCE if _calm % 2 == 0 else SubViewport.UPDATE_DISABLED
+
+
+## Tells a value to all materials that know it, and only when it has changed: each one told is sent
+## to the graphics chip anew.
+func _tell(what: StringName, value: Variant, only: Array[ShaderMaterial] = []) -> void:
+	if _told.has(what) and _told[what] == value:
+		return
+	_told[what] = value
+	if not _hear.has(what):
+		_hear[what] = (only if not only.is_empty() else _all()).filter(func(material: ShaderMaterial) -> bool:
+			return material.shader.get_shader_uniform_list().any(func(one: Dictionary) -> bool: return one["name"] == what))
+	for material: ShaderMaterial in _hear[what]:
+		material.set_shader_parameter(what, value)
 
 
 ## How far the image of each piece of land lies under the lake. Real land comes first: an image that
@@ -547,7 +616,7 @@ func _sink(glass: Vector3, delta: float) -> void:
 		_sank_for = new
 		_sank_on = on
 		for piece: Dictionary in _pieces:
-			piece["goal"] = 0.0 if (piece["cells"] as Dictionary).has(on) else 1.0 - _room(piece["cells"], glass, moves)
+			piece["goal"] = 0.0 if (piece["cells"] as Dictionary).has(on) else 1.0 - _room(piece, glass, moves)
 	var changed := false
 	for piece: Dictionary in _pieces:
 		# It goes down at once, and comes up no faster than an eye can follow. Where the mirror rests
@@ -555,6 +624,7 @@ func _sink(glass: Vector3, delta: float) -> void:
 		var sunk := maxf(piece["goal"], piece["sunk"] - delta / 0.55)
 		changed = changed or sunk != piece["sunk"]
 		piece["sunk"] = sunk
+	_sinks_go = changed
 	if changed:
 		_tell_sinks()
 
@@ -564,14 +634,14 @@ func _tell_sinks() -> void:
 	sinks.resize(MOST_PIECES)
 	for index: int in mini(_pieces.size(), MOST_PIECES):
 		sinks[index] = smoothstep(0.0, 1.0, _pieces[index]["sunk"])
-	for material: ShaderMaterial in [_land_image, _glass, _glass_clear, ice.material]:
+	for material: ShaderMaterial in _sheets + [_land_image, ice.material]:
 		material.set_shader_parameter("sinks", sinks)
 
 
 ## Every image is where it belongs at once: nobody saw it come.
 func rise() -> void:
 	for piece: Dictionary in _pieces:
-		piece["sunk"] = 1.0 - _room(piece["cells"], _glass_at, 0.0)
+		piece["sunk"] = 1.0 - _room(piece, _glass_at, 0.0)
 	_sank_for = Vector4.INF
 	_tell_sinks()
 
@@ -614,27 +684,46 @@ func _find_pieces(stage: StoneRule, size: Vector2i) -> ImageTexture:
 ## How well the image of a piece of land has room beside the real land, from 0 to 1. While the mirror
 ## moves (`moves`) it also counts how much of it the land takes.
 func _room(piece: Dictionary, glass: Vector3, moves: float) -> float:
+	if piece.get("for", Vector3.INF) != glass:
+		piece["for"] = glass
+		piece["has"] = _count_room(piece["cells"], glass)
+	var has: Vector2 = piece["has"]
+	return smoothstep(0.0, 0.5, has.x) * lerpf(1.0, smoothstep(0.08, 0.70, has.x / maxf(has.y, 0.01)), moves)
+
+
+## How many places of its image have room (x), of how many that the glass shows (y). This runs in every
+## picture while the mirror moves, so it looks only at what can count.
+func _count_room(cells: Dictionary, glass: Vector3) -> Vector2:
 	const STEPS := 5
+	const SHARE := 1.0 / (STEPS * STEPS)
+	# No point of a place is farther from its middle.
+	const REACH := 0.567
 	var room := 0.0
 	var all := 0.0
-	for cell: Vector2i in piece:
-		if absf(StoneRule.local(glass, cell).x) > 1.7:
+	var foot := Vector2(glass.x, glass.y)
+	var along := StoneRule.along(glass.z)
+	var out := StoneRule.out_of(glass.z)
+	for cell: Vector2i in cells:
+		var middle := Vector2(cell) - foot
+		if middle.dot(out) < -REACH or absf(middle.dot(along)) > 1.0 + REACH:
 			continue
 		for n: int in STEPS * STEPS:
-			var at := Vector2(cell) + (Vector2(n % STEPS, n / STEPS) + Vector2(0.5, 0.5)) / STEPS - Vector2(0.5, 0.5)
-			if not StoneRule.reflects(StoneRule.local(glass, at)):
+			var off := middle + (Vector2(n % STEPS, n / STEPS) + Vector2(0.5, 0.5)) / STEPS - Vector2(0.5, 0.5)
+			var before := off.dot(out)
+			if not StoneRule.reflects(Vector2(off.dot(along), before)):
 				continue
-			all += 1.0 / (STEPS * STEPS)
-			var image := StoneRule.image_of(glass, at)
+			all += SHARE
+			var image := foot + off - out * 2.0 * before
 			var by := Vector2i(image.round())
 			var free := true
 			for near: int in 9:
 				var real := by + Vector2i(near % 3 - 1, near / 3 - 1)
-				if free and rule.stones.has(real):
-					free = ((image - Vector2(real)).abs() - Vector2(0.32, 0.32)).max(Vector2.ZERO).length() > 0.25
+				if rule.stones.has(real) and ((image - Vector2(real)).abs() - Vector2(0.32, 0.32)).max(Vector2.ZERO).length() <= 0.25:
+					free = false
+					break
 			if free:
-				room += 1.0 / (STEPS * STEPS)
-	return smoothstep(0.0, 0.5, room) * lerpf(1.0, smoothstep(0.08, 0.70, room / maxf(all, 0.01)), moves)
+				room += SHARE
+	return Vector2(room, all)
 
 
 ## The water does not follow the mirror at once: it comes after it, goes a little too far, and rests.

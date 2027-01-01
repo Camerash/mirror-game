@@ -27,6 +27,8 @@ uniform sampler2D cut_lines : filter_linear_mipmap, repeat_disable;
 #ifdef LAND
 // The door that stands on this land: its place (x, z) and the way it looks.
 uniform vec4 door_at = vec4(0.0);
+// The glass is laid over what is there (`StonePlace.ice_blends`).
+uniform bool blends = false;
 #endif
 
 varying vec3 world;
@@ -407,4 +409,16 @@ void fragment() {
 	}
 #endif
 	ALBEDO = film(seen);
+#ifdef LAND
+	if (!mirrored && blends && at.z > 0.0) {
+		// Seen through the glass, the snow at her feet is as warm as she is there.
+		float off_ = distance(world.xz, figure.xz);
+		vec3 from_eye = at_pane(CAMERA_POSITION_WORLD);
+		if (off_ < 0.75 && from_eye.z < 0.0) {
+			vec3 sight_ = mix(from_eye, at, from_eye.z / (from_eye.z - at.z));
+			float framed = smoothstep(0.985, 0.90, abs(sight_.x)) * smoothstep(2.80, 2.70, sight_.y);
+			ALBEDO = mix(ALBEDO, ALBEDO * vec3(1.55, 1.22, 1.08) + vec3(0.10, 0.06, 0.05), framed * smoothstep(0.75, 0.68, off_) * smoothstep(-0.22, -0.14, world.y));
+		}
+	}
+#endif
 }

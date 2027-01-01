@@ -20,6 +20,7 @@ const STEP_PITCH_MAX := 1.05
 const AUDIO_DIR := "res://assets/audio/"
 
 const STEP_NAMES: Array[String] = ["step_1", "step_2", "step_3"]
+const HELD: Array[String] = ["create", "confirm", "remove", "goal", "land", "view", "swing", "ui", "step_1", "step_2", "step_3"]
 const Walker := preload("res://world/walker.gd")
 
 ## `tutorial_event` name to the sound it plays. `volume_db` defaults to 0.0
@@ -60,6 +61,8 @@ var _pool: Array[AudioStreamPlayer] = []
 var _pool_next := 0
 var _step_player: AudioStreamPlayer
 var _step_streams: Array[AudioStream] = []
+## Every effect stays in memory: to read one from disk as it starts makes the picture wait.
+var _streams := {}
 var _step_progress := 0.0
 ## Fixed, not random-seeded from the clock, so a footstep pitch sequence
 ## repeats the same way between runs.
@@ -69,6 +72,8 @@ func _ready() -> void:
 	_rng.seed = 1
 	for step_name: String in STEP_NAMES:
 		_step_streams.append(load(AUDIO_DIR + step_name + ".wav"))
+	for name_: String in HELD:
+		_streams[name_] = load(AUDIO_DIR + name_ + ".wav")
 	for index: int in POOL_SIZE:
 		var player := AudioStreamPlayer.new()
 		player.bus = "Effects"
@@ -89,7 +94,7 @@ func _exit_tree() -> void:
 ## bus names and a missing audio device are both silently harmless: the
 ## stream still "plays", it just makes no sound.
 func play(name: String, volume_db := 0.0, pitch := 1.0) -> void:
-	var stream: AudioStream = load(AUDIO_DIR + name + ".wav")
+	var stream: AudioStream = _streams[name] if _streams.has(name) else load(AUDIO_DIR + name + ".wav")
 	if stream == null:
 		return
 	var player := _pool[_pool_next]

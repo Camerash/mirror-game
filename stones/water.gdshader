@@ -1,5 +1,8 @@
 shader_type spatial;
 render_mode unshaded, shadows_disabled;
+// It changes nothing in the stencil. But things with a stencil are drawn after all others, and the
+// water should come after the land: then what the land covers is never worked out.
+stencil_mode write, 0;
 // Dark, still water under low mist. It mirrors the stones, and the light of the glass
 // lies on it: before the glass on what it sees, and behind it where images can stand.
 #include "res://stones/look.gdshaderinc"

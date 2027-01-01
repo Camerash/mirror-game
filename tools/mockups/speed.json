@@ -1,0 +1,10 @@
+{
+	"stage": 9,
+	"measure": 8,
+	"switches": [
+		{"name": "Glass", "key": "G", "does": "glass", "choices": [["today", 0], ["light", 1]]},
+		{"name": "Dots", "key": "D", "does": "dots", "choices": [["100", 1.0], ["85", 0.85], ["77", 0.77], ["67", 0.67]]},
+		{"name": "Edges", "key": "E", "does": "edges", "choices": [["4", 4], ["2", 2]]},
+		{"name": "Lake", "key": "L", "does": "lake", "choices": [["on", 1], ["off", 0]]}
+	]
+}
