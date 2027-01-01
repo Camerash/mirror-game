@@ -110,30 +110,53 @@ land, gold that melts into the water. The boards are kept as an example of the m
 she stands on the gold. The game allows it as long as gold stays under her. Do not build a stage that
 needs it, and check each new stage both ways. Stages 8, 9 and 10 cannot be solved without it.
 
-## Puzzles: what is wrong, and a proposal (2027-01-01)
+## Better stages: the arrow button (2027-01-01)
 
-The owner: "the puzzle part is a disaster, so let's work on that." Found with a search of every
-position of the ten stages (`tools/puzzles/`):
+The owner, asked about a new rule ("fresh snow", refused): "I don't mean the puzzle mechanism is
+weak. Just the stages. The puzzle mechanism is fine as it is. We have contraptions designed already
+to deepen the stages. Like, a button with a left arrow in real realm to control a mechanism, but
+reflected it becomes right arrow and does the opposite. We also need a look for absolute in this
+case, or is that ruled out?"
 
-- From no position is the exit ever lost: 0% in all ten. A player who only tries gets there, always.
-  Nothing that she or the mirror does is ever remembered, so there is nothing to think ahead about.
+So: no new law for the mirror. Stages get deeper with contraptions that use what a mirror image is.
+Absolutes are not ruled out; only the joint of pier and span was refused.
 
-PROPOSAL, not agreed: **fresh snow.** Some places have deep, glittering snow that nobody has
-trodden. It always carries her, and real land still never changes. But once she has really walked on
-it, the mirror has no gold for that place any more. Her steps on the gold leave it whole. It is the
-law of her footprints, made into a puzzle. Three agents, asked apart, each put this idea first.
+AGREED: the button and its turned arrow, as quoted. PROPOSED, in the sketch to play
+(`docs/trials/mirrored_button.html`, open it in a browser):
 
-- A sketch to play with six stages: `docs/trials/fresh_snow.html` (open it in a browser). It has a
-  switch for the open question above.
-- In stages 2 to 6 of it, 36 to 60% of the positions are lost, and each needs one move more than it
-  seems to. The fewest moves are the same whether the gold slides under her or she falls.
-- Of about 170 layouts that the generator found, one or two get shorter when the gold slides under
-  her. So the open question can wait if this is the way.
-- Other ideas from the agents, if the owner does not like it: still water that keeps the last
-  image; drowned land that is seen only in the mirror; a drift with a lip that she can only go down.
+- The button is on land, so it has an image like all land. She presses it by stepping on it.
+- It sends a raft along its line, to the end that the arrow points to. Its image sends the raft
+  the way that the arrow of the image points.
+- The image is a true one: an arrow that points at the mirror or away from it is turned round, and
+  one that runs along the mirror is not. (Stage 5 is about that.)
+- The raft and the place of the door are absolute: no image, and no image where they are.
+- Six stages, with 0, 1, 2, 3, 4 and 4 moves of the mirror. All but the first cannot be solved
+  without the turned arrow. None can be lost for good. None depends on the open question above.
 
-To build if it is agreed: how fresh snow looks in the engine (high, round, glittering, without a word
-to explain it), its gold going down when she treads, a stage that teaches it alone, and Undo.
+Found with a search of every position (`tools/puzzles/`). Of the present ten stages, 1 to 7 fall to a
+player who only tries in 3 to 35 moves; 8, 9 and 10 cannot be solved without moving the mirror while
+she stands on gold. The new stages 3 to 6 take such a player 59 to 300 moves.
+
+### A look for absolutes: three to choose from
+
+![A: old stone. B: old stone that stands and a raft of logs that moves. C: old stone with the light of the door](art/two-lights/absolute-looks.jpg)
+
+PROPOSED, nothing of it is in the game. All three say the same thing: only land with snow on it has an
+image; stone and wood, which hands have made, have none. They stand by themselves with water round them, so
+land and absolute never need a joint. The lines of the lake do not run round them. The button is a plate of
+pale ice, the stuff of the mirror, and lies on the land, so it has an image.
+
+- A: all of it is the old stone of the door, without snow.
+- B: what stands still is that stone; what moves is a raft of logs on a rope between two posts. The agent's choice: it
+  says by itself what it does.
+- C: as A, and the door's light runs in the lines of the stone.
+
+The looks are kept as `docs/trials/absolute_looks.patch` (for a copy of the game, stage 11; shapes and
+light come out of `art_sources/stones/abs.py` and `land.py`, run as `door.py` is).
+
+Next, when the owner has played it: the stages in the engine (buttons and rafts in `stones/rule.gd` with
+tests, land and stones made as in `art_sources/stones/`), then a second contraption: a mechanism that
+turns the other way in the image (`docs/VISION.md`).
 
 ## The look: snow and one sheet of ice
 

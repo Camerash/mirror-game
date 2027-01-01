@@ -22,16 +22,20 @@ the control and stage more intuitive."
   exact."). Do not change the look of stage 9 without the owner. Start it with `-- --stones=9`. The
   four points the owner wanted tuned are done and wait for their eye: the same waves on both sides,
   no clipping on gold that is still good, a separate history of footprints, a softer arm and gaze.
-- **Now: the puzzles** (owner: "the puzzle part is a disaster, so let's work on that"). Nothing a
-  player does is ever remembered, so trying always wins. The proposal is **fresh snow**: a sketch to
-  play is in `docs/trials/fresh_snow.html`, the reasons and numbers in `docs/stones.md`, "Puzzles".
-  Waiting for the owner's word. Do not build it into the game before that.
+- **Now: better stages** (owner: "The puzzle mechanism is fine as it is", "Just the stages"). No new law for
+  the mirror; "fresh snow" was refused. The contraption is the owner's arrow button, whose image sends a
+  raft the other way. A sketch with six stages: `docs/trials/mirrored_button.html`; the rule and the
+  numbers: `docs/stones.md`, "Better stages". It waits for the owner's word; then it goes into the engine.
+- **A look for absolutes** is open again (owner). Three were shown: old stone, old stone with a raft of
+  logs (the agent's choice), old stone with light (`docs/art/two-lights/absolute-looks.jpg`). Waits for the owner.
 - **Not decided** (owner, twice): whether the mirror may move while she stands on gold. No new stage
   may need it. `tools/puzzles/` checks a stage both ways.
 - The old stone door in stage 9 is still on trial as the way out; the others keep the ring.
 - The mirror reflects land however far away it is, also past the edge of the stage. Only its width
   bounds an image.
-- A Mac app of one stage: `tools/mockups/mac_app.sh` (`docs/art/mockups.md`).
+- A Mac app of one stage: `tools/mockups/mac_app.sh`; the same on the iPhone: `tools/mockups/iphone_app.sh`
+  (`docs/art/mockups.md`). "Mirror 9" is on the owner's iPhone beside the old app since 2027-01-01. It writes
+  its frame times to `speed.txt` in its own folder: fetch them after the owner has played.
 - How to make boards like these: `docs/art/mockups.md`, scripts in `tools/mockups/`.
 - After that (owner): better puzzles and tutorials, more intuitive controls and stages.
 - The goal (owner, 2026-12-31): an exit, as in Monument Valley; her sister only hinted at, and
@@ -107,9 +111,8 @@ is in `VALIDATION.md`. The still-water rules for the surface still stand.
   mirror's reach leaves no line on an absolute (`world/mirror_contact.gd`).
   Open: how an absolute shows that it is fixed; the owner has five mock-ups
   (rooted in the water, another stone, alive, a lit line, rooted with another
-  stone). None is in the game. The iPhone install waits; its
-  build stopped on a signing conflict (Apple Distribution against automatic
-  signing in the Release configuration).
+  stone). None is in the game. The signing conflict of the iPhone build is solved
+  in `tools/mockups/iphone_app.sh` (`CODE_SIGN_IDENTITY="Apple Development"`).
 - Since 2026-12-25: the faults of a control review are fixed (`VALIDATION.md`):
   `_near_thin_glass`, `_wait_press`, `_abandon_change`, `_turn_by_key` in
   `game.gd`. Fewer stops are built as a trial (`MirrorRules.stops`, "Stops" in

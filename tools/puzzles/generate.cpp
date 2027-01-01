@@ -1,25 +1,26 @@
-#define LIB
-#include "solve.cpp"
-// generate SEED SECONDS W H FRESH TREES BANKS MAXBANK MINBEST KIND : stages with fresh snow.
-// KIND r: its image is needed, and she never has to tread on it. t: she has to do both, in the right order.
-int bestOf(const Map&M,char from,char to,char st='A'){Map m=M;for(auto&s:m.c)for(auto&c:s)if(c==from)c=to;return solve(World(m,{false,st}),false).best;}
-int main(int c,char**v){mt19937 rng(atoi(v[1]));double secs=atof(v[2]);int WW=atoi(v[3]),HH=atoi(v[4]),nf=atoi(v[5]),trees=atoi(v[6]),nb=atoi(v[7]),mb=atoi(v[8]),mn=atoi(v[9]);char kd=v[10][0];
+#include "rule.h"
+// generate SEED SECONDS W H BANKS MAXBANK TREES STONES RAFTS BUTTONS MINBEST KIND
+// KIND f: needs the turned arrow. b: the raft is sent twice or more. r: by the real arrow and by the turned one. k: needs an arrow kept by the mirror and a turned one. t: the raft clears a tree's image
+int main(int c,char**v){mt19937 rng(atoi(v[1]));double secs=atof(v[2]);int WW=atoi(v[3]),HH=atoi(v[4]),nb=atoi(v[5]),mb=atoi(v[6]),nt=atoi(v[7]),ns=atoi(v[8]),nraft=atoi(v[9]),nbt=atoi(v[10]),mn=atoi(v[11]);char kd=v[12][0];
   auto t0=chrono::steady_clock::now();long made=0,good=0,cheat=0;set<string> seen;
-  while(chrono::duration<double>(chrono::steady_clock::now()-t0).count()<secs){made++;
-    int w=max(3,WW-int(rng()%3)),h=max(2,HH-int(rng()%3));vector<string> m(h,string(w,'.'));vector<array<int,2>> all;vector<vector<int>> own(h,vector<int>(w,-1));int B=0;
-    for(int b=0;b<nb;b++){int n=1+rng()%mb;vector<array<int,2>> cs;auto fits=[&](int x,int z){if(x<0||z<0||x>=w||z>=h||own[z][x]>=0)return false;for(int e=0;e<4;e++){int X=x+OX[e],Z=z+OZ[e];if(X>=0&&Z>=0&&X<w&&Z<h&&own[Z][X]>=0&&own[Z][X]!=b)return false;}return true;};
-      int x=rng()%w,z=rng()%h,t=0;while(!fits(x,z)&&t++<30){x=rng()%w;z=rng()%h;}if(t>=30)continue;own[z][x]=b;cs.push_back({x,z});
-      for(int k=0;k<40&&(int)cs.size()<n;k++){auto [a,d]=cs[rng()%cs.size()];int e=rng()%4;int X=a+OX[e],Z=d+OZ[e];if(fits(X,Z)){own[Z][X]=b;cs.push_back({X,Z});}}
+  while(chrono::duration<double>(chrono::steady_clock::now()-t0).count()<secs){made++;int w=max(4,WW-int(rng()%3)),h=max(3,HH-int(rng()%3));vector<string> m(h,string(w,'.'));
+    vector<Raft> rs;set<pair<int,int>> tr;bool bad=false;
+    for(int i=0;i<nraft;i++){int d=rng()%2,n=2+rng()%3;if(d?h<n:w<n){bad=true;break;}int x=rng()%(w-(d?0:n-1)),z=rng()%(h-(d?n-1:0));for(int k=0;k<n;k++)if(!tr.insert({x+(d?0:k),z+(d?k:0)}).second)bad=true;rs.push_back({x,z,d,n,int(rng()%2)?n-1:0});}if(bad)continue;
+    vector<array<int,2>> all;vector<vector<int>> own(h,vector<int>(w,-1));for(auto&q:tr)own[q.second][q.first]=99;int B=0;
+    for(int b=0;b<nb;b++){int n=1+rng()%mb;vector<array<int,2>> cs;auto fits=[&](int x,int z){if(x<0||z<0||x>=w||z>=h||own[z][x]>=0)return false;for(int e=0;e<4;e++){int X=x+OX[e],Z=z+OZ[e];if(X>=0&&Z>=0&&X<w&&Z<h&&own[Z][X]>=0&&own[Z][X]!=b&&own[Z][X]!=99)return false;}return true;};
+      int x=rng()%w,z=rng()%h,t=0;while(!fits(x,z)&&t++<30){x=rng()%w;z=rng()%h;}if(t>=30)continue;own[z][x]=b;cs.push_back({x,z});for(int k=0;k<40&&(int)cs.size()<n;k++){auto [a,d]=cs[rng()%cs.size()];int e=rng()%4;if(fits(a+OX[e],d+OZ[e])){own[d+OZ[e]][a+OX[e]]=b;cs.push_back({a+OX[e],d+OZ[e]});}}
       B++;for(auto&q:cs){m[q[1]][q[0]]='#';all.push_back(q);}}
-    if(B<2||(int)all.size()<nf+trees+2)continue;shuffle(all.begin(),all.end(),rng);int a=0;auto put=[&](char ch){m[all[a][1]][all[a][0]]=ch;a++;};put('@');put('*');for(int k=0;k<nf;k++)put('f');for(int k=0;k<trees;k++)put('T');
-    string key;for(auto&s:m)key+=s+"/";if(!seen.insert(key).second)continue;
-    Map M{w,h,m,int(rng()%(w+1)),int(rng()%(h+1)),int(rng()%4)};
-    int o=solve(World(M,{false,'A'}),false).best;if(o<mn)continue;
-    int naive=bestOf(M,'f','#');if(naive>=o)continue;                       // as firm land it seems shorter
-    Map N=M;                                                                 // without any image of it: must fail
-    int round_=bestOf(M,'f','u');bool tread=round_<0;if(tread!=(kd=='t'))continue; // 'u': image, but no standing
-    if(bestOf(M,'f','n')>=0)continue;                                        // 'n': standing, but no image
-    int C_=solve(World(M,{false,'C'}),false).best;if(C_!=o){cheat++;continue;}
-    Out A=solve(World(M,{false,'A'})),S=solve(World(M,{false,'C'}));if(A.stuck<0.5)continue;good++;
-    printf("%d %d %d %d %d best%d plain%d dead%d/%d stuck%.2f/%.2f try%.1f n%d ",w,h,M.mx,M.mz,M.md,o,naive,100*A.dead/A.states,100*S.dead/S.states,A.stuck,S.stuck,A.tries,(int)all.size());printf("%s ",key.c_str());for(auto&s:A.way)printf("%s",s.c_str());puts("");fflush(stdout);}
-  fprintf(stderr,"%d x %d fresh %d trees %d %c: made %ld, good %ld, shorter when it slides under her %ld\n",WW,HH,nf,trees,kd,made,good,cheat);}
+    // the exit is stone and stands by itself or at a bank; so do other stones
+    auto stone=[&](char ch){for(int t=0;t<40;t++){int x=rng()%w,z=rng()%h;if(own[z][x]<0){own[z][x]=98;m[z][x]=ch;return true;}}return false;};if(!stone('*'))continue;for(int i=0;i<ns;i++)stone('S');
+    if((int)all.size()<nt+nbt+1)continue;shuffle(all.begin(),all.end(),rng);int a=0;auto put=[&](char ch){m[all[a][1]][all[a][0]]=ch;a++;};put('@');for(int i=0;i<nbt;i++){int d=rs[rng()%rs.size()].d;put(d?(rng()%2?'^':'v'):(rng()%2?'<':'>'));}for(int k=0;k<nt;k++)put('T');
+    // no raft may run through the door
+    string key;for(auto&s:m)key+=s+"/";for(auto&r:rs)key+=to_string(r.x)+","+to_string(r.z)+","+to_string(r.d)+","+to_string(r.n)+","+to_string(r.pos)+" ";if(!seen.insert(key).second)continue;
+    Map M{w,h,m,int(rng()%(w+1)),int(rng()%(h+1)),int(rng()%4),rs};auto best=[&](How q){return solve(World(M,q),false).best;};How q;q.moves=false;if(best(q)>=0)continue;
+    q=How();Out o=solve(World(M,q),false);if(o.best<mn)continue;
+    q=How();q.flip=false;int nf=best(q);if(nf>=0)continue;
+    if(kd=='b'&&o.presses+o.gold+o.kept<2)continue;if(kd=='r'&&(!o.presses||!o.gold))continue;
+    if(kd=='k'){q=How();q.always=true;if(best(q)>=0)continue;}
+    How qc;qc.stand='C';int C_=solve(World(M,qc),false).best;if(C_!=o.best){cheat++;continue;}
+    World W(M,How());Out A=solve(W,true);if(A.odd)continue;good++;
+    printf("%d %d %d %d %d best%d st%d dead%d try%.1f stuck%.2f n%d real%d gold%d kept%d %s ;; %s\n",w,h,M.mx,M.mz,M.md,o.best,A.states,100*A.dead/A.states,A.tries,A.stuck,(int)all.size(),A.presses,A.gold,A.kept,key.c_str(),show(W,A).c_str());fflush(stdout);}
+  fprintf(stderr,"%s made %ld good %ld, shorter when gold slides %ld\n",v[12],made,good,cheat);}

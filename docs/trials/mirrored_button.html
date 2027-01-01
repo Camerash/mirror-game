@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8">
-<title>Fresh snow puzzle</title>
-<meta name="claude:search" content="A playable sketch of a mirror puzzle on a winter lake at dusk. A girl walks over small snowy islands, and a mirror lays golden reflections of them on the water as bridges. Fresh, sparkling snow gives a reflection only until she has walked on it. Six small stages with undo, hints and a switch for one open rule.">
+<title>The mirrored button</title>
+<meta name="claude:search" content="A playable sketch of six puzzle stages on a winter lake. A button with an arrow sends a stone raft along its line. In the mirror the arrow points the other way, and so the raft goes the other way. Dark stone is never mirrored. With undo, hints and a switch for one open rule.">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;600;700&display=swap">
 <style>
@@ -20,7 +20,7 @@ button[aria-pressed=true]{background:var(--ink);color:var(--deep)}
 button:disabled{opacity:.38;cursor:default}
 button:focus-visible{outline:3px solid #fff;outline-offset:2px}
 #say{min-height:4.5em;margin:12px 4px 0}
-canvas{display:block;width:100%;height:340px;touch-action:pan-y;--m:linear-gradient(90deg,transparent,#000 16px,#000 calc(100% - 16px),transparent);-webkit-mask-image:var(--m);mask-image:var(--m)}
+canvas{display:block;width:100%;height:370px;touch-action:pan-y;--m:linear-gradient(90deg,transparent,#000 16px,#000 calc(100% - 16px),transparent);-webkit-mask-image:var(--m);mask-image:var(--m)}
 fieldset{border:0;margin:14px 0 0;padding:0}legend{padding:0 4px 8px;font-weight:600}
 .cols{display:grid;gap:8px 32px;grid-template-columns:minmax(0,1fr)}
 h3{font-size:19px;margin:10px 0 2px}
@@ -32,8 +32,8 @@ h3{font-size:19px;margin:10px 0 2px}
 @media(min-width:620px){canvas{height:470px}#say{min-height:3em}}
 @media(min-width:760px){.cols{grid-template-columns:repeat(2,minmax(0,1fr))}}
 </style></head><body><main>
-<h1>Fresh snow</h1>
-<p>One new thing: <b class="b">fresh, sparkling snow</b>. It always carries her. But once she has walked on it, the mirror has <b class="g">no gold</b> for that place any more. Her steps on gold leave the real snow as it is.</p>
+<h1>The mirrored button</h1>
+<p>A button sends the <b class="b">stone raft</b> the way its arrow points. In the mirror the arrow is turned round, so the <b class="g">golden button</b> sends the raft the other way.</p>
 <section class="game" aria-label="Playable sketch">
 <div class="row" id="tabs"></div>
 <p id="say" aria-live="polite"></p>
@@ -42,39 +42,42 @@ h3{font-size:19px;margin:10px 0 2px}
 <fieldset><legend>When the mirror moves while she stands on gold</legend><div class="row"><button id="under" aria-pressed="true">The gold slides under her</button><button id="falls" aria-pressed="false">She falls</button></div></fieldset>
 </section>
 
-<h2>Why this one</h2>
+<h2>The rules in it</h2>
 <div class="cols">
-<div><h3>It follows your footprints</h3><p>Her real steps show in the reflection, and her steps in the reflection do not show on the real side. This snow takes that one law and makes a puzzle of it.</p></div>
-<div><h3>The stage now remembers</h3><p>Until now no step ever mattered, so trying everything always worked. Now the short way over the snow can cost her the bridge that she needs later.</p></div>
-<div><h3>Real land still never changes</h3><p>She can always walk on trodden snow. Only its reflection is gone.</p></div>
-<div><h3>Your open question stays open</h3><p>Every stage here needs the same number of mirror moves with both choices of the switch. So you can take your time to decide.</p></div>
+<div><h3>Dark stone is absolute</h3><p>The raft and the place of the door are old, dark stone. The mirror never copies, moves or covers them. She can stand there safely while you move the mirror.</p></div>
+<div><h3>The mirror turns only some arrows</h3><p>An arrow that points at the mirror or away from it turns round. An arrow that runs along the mirror stays as it is, as with a real mirror.</p></div>
+<div><h3>One button, two ways</h3><p>The real button can send the raft only one way. For the other way you need its reflection, in a place that she can reach.</p></div>
+<div><h3>Your open question stays open</h3><p>Every stage needs the same number of mirror moves with both choices of the switch.</p></div>
 </div>
-<h2>How often does it matter what you do?</h2>
-<p>A computer played every possible position of stages 2 to 6. This is the share of positions from which the door can no longer be reached, so that you have to undo.</p>
-<div class="bars" id="bars"></div>
-<p>If the snow were plain land, each of these stages would need one mirror move less. That is the trap: the short way looks right.</p>
 </main>
 <script>
 {
 const $=i=>document.getElementById(i),K=(x,z)=>x+','+z,D=[[1,0],[0,1],[-1,0],[0,-1]],DEEP=24,QT=Math.PI/2;
-/* A stage as a map: @ her, * the door, # land, f fresh snow, T land with a tree. x runs to the lower right, z to the lower left.
-   The mirror is two places wide and stands on a corner between places: [x, z, side]. Side 0 looks along z, side 1 along x. */
+/* A stage as a map: @ her, # land, T land with a tree, < > ^ v land with a button; * the door and S a stone, which are never mirrored.
+   x runs to the lower right, z to the lower left. The mirror is two places wide and stands on a corner between places:
+   [x, z, side]. Side 0 looks along z, side 1 along x. A raft: [x, z, along z or not, how many places, where it is]. */
 const LV=[
- {say:'The sparkling snow is fresh. Look at its gold in the mirror, and then walk over it to the far side.',map:['.....','@f#.*'],mirror:[1.5,.5,0],see:[[2.5,.5,3]]},
- {say:'Here the fresh snow is the short way.',map:['@ff#..*','#..#...'],mirror:[3.5,1.5,2],see:[[1.5,.5,2],[2.5,-.5,3]]},
- {say:'Only four places.',map:['*...','..f@','.f..'],mirror:[.5,1.5,1],see:[[2.5,1.5,2],[1.5,.5,1]]},
- {say:'A tree blocks the way, and its reflection blocks too.',map:['.@f..*','...#.T','.....#'],mirror:[2.5,1.5,0],see:[[1.5,.5,2],[2.5,-.5,3]]},
- {say:'One patch of snow she may spend, one she may not.',map:['f#..#','f..T*','.....','.....','.@...'],mirror:[3.5,1.5,3],see:[[.5,1.5,2],[.5,.5,2],[1.5,-.5,3]]},
- {say:'The hardest one.',map:['....*.','......','......','@...f#','...f#.'],mirror:[4.5,4.5,3],see:[[2.5,3.5,1],[4.5,3.5,2],[4.5,2.5,0]]}];
-for(const l of LV){l.H=l.map.length;l.W=l.map[0].length;l.all=[];l.fresh=new Set();l.map.forEach((r,z)=>[...r].forEach((c,x)=>{if(c!=='.')l.all.push([x,z,c==='T']);if(c==='f')l.fresh.add(K(x,z));if(c==='@')l.her=[x,z];if(c==='*')l.ring=[x,z]}));l.real=new Map(l.all.map(b=>[K(b[0],b[1]),b[2]]));for(const m of [l.mirror,...l.see])m[2]*=QT}
-const LOST=[54,60,58,36,48];
+ {say:'Walk onto the button. Then try the one in the mirror.',map:['.>#@','....','..*.'],raft:[0,1,0,3,0],mirror:[.5,-.5,1],see:[]},
+ {say:'The button itself is out of reach.',map:['*...','....','.@.>'],raft:[0,1,0,3,2],mirror:[.5,1.5,0],see:[[1.5,1.5,1]]},
+ {say:'The raft does not reach all the way.',map:['.*....','.<...@','.#....'],raft:[2,2,0,2,0],mirror:[3.5,.5,1],see:[[2.5,1.5,3],[1.5,1.5,3]]},
+ {say:'A small one, but the order matters.',map:['.*..','....','#..@','.<.#'],raft:[0,1,0,2,0],mirror:[2.5,1.5,1],see:[[1.5,2.5,3],[.5,2.5,1],[-.5,1.5,0]]},
+ {say:'The mirror does not turn every arrow.',map:['...*.','.#...','#....','v...@'],raft:[2,0,1,4,0],mirror:[1.5,-.5,0],see:[[1.5,2.5,3],[.5,2.5,3],[-.5,1.5,0],[.5,.5,0]]},
+ {say:'The hardest one.',map:['.....','....*','.....','^#...','#.@#.'],raft:[4,2,1,2,0],mirror:[1.5,1.5,0],see:[[1.5,2.5,3],[.5,2.5,0],[2.5,3.5,0],[2.5,2.5,3]]}];
+const ARROW={'>':[1,0],'<':[-1,0],'v':[0,1],'^':[0,-1]};
+const railAt=(l,p)=>{const [x,z,d]=l.raft;return [x+(d?0:p),z+(d?p:0)]},railKey=(l,g)=>K(...railAt(l,g?l.raft[3]-1:0));
+for(const l of LV){l.H=l.map.length;l.W=l.map[0].length;l.all=[];l.abs=new Set();l.btn=new Map();l.map.forEach((r,z)=>[...r].forEach((c,x)=>{if(c==='.')return;if(c==='*'||c==='S'){l.abs.add(K(x,z));if(c==='*')l.ring=[x,z];return}l.all.push([x,z,c==='T']);if(ARROW[c])l.btn.set(K(x,z),ARROW[c]);if(c==='@')l.her=[x,z]}));l.real=new Map(l.all.map(b=>[K(b[0],b[1]),b[2]]));for(const m of [l.mirror,...l.see])m[2]*=QT;
+ l.every=[...l.all,...[...l.abs].map(k=>[...k.split(',').map(Number),true]),...[0,l.raft[3]-1].map(p=>[...railAt(l,p),false])]}
+/* where something real stands: land, stone, and the raft (0 or 1: at which end) */
+const solid=(l,g)=>new Set([...l.real.keys(),...l.abs,railKey(l,g)]);
 /* the mirror's own directions: u along the glass (-1 to 1), v out of the glass toward what it sees */
 const axes=m=>{const s=Math.sin(m[2]),c=Math.cos(m[2]);return {u:[c,-s],v:[s,c]}};
 const local=(m,x,z,a=axes(m))=>[(x-m[0])*a.u[0]+(z-m[1])*a.u[1],(x-m[0])*a.v[0]+(z-m[1])*a.v[1]];
 const spot=(m,u,v,a=axes(m))=>[m[0]+a.u[0]*u+a.v[0]*v,m[1]+a.u[1]*u+a.v[1]*v];
 
-/* gold: what the mirror shows of land that is still whole, where nothing real stands. A tree is a tree there too. */
-const goldOf=(l,m,trod)=>{const a=axes(m),o=[];for(const [x,z,t] of l.all){if(l.fresh.has(K(x,z))&&trod.has(K(x,z)))continue;const [u,v]=local(m,x,z,a);if(Math.abs(u)<.99&&v>0&&v<DEEP){const p=spot(m,u,-v,a).map(Math.round);if(!l.real.has(K(...p)))o.push([...p,t,x,z])}}return o};
+/* gold: what the mirror shows of the land, where nothing real stands. Stone is never mirrored. */
+const goldOf=(l,m,g)=>{const a=axes(m),o=[],full=solid(l,g);for(const [x,z,t] of l.all){const [u,v]=local(m,x,z,a);if(Math.abs(u)<.99&&v>0&&v<DEEP){const p=spot(m,u,-v,a).map(Math.round);if(!full.has(K(...p)))o.push([...p,t,x,z])}}return o};
+/* an arrow in the mirror: what points at the glass or away from it turns round, what runs along it stays */
+const turned=(m,w)=>{const v=axes(m).v,d=w[0]*v[0]+w[1]*v[1];return [Math.round(w[0]-2*d*v[0]),Math.round(w[1]-2*d*v[1])]};
 /* ---- drawing: the game's camera, 45 degrees to the stones and 30 degrees down ---- */
 const R=Math.SQRT1_2,UP=.866,TALL=2.08,SIDE=1.58,HALF=.44;
 let V;const cv=$('play');
@@ -85,10 +88,10 @@ const eye=(x,z)=>{const X=x-mid[0],Z=z-mid[1];return [X*vc+Z*vs,Z*vc-X*vs]};
 const dep=(x,z)=>{const e=eye(x,z);return e[0]+e[1]},toward=(x,z)=>x*(vc-vs)+z*(vc+vs);
 const flat=(x,z,y=0)=>{const [a,b]=eye(x,z);return [(a-b)*R,(a+b)*R*.5-y*UP]};
 function view(l){const r=cv.getBoundingClientRect(),d=Math.min(devicePixelRatio||1,3);if(cv.width!==Math.round(r.width*d)||cv.height!==Math.round(r.height*d)){cv.width=Math.round(r.width*d);cv.height=Math.round(r.height*d)}
- if(!l.box){l.box=[0,1,2,3].map(k=>{look(k*QT,l);const P=[];for(const [x,z,t] of l.all){for(const [i,j] of [[-.5,-.5],[.5,-.5],[.5,.5],[-.5,.5]])P.push(flat(x+i,z+j),flat(x+i*.8,z+j*.8,-.2));P.push(flat(x,z,t?1.05:.75))}for(const m of [l.mirror,...l.see]){for(const [x,z] of goldOf(l,m,new Set()))for(const [i,j] of [[-.5,-.5],[.5,-.5],[.5,.5],[-.5,.5]])P.push(flat(x+i,z+j));for(const u of [-1.08,1.08])P.push(flat(...spot(m,u,0)),flat(...spot(m,u,0),SIDE));P.push(flat(m[0],m[1],TALL+.1))}
+ if(!l.box){l.box=[0,1,2,3].map(k=>{look(k*QT,l);const P=[];for(const [x,z,t] of l.every){for(const [i,j] of [[-.5,-.5],[.5,-.5],[.5,.5],[-.5,.5]])P.push(flat(x+i,z+j),flat(x+i*.8,z+j*.8,-.2));P.push(flat(x,z,t?1.05:.75))}for(const m of [l.mirror,...l.see]){for(const [x,z] of goldOf(l,m,l.raft[4]?1:0))for(const [i,j] of [[-.5,-.5],[.5,-.5],[.5,.5],[-.5,.5]])P.push(flat(x+i,z+j));for(const u of [-1.08,1.08])P.push(flat(...spot(m,u,0)),flat(...spot(m,u,0),SIDE));P.push(flat(m[0],m[1],TALL+.1))}
   const xs=P.map(p=>p[0]),ys=P.map(p=>p[1]);return [Math.min(...xs),Math.max(...xs),Math.min(...ys),Math.max(...ys)]})}
  look(S.view,l);const q=((S.view/QT)%4+4)%4,k0=Math.floor(q),f=q-k0,A=l.box[k0%4],B=l.box[(k0+1)%4],mix=(i,j)=>(A[i]+A[j])/2*(1-f)+(B[i]+B[j])/2*f;
- const u=Math.min(...l.box.map(b=>Math.min((r.width-10)/(b[1]-b[0]),(r.height-16)/(b[3]-b[2]))),92),ox=r.width/2-mix(0,1)*u,oy=r.height/2-mix(2,3)*u;
+ const u=Math.min(...l.box.map(b=>Math.min((r.width-34)/(b[1]-b[0]),(r.height-16)/(b[3]-b[2]))),92),ox=r.width/2-mix(0,1)*u,oy=r.height/2-mix(2,3)*u;
  const c=cv.getContext('2d');c.setTransform(d,0,0,d,0,0);c.clearRect(0,0,r.width,r.height);c.lineJoin='round';
  const move=(a,b)=>{const p=a/u/R,q=b/u/R/.5,x=(p+q)/2,z=(q-p)/2;return [x*vc-z*vs,x*vs+z*vc]};
  return {c,u,w:r.width,h:r.height,at:(x,z,y=0)=>{const p=flat(x,z,y);return [ox+p[0]*u,oy+p[1]*u]},move,back:(a,b)=>{const p=move(a-ox,b-oy);return [p[0]+mid[0],p[1]+mid[1]]}}}
@@ -104,10 +107,14 @@ const C={blue:['#a9bce4','#4a5d89','#26344f'],gold:['#e8b767','#b4742c','#6d4318
 /* land: first all the sides, then all the tops, as every top has the same height */
 function sides(loops,col,low=0,a=1){const {c}=V,t=.2;c.globalAlpha=a;for(let i=6;i>=1;i--){path(loops,low-t*i/6);c.fillStyle=C[col][i>3?2:1];c.fill()}c.globalAlpha=1}
 function top(loops,col,low=0,a=1){const {c}=V;c.globalAlpha=a;path(loops,low);c.fillStyle=C[col][0];c.fill();c.globalAlpha=1}
-/* fresh snow lies high and round on the land, and sparkles */
-function drift(loops,gold,high,a=1,low=0){const {c}=V,col=C[gold?'goldF':'blueF'],t=.15*high;c.globalAlpha=a;for(let i=0;i<=5;i++){path(loops.map(l=>l),low+t*i/5,.3);c.fillStyle=i<2?col[2]:i<5?col[1]:col[0];c.fill()}c.globalAlpha=1}
-const luck=(a,b)=>{const s=Math.sin(a*127.1+b*311.7)*43758.5453;return s-Math.floor(s)};
-function sparks(x,z,gold,t,place){const {c,u}=V;for(let i=0;i<9;i++){const X=x+(luck(x*9+i,z)-.5)*.66,Z=z+(luck(z*7+i,x+3)-.5)*.66,g=Math.max(0,Math.sin(t*(1.1+luck(i,x)*1.3)+luck(i+2,z)*9))**4,q=place(X,Z);if(!q||g<.04)continue;const [A,B]=V.at(...q,.16),s=u*.055*g;c.strokeStyle=gold?'#fffbe8':'#fff';c.globalAlpha=g;c.lineWidth=Math.max(1,u*.014);c.beginPath();c.moveTo(A-s,B);c.lineTo(A+s,B);c.moveTo(A,B-s*1.3);c.lineTo(A,B+s*1.3);c.stroke()}c.globalAlpha=1}
+/* old stone: no snow stays on it, and no light of the mirror */
+const STONE=['#68718c','#39415a','#1f273b','#98a3c0'];
+function slab(x,z,wide=.43){const {c,u}=V,ps=[[[x-wide,z-wide],[x+wide,z-wide],[x+wide,z+wide],[x-wide,z+wide]]];for(let i=6;i>=1;i--){path(ps,-.24*i/6,.09);c.fillStyle=STONE[i>3?2:1];c.fill()}path(ps,0,.09);c.fillStyle=STONE[0];c.fill();c.strokeStyle=STONE[3];c.lineWidth=Math.max(1,u*.022);c.stroke();const q=wide*.68;path([[[x-q,z-q],[x+q,z-q],[x+q,z+q],[x-q,z+q]]],0,.06);c.strokeStyle='rgba(24,31,50,.55)';c.lineWidth=Math.max(1,u*.03);c.stroke()}
+/* the line in the water that the raft runs on */
+function line(l){const {c,u}=V,[a,b]=[railAt(l,0),railAt(l,l.raft[3]-1)],w=l.raft[2]?[1,0]:[0,1];c.lineCap='round';for(const s of [-.2,.2]){c.beginPath();c.moveTo(...V.at(a[0]+w[0]*s,a[1]+w[1]*s,-.2));c.lineTo(...V.at(b[0]+w[0]*s,b[1]+w[1]*s,-.2));c.strokeStyle='#56648a';c.lineWidth=Math.max(1.2,u*.035);c.stroke()}c.lineCap='butt'}
+/* a button: a low round plate with an arrow cut into it */
+function plate(x,z,w,gold,low,a=1){const {c,u}=V,h=low?.015:.085,ring=(r,y)=>{c.beginPath();for(let i=0;i<=28;i++){const g=i/28*6.2832,q=V.at(x+Math.cos(g)*r,z+Math.sin(g)*r,y);i?c.lineTo(...q):c.moveTo(...q)}c.closePath()};c.globalAlpha=a;for(let i=0;i<=3;i++){ring(.34,h*i/3);c.fillStyle=gold?(i<3?'#9a6224':'#ffe2a0'):(i<3?'#5b6f9f':'#e9f0ff');c.fill()}
+ const n=[-w[1],w[0]],p=(f,s)=>V.at(x+w[0]*f+n[0]*s,z+w[1]*f+n[1]*s,h);c.beginPath();[[.25,0],[.03,.19],[.03,.075],[-.23,.075],[-.23,-.075],[.03,-.075],[.03,-.19]].forEach((q,i)=>i?c.lineTo(...p(...q)):c.moveTo(...p(...q)));c.closePath();c.fillStyle=gold?(low?'#d2473c':'#8a4f16'):(low?'#d2473c':'#33477a');c.fill();c.globalAlpha=1}
 /* a foot: two soft ovals along her way, in the plane of the snow */
 function print(p,way,gold){const {c}=V,n=[-way[1],way[0]],o=(a,b,r)=>{c.beginPath();for(let i=0;i<10;i++){const g=i*.6283,x=p[0]+way[0]*(a+Math.cos(g)*r*1.25)+n[0]*(b+Math.sin(g)*r),z=p[1]+way[1]*(a+Math.cos(g)*r*1.25)+n[1]*(b+Math.sin(g)*r),q=V.at(x,z);i?c.lineTo(...q):c.moveTo(...q)}c.fill()};c.fillStyle=gold?'rgba(122,70,22,.55)':'rgba(42,60,104,.60)';o(.035,0,.042);o(-.05,0,.03)}
 /* a full tree: its branches cover the whole stone, so there is nowhere left to stand */
@@ -137,34 +144,29 @@ function brace(m,lift){const {c,u}=V;glass(m,lift,-.17);c.strokeStyle='rgba(190,
 
 function pool(m,far,al){const {c}=V,a=axes(m);for(let i=0;i<16;i++){const w=1.42-i*.045,f=far*(4.2-i*.22);c.globalAlpha=al*.36;path([[[-w,0],[w,0],[w,f],[-w,f]].map(q=>spot(m,...q,a))],-.2,.5);c.fillStyle='#ffb46e';c.fill()}c.globalAlpha=1}
 const now=()=>performance.now()/1000,still=matchMedia('(prefers-reduced-motion:reduce)').matches;
-function draw(){const l=LV[n];V=view(l);const {c,u}=V,m=S.mirror,a=axes(m),f=S.falls,t=still?2:now(),L=p=>local(m,p[0],p[1],a),isDoor=k=>k===K(...l.ring),fresh=k=>l.fresh.has(k),spent=k=>fresh(k)&&S.trod.has(k);
+function draw(){const l=LV[n];V=view(l);const {c,u}=V,m=S.mirror,a=axes(m),f=S.falls,t=still?2:now(),L=p=>local(m,p[0],p[1],a),isDoor=k=>k===K(...l.ring);
  const shake=(x,z)=>S.shake&&S.shake.k===K(x,z)?Math.sin(S.shake.t*26)*.09*Math.max(0,1-S.shake.t/.6):0;
  const back=toward(...a.v)<0,all=l.all.map(b=>K(b[0],b[1])),her=[S.her[0],S.her[1],f!=null?-2.4*f*f:0,(f!=null?Math.max(0,1-f*1.5):1)*(1-(S.gone||0)),((S.face-Math.round(S.view/QT))%4+4)%4];
  const half=(loops,front)=>loops.map(o=>clip(o,p=>(front?1:-1)*L(p)[1]+.004)).filter(o=>o.length>2);
  const seen=loops=>loops.map(o=>{let q=o.map(L);for(const g of [p=>1-p[0],p=>p[0]+1,p=>p[1]])q=clip(q,g);return q.map(p=>spot(m,p[0],-p[1],a))}).filter(o=>o.length>2);
- const land=outline(all,.045),snow=outline(all.filter(k=>fresh(k)&&!S.trod.has(k)),.10),shown=outline(all.filter(k=>!spent(k)),.045);
- /* a place that she has just trodden: its gold goes down into the lake */
- const going=[...S.sinks].map(([k,s])=>[outline([k],.05),s,k]);
+ const land=outline(all,.045),raft=railAt(l,S.raft),full=solid(l,S.goal),on=K(...S.her.map(Math.round)),there=S.path.length===0||S.sail;
  const show=p=>{const q=L(p);return q[1]>.02&&Math.abs(q[0])<.97?spot(m,q[0],-q[1],a):null};
  const inFront=p=>L(p)[1]>0;
- const group=(front,pane)=>{const gold=!front,ups=[];
+ const group=(front)=>{const gold=!front,ups=[];
   const real=half(land,front);
-  if(gold){for(const [o,s] of going)sides(seen(o),'gold',-.34*s,1-s);sides(seen(shown),'gold')}
-  sides(real,'blue');
-  if(gold){for(const [o,s] of going)top(seen(o),'gold',-.34*s,1-s);top(seen(shown),'gold');drift(seen(snow),1,1)}
-  if(gold){for(const q of S.prints){const o=show(q.p),e=q.p.map(Math.round);if(!o||spent(K(...e)))continue;const w=show([q.p[0]+q.w[0]*.01,q.p[1]+q.w[1]*.01]);if(w&&!l.real.has(K(...o.map(Math.round))))print(o,[(w[0]-o[0])*100,(w[1]-o[1])*100],1)}}
+  if(gold)sides(seen(land),'gold');sides(real,'blue');if(gold)top(seen(land),'gold');
+  if(gold){for(const q of S.prints){const o=show(q.p);if(!o)continue;const w=show([q.p[0]+q.w[0]*.01,q.p[1]+q.w[1]*.01]);if(w&&!full.has(K(...o.map(Math.round))))print(o,[(w[0]-o[0])*100,(w[1]-o[1])*100],1)}
+   for(const [k,w] of l.btn){const p=k.split(',').map(Number),q=L(p);if(q[1]<.3||Math.abs(q[0])>.75)continue;const o=spot(m,q[0],-q[1],a),e=K(...o.map(Math.round));if(full.has(e)&&Math.hypot(o[0]-Math.round(o[0]),o[1]-Math.round(o[1]))<.3)continue;const d=L([p[0]+w[0],p[1]+w[1]]),z=spot(m,d[0],-d[1],a);plate(...o,[z[0]-o[0],z[1]-o[1]],1,on===e&&there&&Math.hypot(S.her[0]-o[0],S.her[1]-o[1])<.3,Math.min(1,(.75-Math.abs(q[0]))*6))}}
   top(real,'blue');
-  for(const k of l.fresh)if(S.trod.has(k))top(half(outline([k],.12),front),'blueT');
   for(const q of S.prints)if(!q.beyond&&inFront(q.p)===front)print(q.p,q.w,0);
-  drift(half(snow,front),0,1);
-  for(const [o,s] of going)drift(half(o,front),0,1-s,1);
-  if(gold)for(const k of l.fresh)if(!S.trod.has(k)){const [x,z]=k.split(',').map(Number);sparks(x,z,1,t,(X,Z)=>{const o=show([X,Z]);return o&&!l.real.has(K(...o.map(Math.round)))?o:null})}
-  for(const k of l.fresh)if(!S.trod.has(k)){const [x,z]=k.split(',').map(Number);sparks(x,z,0,t,(X,Z)=>inFront([X,Z])===front?[X,Z]:null)}
-  for(const [x,z,tr] of l.all)if(inFront([x,z])===front){const k=K(x,z);if(tr)ups.push([dep(x,z)+.45,()=>{tree(x,z,0,1,shake(x,z));if(S.shake&&S.shake.k===k)flakes(x,z,S.shake.t)}]);if(isDoor(k))ups.push([dep(x,z)+.1,()=>door(x,z,0,S.lit)])}
-  if(gold)for(const [x,z,tr] of l.all){const k=K(x,z);if(!tr&&!isDoor(k))continue;const q=L([x,z]);if(q[1]<.2||Math.abs(q[0])>.9)continue;const o=spot(m,q[0],-q[1],a);let near=9;for(const [X,Z] of l.all)near=Math.min(near,Math.hypot(X-o[0],Z-o[1]));const al=Math.min(1,Math.max(0,near/.6-.25))*Math.min(1,(.9-Math.abs(q[0]))*4);if(al>0)ups.push([dep(...o)+.44,()=>{tr?tree(...o,1,al,shake(...o)+shake(x,z)):door(...o,1,0,al);if(tr&&S.shake&&S.shake.k===K(...o.map(Math.round)))flakes(...o,S.shake.t,1)}])}
+  for(const [k,w] of l.btn){const p=k.split(',').map(Number);if(inFront(p)===front)plate(...p,w,0,on===k&&there&&Math.hypot(S.her[0]-p[0],S.her[1]-p[1])<.3)}
+  const stones=[...l.abs].map(k=>k.split(',').map(Number));stones.push(raft);stones.sort((p,q)=>dep(...p)-dep(...q));for(const p of stones)if(inFront(p)===front||p===raft&&Math.abs(L(p)[1])<.02&&front)slab(...p);
+  for(const [x,z,tr] of l.all)if(inFront([x,z])===front&&tr)ups.push([dep(x,z)+.45,()=>{tree(x,z,0,1,shake(x,z));if(S.shake&&S.shake.k===K(x,z))flakes(x,z,S.shake.t)}]);
+  if(inFront(l.ring)===front)ups.push([dep(...l.ring)+.1,()=>door(...l.ring,0,S.lit)]);
+  if(gold)for(const [x,z,tr] of l.all){if(!tr)continue;const q=L([x,z]);if(q[1]<.2||Math.abs(q[0])>.9)continue;const o=spot(m,q[0],-q[1],a);if(full.has(K(...o.map(Math.round))))continue;ups.push([dep(...o)+.44,()=>tree(...o,1,Math.min(1,(.9-Math.abs(q[0]))*4),shake(...o)+shake(x,z))])}
   if(inFront(S.her)===front)ups.push([dep(her[0],her[1])+.3,()=>girl(...her)]);
   ups.sort((p,q)=>p[0]-q[0]).forEach(e=>e[1]())};
- pool(m,1,.045);pool(m,-1,.040);
+ line(l);pool(m,1,.045);pool(m,-1,.040);
  const farIsFront=back,far=()=>group(farIsFront),near=()=>group(!farIsFront);far();
  c.save();glass(m,S.lift);c.clip();const t0=V.at(m[0],m[1],TALL)[1],b=V.at(m[0],m[1])[1]+u*.4,g=c.createLinearGradient(0,t0,0,b);g.addColorStop(0,back?'rgba(126,142,178,.88)':'#c39674');g.addColorStop(1,back?'rgba(78,94,132,.84)':'#6e5248');c.fillStyle=g;c.fillRect(0,0,V.w,V.h);if(!back)far();c.restore();if(back)brace(m,S.lift);
  glass(m,S.lift,.045);c.strokeStyle='#7f8ba6';c.lineWidth=u*.13;c.stroke();c.strokeStyle=S.hot?'#fff':'#e6ecf8';c.lineWidth=u*.08;c.stroke();
@@ -174,39 +176,44 @@ function draw(){const l=LV[n];V=view(l);const {c,u}=V,m=S.mirror,a=axes(m),f=S.f
 
 /* ---- the stage ---- */
 let swipe=null,n=0,S,hist=[],anim=0,drag=null,down=null,last=0,slides=true;const done=new Set();
-const stones=()=>{const l=LV[n];return new Set([...l.all,...goldOf(l,S.mirror,S.trod)].filter(b=>!b[2]).map(b=>K(b[0],b[1])))};
-const trees=()=>{const l=LV[n];return new Set([...l.all,...goldOf(l,S.mirror,S.trod)].filter(b=>b[2]).map(b=>K(b[0],b[1])))};
-/* the shortest way, but round fresh snow whenever there is a way round it */
-function way(from,to,ok=stones(),trod=S.trod){const l=LV[n],far={[K(...from)]:0},prev={[K(...from)]:null},open=[from];while(open.length){open.sort((p,q)=>far[K(...p)]-far[K(...q)]);const p=open.shift();if(K(...p)===K(...to)){const r=[];let c=p;while(c){r.push(c);c=prev[K(...c)]}return r.reverse().slice(1)}for(const [i,j] of D){const t=[p[0]+i,p[1]+j],k=K(...t);if(!ok.has(k))continue;const d=far[K(...p)]+1+(l.fresh.has(k)&&!trod.has(k)?100:0);if(!(k in far)||d<far[k]){far[k]=d;prev[k]=p;open.push(t)}}}return null}
-const say=t=>$('say').textContent=t,copy=()=>({her:[...S.her],mirror:[...S.mirror],face:S.face,trod:new Set(S.trod),prints:S.prints.slice()});
+const free=(l,g,m)=>new Set([...l.all.filter(b=>!b[2]).map(b=>K(b[0],b[1])),...l.abs,railKey(l,g),...goldOf(l,m,g).filter(b=>!b[2]).map(b=>K(b[0],b[1]))]);
+const stones=()=>free(LV[n],S.goal,S.mirror);
+const trees=()=>{const l=LV[n];return new Set([...l.all,...goldOf(l,S.mirror,S.goal)].filter(b=>b[2]).map(b=>K(b[0],b[1])))};
+/* the arrow at a place as it lies there, or nothing */
+const arrowAt=(l,m,g,k)=>{if(l.btn.has(k))return l.btn.get(k);if(solid(l,g).has(k))return null;const b=goldOf(l,m,g).find(b=>K(b[0],b[1])===k),w=b&&l.btn.get(K(b[3],b[4]));return w?turned(m,w):null};
+/* the end that the raft goes to when she steps on `k`. It never runs over her. */
+const sends=(l,m,g,k)=>{const w=arrowAt(l,m,g,k),d=l.raft[2];if(!w||!w[d])return g;const to=w[d]>0?1:0;if(to!==g)for(let p=0;p<l.raft[3];p++)if(K(...railAt(l,p))===k)return g;return to};
+/* the shortest way, but round a button whenever there is a way round it */
+function way(from,to,ok=stones()){const l=LV[n],far={[K(...from)]:0},prev={[K(...from)]:null},open=[from];while(open.length){open.sort((p,q)=>far[K(...p)]-far[K(...q)]);const p=open.shift();if(K(...p)===K(...to)){const r=[];let c=p;while(c){r.push(c);c=prev[K(...c)]}return r.reverse().slice(1)}for(const [i,j] of D){const t=[p[0]+i,p[1]+j],k=K(...t);if(!ok.has(k))continue;const d=far[K(...p)]+1+(k!==K(...to)&&arrowAt(l,S.mirror,S.goal,k)?100:0);if(!(k in far)||d<far[k]){far[k]=d;prev[k]=p;open.push(t)}}}return null}
+const say=t=>$('say').textContent=t,copy=()=>({her:[...S.her],mirror:[...S.mirror],face:S.face,goal:S.goal,raft:S.goal?LV[n].raft[3]-1:0,prints:S.prints.slice()});
 function tabs(){$('tabs').innerHTML=LV.map((l,i)=>`<button data-i="${i}" aria-pressed="${i===n}" aria-label="Stage ${i+1}${done.has(i)?', solved':''}">${i+1}${done.has(i)?' ✓':''}</button>`).join('')}
-function load(i){n=i;const l=LV[i];S={her:[...l.her],mirror:[...l.mirror],face:3,path:[],lift:0,view:0,trod:new Set(),prints:[],sinks:new Map(),step:0,side:1};hist=[];drag=null;say(l.say);tabs();kick()}
+function load(i){n=i;const l=LV[i];S={her:[...l.her],mirror:[...l.mirror],face:3,path:[],lift:0,view:0,goal:l.raft[4]?1:0,raft:l.raft[4],sail:false,prints:[],step:0,side:1};hist=[];drag=null;say(l.say);tabs();kick()}
 const FELL='Nothing carried her any more. She is back where she was.';
-const busy=()=>S.falls!=null||S.lit||S.vto!=null&&Math.abs(S.vto-S.view)>.2||S.path.length>0||!!S.to||!!S.turn;
-const onGold=()=>!LV[n].real.has(K(...S.her.map(Math.round)));
-/* whether the gold under her feet is still that of whole land */
-const carried=()=>{const l=LV[n],[u,v]=local(S.mirror,...S.her);if(v>-.01||Math.abs(u)>1.001)return false;const k=K(...spot(S.mirror,u,-v).map(Math.round));return l.real.get(k)===false&&!(l.fresh.has(k)&&S.trod.has(k))};
+const busy=()=>S.falls!=null||S.lit||S.vto!=null&&Math.abs(S.vto-S.view)>.2||S.path.length>0||S.sail||!!S.to||!!S.turn;
+const onGold=()=>!solid(LV[n],S.goal).has(K(...S.her.map(Math.round)));
+/* whether there is still gold under her feet */
+const carried=()=>{const l=LV[n],[u,v]=local(S.mirror,...S.her);if(v>-.01||Math.abs(u)>1.001)return false;const k=K(...spot(S.mirror,u,-v).map(Math.round));return l.real.get(k)===false};
 const fall=b=>{S.falls=0;S.back=b;S.hot=false;S.to=null;S.path=[];drag=null;say(FELL)};
 const drops=b=>{if(S.falls==null&&onGold()&&(slides?!carried():Math.hypot(S.mirror[0]-b.mirror[0],S.mirror[1]-b.mirror[1])>.3||Math.abs(S.mirror[2]-b.mirror[2])>.3)){fall(b);return true}return false};
 function turn(d){if(busy()||drag)return;S.tip=null;S.turn={from:S.mirror[2],to:S.mirror[2]+d*QT,t:0,before:copy()};kick()}
 /* a tap on one side of the mirror pushes that side away, like a door */
 const push=p=>{const m=S.mirror,e=V.at(...spot(m,1,0))[0]>V.at(m[0],m[1])[0]?1:-1,side=p[0]>=V.at(m[0],m[1])[0]?e:-e;return toward(-Math.sin(m[2])*side,-Math.cos(m[2])*side)>0?-1:1};
 $('tabs').onclick=e=>{const b=e.target.closest('button');if(b)load(+b.dataset.i)};
-const undo=()=>{if(busy()&&!S.lit||!hist.length)return;Object.assign(S,hist.pop(),{path:[],lit:0,gone:0,tip:null,sinks:new Map()});say(LV[n].say);kick()};
+const undo=()=>{if(busy()&&!S.lit||!hist.length)return;Object.assign(S,hist.pop(),{path:[],lit:0,gone:0,tip:null,sail:false});say(LV[n].say);kick()};
 $('undo').onclick=undo;
 $('again').onclick=()=>{const v=S.view,t=S.vto;load(n);S.view=v;S.vto=t};$('left').onclick=()=>turn(1);$('right').onclick=()=>turn(-1);
 for(const [id,v] of [['under',true],['falls',false]])$(id).onclick=()=>{slides=v;$('under').setAttribute('aria-pressed',v);$('falls').setAttribute('aria-pressed',!v)};
 addEventListener('keydown',e=>{const k=e.key.toLowerCase();if(k==='r')turn(e.shiftKey?-1:1);if(k==='u')undo();if(k==='q'||k==='e'){S.vto=(Math.round((S.vto??S.view)/QT)+(k==='q'?1:-1))*QT;kick()}});
 
-/* ---- the hint: looks for the shortest way from here. With `slides` off she never moves the mirror on gold, and no stage needs it. ---- */
-function solve(l,her,mirror,trod,all){const fr=[...l.fresh],bits=T=>fr.reduce((s,k,i)=>s|(T.has(k)?1<<i:0),0),poses=[],sets=new Map(),q3=a=>((Math.round(a/QT)%4)+4)%4;for(let z=0;z<=l.H;z++)for(let x=0;x<=l.W;x++)for(let d=0;d<4;d++)poses.push([x-.5,z-.5,d*QT]);
- const P0=poses.findIndex(p=>p[0]===mirror[0]&&p[1]===mirror[1]&&q3(p[2])===q3(mirror[2])),ground=(p,b)=>{const k=p*64+b;if(!sets.has(k))sets.set(k,new Set([...l.all,...goldOf(l,poses[p],new Set(fr.filter((_,i)=>b>>i&1)))].filter(q=>!q[2]).map(q=>K(q[0],q[1]))));return sets.get(k)};
- const s0=K(...her)+'|'+P0+'|'+bits(trod),seen=new Map([[s0,null]]);let now=[s0],moves=0,end=null,total=0;const won=new Set(),rev=new Map();
- while(now.length&&!end){const here=now.slice(),next=[];for(let i=0;i<here.length;i++){const s=here[i],[k,p,b]=s.split('|'),[x,z]=k.split(',').map(Number),B=+b;total++;if(k===K(...l.ring)){end=s;if(!all)break;continue}const g=ground(+p,B);for(const [I,J] of D){const t=K(x+I,z+J);if(!g.has(t))continue;const f=fr.indexOf(t),nb=f>=0?B|1<<f:B,e=t+'|'+p+'|'+nb;if(!ground(+p,nb).has(t))continue;if(!seen.has(e)){seen.set(e,s);here.push(e)}}}
-  if(end)break;for(const s of here){const [k,p,b]=s.split('|');if(!l.real.has(k))continue;for(let q=0;q<poses.length;q++){const e=k+'|'+q+'|'+b;if(!seen.has(e)){seen.set(e,s);next.push(e)}}}now=next;moves++}
- if(!end)return null;const r=[];for(let s=end;s;s=seen.get(s)){const [k,p]=s.split('|');r.push({at:k.split(',').map(Number),p:+p,m:poses[+p]})}r.reverse();return {moves,way:r}}
-$('hint').onclick=()=>{if(busy())return;const r=solve(LV[n],S.her.map(Math.round),S.mirror.map((v,i)=>i===2?v:v),S.trod);if(!r){say(onGold()?'Walk her to real land first, or undo.':'The gold she needs is gone, so there is no way to the door any more. Undo.');return}
- const w=r.way;let i=1;if(!w[1])return;if(w[1].p!==w[0].p){S.tip={m:w[1].m};say('Put the mirror here, so that it looks along the arrow.')}else{while(w[i+1]&&w[i+1].p===w[0].p)i++;S.tip={to:w[i].at};say('She can walk to this place now.')}kick()};
+/* ---- the hint: looks for the shortest way from here. It never moves the mirror while she stands on gold, and no stage needs it. ---- */
+function solve(l,her,mirror,goal){const poses=[],sets=new Map(),q3=a=>((Math.round(a/QT)%4)+4)%4;for(let z=0;z<=l.H;z++)for(let x=0;x<=l.W;x++)for(let d=0;d<4;d++)poses.push([x-.5,z-.5,d*QT]);
+ const P0=poses.findIndex(p=>p[0]===mirror[0]&&p[1]===mirror[1]&&q3(p[2])===q3(mirror[2])),ground=(p,g)=>{const k=p*2+g;if(!sets.has(k))sets.set(k,free(l,g,poses[p]));return sets.get(k)},firm=[solid(l,0),solid(l,1)];
+ const s0=K(...her)+'|'+P0+'|'+goal,seen=new Map([[s0,null]]);let now=[s0],moves=0,end=null;
+ while(now.length&&!end){const here=now.slice(),next=[];for(let i=0;i<here.length;i++){const s=here[i],[k,p,b]=s.split('|'),[x,z]=k.split(',').map(Number);if(k===K(...l.ring)){end=s;break}const g=ground(+p,+b);for(const [I,J] of D){const t=K(x+I,z+J);if(!g.has(t))continue;const nb=sends(l,poses[+p],+b,t),e=t+'|'+p+'|'+nb;if(!seen.has(e)){seen.set(e,s);here.push(e)}}}
+  if(end)break;for(const s of here){const [k,p,b]=s.split('|');if(!firm[+b].has(k))continue;for(let q=0;q<poses.length;q++){const e=k+'|'+q+'|'+b;if(!seen.has(e)){seen.set(e,s);next.push(e)}}}now=next;moves++}
+ if(!end)return null;const r=[];for(let s=end;s;s=seen.get(s)){const [k,p,b]=s.split('|');r.push({at:k.split(',').map(Number),p:+p,m:poses[+p],goal:+b})}r.reverse();return {moves,way:r}}
+$('hint').onclick=()=>{if(busy())return;const r=solve(LV[n],S.her.map(Math.round),S.mirror,S.goal);if(!r){say('Walk her to real land first, or undo.');return}
+ const w=r.way;let i=1;if(!w[1])return;if(w[1].p!==w[0].p){S.tip={m:w[1].m};say('Put the mirror here, so that it looks along the arrow.')}else{while(w[i+1]&&w[i+1].p===w[0].p&&w[i].goal===w[0].goal)i++;S.tip={to:w[i].at};say('She can walk to this place now.')}kick()};
 
 /* ---- the finger ---- */
 const pt=e=>{const r=cv.getBoundingClientRect();return [e.clientX-r.left,e.clientY-r.top]};
@@ -234,18 +241,16 @@ function frame(t){anim=0;const dt=Math.min(.05,(t-last)/1000||.016);last=t;let g
  const up=(drag&&drag.moved)||S.turn?.13:0;if(Math.abs(S.lift-up)>.002){S.lift+=(up-S.lift)*(1-Math.exp(-dt*16));go=true}else S.lift=up;
  if(S.vto!=null){const d=S.vto-S.view;go=true;if(Math.abs(d)<.004){S.view=((Math.round(S.vto/QT)%4)+4)%4*QT;S.vto=null}else S.view+=d*(1-Math.exp(-dt*11))}
  if(S.shake){S.shake.t+=dt;go=true;if(S.shake.t>.8)S.shake=null}
- for(const [k,s] of S.sinks){go=true;s+dt/.7>=1?S.sinks.delete(k):S.sinks.set(k,s+dt/.7)}
- if(S.path.length){const l=LV[n],[a,b]=S.path[0],dx=a-S.her[0],dz=b-S.her[1],d=Math.hypot(dx,dz),s=dt*2.9;if(d>.01)S.face=Math.abs(dz)>=Math.abs(dx)?(dz>0?1:3):(dx>0?0:2);if(d<=s){S.her=[a,b];S.path.shift();if(S.path.length&&!stones().has(K(...S.path[0]))){S.path=[];say('The gold there went when she stepped on its snow.')}}else{S.her=[S.her[0]+dx/d*s,S.her[1]+dz/d*s];S.step+=s;if(S.step>.26){S.step=0;tread([dx/d,dz/d])}}go=true;
-  const k=K(...S.her.map(Math.round));if(l.fresh.has(k)&&!S.trod.has(k)){S.trod.add(k);S.sinks.set(k,0)}
-  if(!S.path.length&&K(...S.her)===K(...l.ring)){S.lit=1;S.face=1;done.add(n);tabs();say(n<LV.length-1?'She is through. Tap for stage '+(n+2)+'.':'She is through. That was the last one.')}}
+ if(S.sail){const g=S.goal?LV[n].raft[3]-1:0,d=g-S.raft,s=dt*2.3;go=true;if(Math.abs(d)<=s){S.raft=g;S.sail=false;if(S.path.length&&!stones().has(K(...S.path[0])))S.path=way(S.her.map(Math.round),S.path[S.path.length-1])||[]}else S.raft+=Math.sign(d)*s}
+ if(S.path.length&&!S.sail){const l=LV[n],[a,b]=S.path[0],dx=a-S.her[0],dz=b-S.her[1],d=Math.hypot(dx,dz),s=dt*2.9;if(d>.01)S.face=Math.abs(dz)>=Math.abs(dx)?(dz>0?1:3):(dx>0?0:2);if(d<=s){S.her=[a,b];S.path.shift();const g=sends(l,S.mirror,S.goal,K(a,b));if(g!==S.goal){S.goal=g;S.sail=true}}else{S.her=[S.her[0]+dx/d*s,S.her[1]+dz/d*s];S.step+=s;if(S.step>.26){S.step=0;tread([dx/d,dz/d])}}go=true;
+  if(!S.path.length&&!S.sail&&K(...S.her)===K(...l.ring)){S.lit=1;S.face=1;done.add(n);tabs();say(n<LV.length-1?'She is through. Tap for stage '+(n+2)+'.':'She is through. That was the last one.')}}
  if(S.lit&&(S.gone||0)<1){S.gone=Math.min(1,(S.gone||0)+dt/.9);go=true}
- if(S.falls!=null){S.falls+=dt;go=true;if(S.falls>.95){const b=S.back;S.falls=null;S.turn=null;S.to=null;Object.assign(S,b,{back:null})}}
+ if(S.falls!=null){S.falls+=dt;go=true;if(S.falls>.95){const b=S.back;S.falls=null;S.turn=null;S.to=null;S.sail=false;Object.assign(S,b,{back:null})}}
  draw();if(go||drag||S.tip||!still)kick()}
 /* the sparkle needs only a few pictures in a second when nothing else moves */
-const quiet=()=>!drag&&!S.to&&!S.turn&&!S.path.length&&S.falls==null&&S.vto==null&&!swipe&&!S.sinks.size&&!S.shake&&!S.tip&&!(S.lit&&S.gone<1);
+const quiet=()=>!drag&&!S.to&&!S.turn&&!S.path.length&&S.falls==null&&S.vto==null&&!swipe&&!S.sail&&!S.shake&&!S.tip&&!(S.lit&&S.gone<1);
 let wait=0;const kick=()=>{if(anim)return;if(S&&quiet()&&!wait&&last&&Math.abs(S.lift)<.003){wait=setTimeout(()=>{wait=0;if(!anim)anim=requestAnimationFrame(frame)},60);return}anim=requestAnimationFrame(frame);if(wait){clearTimeout(wait);wait=0}};
-$('bars').innerHTML='<div class="p"><span>The same stages with plain land: 0%</span><i style="width:3px"></i></div>'+LOST.map((v,i)=>`<div><span>Stage ${i+2} with fresh snow: ${v}%</span><i style="width:${v}%"></i></div>`).join('');
 load(0);const ro=new ResizeObserver(()=>{if(S)draw()});ro.observe(cv);
-window.sketch={draw,get S(){return S},get V(){return V},busy,load,done,LV,goldOf,spot,local,K,D,QT,look,solve,tap,turn,stones,set slides(v){slides=v},get hist(){return hist}};
+window.sketch={draw,get S(){return S},get V(){return V},busy,load,done,LV,goldOf,solid,spot,local,K,D,QT,look,solve,tap,turn,stones,set slides(v){slides=v},get hist(){return hist}};
 }
 </script></body></html>

@@ -48,7 +48,7 @@ Agreed (owner):
 Proposed (agent): she falls only when the stone under her really goes; the first three
 stages, the lights that show what a finger can do, and the ring in the glass.
 
-Open: better puzzles (now; fresh snow is proposed), better tutorials, and whether the mirror may move while
+Open: better stages (now, with the arrow button), better tutorials, and whether the mirror may move while
 she stands on its gold (the owner has not decided; it may while gold stays under her).
 
 ## Agreed world rules
@@ -231,7 +231,8 @@ The isles (the mirror divides the whole place) were refused on 2026-12-30. The r
 - Agreed (owner, 2027-01-01): the gold is the exact outline of the land that it shows. It never grows to meet real land. Water moves the same way round land and round its image.
 - Agreed (owner, 2027-01-01): her steps on real land show in the reflection too. Her steps on the reflection never show on the real side. Both are kept when the mirror moves.
 - Not decided (owner, 2027-01-01): whether the mirror may be moved while she stands on the gold. No new stage may need it.
-- Proposed (agent, 2027-01-01): fresh snow. It always carries her, but its gold is gone once she has really walked on it; steps on its gold leave it whole. A sketch to play: `docs/trials/fresh_snow.html`.
+- Stages get deeper with contraptions, not with new laws for the mirror (owner, 2027-01-01: "The puzzle mechanism is fine as it is."). The first is a button with an arrow that moves a mechanism; its image has the arrow the other way round and does the opposite.
+- Proposed (agent, 2027-01-01): the mechanism is a raft of stone on a line. She presses a button by stepping on it. An arrow that runs along the mirror keeps its direction in the image, as in a real mirror. The raft and the place of the door are absolute: never mirrored, and no image stands where they are. A sketch to play: `docs/trials/mirrored_button.html`.
 - Agreed (owner, 2027-01-01): refine one stage until it is right before building the others. The present ten are trial versions and their puzzles are not good enough yet.
 
 ## Later exploration

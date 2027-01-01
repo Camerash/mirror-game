@@ -44,7 +44,7 @@ Mac app, and chose: edge D, light 1, the exact outline. Playing decided it, not 
    Compare each picture with the one before it, too: a jump of one picture is easy to miss by eye,
    and may be a fault of the game itself (a diagonal drag was).
 10. **For a rule or a puzzle, no picture is enough:** make a small browser sketch at 45 degrees that can be
-   played, before any art. Example: `docs/trials/fresh_snow.html`. Let a script play each of its stages to the end.
+   played, before any art. Example: `docs/trials/mirrored_button.html`. Let a script play each of its stages to the end.
 11. **Send the pictures with an opinion:** what each look does well and what it costs, which one
     you would take and why, and one question at the end. If a look promises something that the
     rule does not do, say so. Then wait.
@@ -94,6 +94,9 @@ TEMPLATES=$T LEAVE="assets/sets/bridge/*,assets/sets/isles/*,assets/materials/*,
   switches gives the stage alone.
 - The app is signed without a certificate. A Mac with an Apple chip starts nothing that is not
   signed at all. The owner still has to allow it once: System Settings, Privacy & Security, Open Anyway.
+- On the owner's iPhone, in place of the Mac: `tools/mockups/iphone_app.sh` (its first lines say how). It runs
+  on the owner's Mac with the phone connected, signs the app with the owner's own team, and installs it under
+  its own name beside the game. It needs about 1 GB on the Mac's disk while it builds.
 
 Keep afterwards: the looks as a patch in `docs/trials/` (in the copy: `git diff -- stones world`), the boards as JPG, and the owner's answer in `docs/stones.md`. Delete the patch when
 the chosen look is in the game. The clip is not for Git.
