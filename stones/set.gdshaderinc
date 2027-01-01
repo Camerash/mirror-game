@@ -129,7 +129,7 @@ float glints(vec3 p, vec3 n, vec3 half_way, float much) {
 // The snow that the mirror sees wakes: a low sun out of the glass, rose with a soft border.
 vec3 wakes(vec3 seen, vec3 at, vec3 from, vec3 n, float snow, float sparkle) {
 	float there = smoothstep(-0.12, 0.26, looks(at, 0.35) + (texture(noises, from.xz * 0.42).x - 0.5) * 0.30) * smoothstep(-0.02, 0.05, -at.z) * 0.80;
-	vec3 out_ = normalize((inverse(to_pane) * vec4(0.0, 0.0, 1.0, 0.0)).xyz);
+	vec3 out_ = normalize((from_pane * vec4(0.0, 0.0, 1.0, 0.0)).xyz);
 	float drift = texture(noises, vec2(at.x * 0.55, at.z * 0.085 + 0.2)).z * 0.6 + texture(noises, vec2(at.x * 1.4, at.z * 0.16)).x * 0.4;
 	float low = clamp(0.46 + 1.25 * (dot(n, normalize(out_ + vec3(0.0, 0.42, 0.0))) - 0.36) + 1.15 * (drift - 0.5), 0.0, 1.35) * mix(1.15, 0.70, clamp(-at.z / 3.0, 0.0, 1.0));
 	vec3 risen = dot(seen, vec3(0.30, 0.50, 0.20)) * (vec3(1.02, 0.86, 0.96) + mix(vec3(1.10, 0.56, 0.36), vec3(1.10, 0.68, 0.36), low) * low * 0.92);
@@ -154,7 +154,7 @@ void vertex() {
 	if (mirrored) {
 		// Where the mirror stops, the snow bends down to the water, and its edge is no
 		// more straight than a shore is.
-		mat4 back_ = inverse(to_pane);
+		mat4 back_ = from_pane;
 		vec3 at = at_pane(world);
 		left = in_reach(at.xz, back_);
 		behind = at.z;
@@ -223,6 +223,13 @@ void fragment() {
 	vec3 seen = (mirrored ? mix(texture(light, UV).rgb, texture(light_x, UV).rgb, over_x) : texture(light, UV).rgb) * scale;
 	vec3 eye = normalize(CAMERA_POSITION_WORLD - world);
 	vec3 up = normalize(way);
+#ifdef LAND
+	if (mirrored) {
+		// Under a fir or the door there is snow too, while its image is small or still under the lake.
+		vec3 plain = vec3(0.86, 0.78, 0.68) * (0.94 + 0.12 * texture(noises, from.xz * 0.9).r);
+		seen = mix(seen, max(seen, plain), bare[int(textureLod(pieces, (from.xz - cells_at.xy) / cells_at.zw, 0.0).r * 255.0 + 0.5) & 15] * smoothstep(0.45, 0.80, up.y));
+	}
+#endif
 	float snow = clamp(white.x * 1.4 - 0.2, 0.0, 1.0);
 	float takes = white.z;
 #ifdef LAND
@@ -332,10 +339,10 @@ void fragment() {
 		// At the corner where the cut meets its own shore the rock goes over into the cut.
 		float face = max(1.0 - bent, smoothstep(0.27, 0.12, min(in_window(at.xz), cut + 0.13) + (noise31(world * 9.0) - 0.5) * 0.05) * (1.0 - snow));
 		float high = clamp((world.y - water) / 0.24, 0.0, 1.0);
-		float in_land = in_shore(at.xz, inverse(to_pane));
+		float in_land = in_shore(at.xz, from_pane);
 		float at_cut = smoothstep(-0.10, 0.12, in_land - cut);
 		// The side that the mirror made: it looks along the glass, or to the real land that it gives way to.
-		float window = in_reach(at.xz, inverse(to_pane));
+		float window = in_reach(at.xz, from_pane);
 		float made = smoothstep(0.105, 0.080, window) * smoothstep(0.0, 0.05, at.z);
 		made = max(made, smoothstep(0.02, 0.20, splinter));
 		float snowy = clamp(white.x * 1.4 - 0.2, 0.0, 1.0);

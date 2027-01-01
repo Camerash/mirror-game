@@ -367,7 +367,7 @@ func _door_at(at: Vector2) -> bool:
 func _fir_at(at: Vector2) -> Dictionary:
 	var images := rule.gold(rests)
 	for stone: Vector2i in rule.stones:
-		if not rule.stones[stone]:
+		if not rule.stones[stone] or rule.door.is_finite() and stone == Vector2i(roundi(rule.door.x), roundi(rule.door.y)):
 			continue
 		var places: Array[Vector2] = [Vector2(stone)]
 		places.append_array(images.keys().filter(func(cell_: Vector2i) -> bool: return images[cell_] == stone).map(func(cell_: Vector2i) -> Vector2: return Vector2(cell_)) as Array)
@@ -400,6 +400,8 @@ func turn(way: int) -> void:
 
 
 func walk(to: Vector2i) -> void:
+	if not _swing.is_empty():
+		return
 	var from := _next()
 	var cells := rule.path(rests, from, to)
 	if cells.is_empty() and from != to:
@@ -461,10 +463,17 @@ static func _rounded(from: Vector2, turns: Array[Vector2]) -> Array[Vector2]:
 
 
 func undo() -> void:
-	if away() or history.is_empty() or not _drag.is_empty():
+	if away() or not _drag.is_empty():
+		return
+	if not _swing.is_empty():
+		history.append(_swing["before"])
+		_swing = {}
+	if history.is_empty():
 		return
 	if _done >= 0.0:
 		_done = -1.0
+		while history.size() > 1 and history.back()["cell"] == rule.ring:
+			history.pop_back()
 	var back: Dictionary = history.pop_back()
 	var only_mirror: bool = back["cell"] == cell and _route.is_empty()
 	if only_mirror:
@@ -474,6 +483,7 @@ func undo() -> void:
 		to.z = glass.z + angle_difference(glass.z, to.z)
 		rests = to
 		_slides = true
+		_from = back
 		sounds.play("swing", -9.0)
 	else:
 		_through_dark(_put.bind(back), 0.55)
@@ -516,12 +526,15 @@ func _put(state: Dictionary) -> void:
 	_fall = {}
 	place.reached = 0.0
 	_enters = false
+	_done = -1.0
 	place.take_her(false)
 	place.her.reset_motion()
 	place.follow(glass, 0.0, 0.0, 0.0)
 	place.rise()
 	place.her.position = Vector3(cell.x, place.height(Vector2(cell), glass), cell.y)
 	place.her.rotation.y = state["yaw"]
+	# She was put here, so her feet leave nothing.
+	place.treads = false
 	_know()
 
 
@@ -542,6 +555,7 @@ func _rest(before: Dictionary) -> void:
 	rests = rule.rest(glass)
 	rests.z = glass.z
 	_slides = true
+	_from = before
 	if not rule.rest(glass).is_equal_approx(before["glass"]):
 		history.append(before)
 		_did["slide"] = true
@@ -632,18 +646,23 @@ func _know() -> void:
 
 
 ## Whether the land as it is shown still carries her: where her feet are, or, in the middle of a
-## step from one place to the next, where she comes from.
+## step from one place to the next, where she comes from. Also when the mirror rests: a step that
+## began before it was moved may end where nothing is left.
 func _ground(_delta: float) -> void:
 	if not _fall.is_empty() or _busy_dark:
 		return
 	var moves: bool = _slides or not _swing.is_empty() or _drag.get("moves", false)
 	var feet := Vector2(place.her.position.x, place.her.position.z)
-	if moves and not rule.carries(shown(), feet) and not rule.carries(shown(), Vector2(cell)):
-		var before: Dictionary = history.back() if _slides else (_swing["before"] if not _swing.is_empty() else _drag["before"])
-		if _slides:
+	var at := shown() if moves else rests
+	if not _enters and not rule.carries(at, feet) and not rule.carries(at, Vector2(cell)):
+		if not moves and history.is_empty():
+			return
+		var before: Dictionary = _swing["before"] if not _swing.is_empty() else (_drag["before"] if _drag.get("moves", false) else (_from if _slides else history.back()))
+		if not history.is_empty() and is_same(history.back(), before):
 			history.pop_back()
 		falls += 1
 		_moves_it = 0.0
+		place.treads = false
 		if place.her.motion != null:
 			place.her.motion.reaches = false
 		_fall = {"t": 0.0, "speed": 0.0, "before": before, "splash": false}
@@ -685,6 +704,7 @@ func _walk(delta: float) -> void:
 				step = 0.0
 		var way := (here - from).normalized()
 		velocity = Vector3(way.x, 0.0, way.y) * fast
+		place.treads = true
 		var last := here
 		for point: Vector2 in _route:
 			left += last.distance_to(point)
@@ -721,7 +741,7 @@ func _walk(delta: float) -> void:
 		her.motion.reach_aside = smoothstep(0.5, -0.3, Vector2(sin(her.rotation.y), cos(her.rotation.y)).dot(place.eye.toward()))
 		her.motion.reach_turn = clampf(angle_difference(rests.z, glass.z) * 0.6, -0.9, 0.9)
 		her.motion.reach_much = 1.0 if _moves_it > STAYS_LOW else 0.45
-		her.motion.reach_turns = false
+		her.motion.reach_turns = 0.0
 		if raises:
 			_watched += delta
 			if _watched < 0.11:
@@ -735,10 +755,9 @@ func _walk(delta: float) -> void:
 				if _watched > 0.10 and off > 0.50 or _turns_to:
 					_turns_to = off > 0.06
 					her.turn_to(yaw, delta, 0.30)
-				if off > 0.50:
-					# Her hand is up when her body is round, not before.
-					her.motion.reach_much = minf(her.motion.reach_much, 0.45)
-					her.motion.reach_turns = true
+				# Her hand is up when her body is round, not before.
+				her.motion.reach_turns = smoothstep(0.20, 0.90, off) if _turns_to or off > 0.50 else 0.0
+				her.motion.reach_much = minf(her.motion.reach_much, lerpf(1.0, 0.45, her.motion.reach_turns))
 		else:
 			_watched = 0.0
 			_turns_to = false
@@ -761,6 +780,8 @@ var _looks := 0.0
 var _moves_it := 0.0
 var _turns_to := false
 var _watched := 0.0
+## How all was before the mirror slides to where it rests.
+var _from := {}
 ## Whether she goes through the door, and when she was gone.
 var _enters := false
 var _gone := INF

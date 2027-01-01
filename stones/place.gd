@@ -45,6 +45,8 @@ const ROUND := 4
 const SUN := Vector3(0.92, 0.50, -0.10)
 ## The branches of a fir reach over its place by this much.
 const FIR_WIDE := 0.07
+## So deep the image of land goes, as `set.gdshaderinc` has it.
+const LAND_SINKS := 0.44
 const SINKS := 0.016
 ## The height of the stone door, and the room in its doorway.
 const DOOR_HIGH := 2.25
@@ -101,7 +103,8 @@ var _tap := Vector4.ZERO
 var _shakes := {}
 var _lit := 0.0
 var _takes := false
-## How far the water by the ice is behind it: along the glass, and in its turn.
+## Whether her steps leave something in the snow.
+var treads := true
 ## How far the water is behind the mirror (x, z and its turn).
 var _drag := Vector3.ZERO
 var _drag_goes := Vector3.ZERO
@@ -445,6 +448,8 @@ func follow(glass: Vector3, lift: float, held: float, delta: float) -> void:
 	var over := Basis(Vector3.RIGHT - out * 2.0 * out.x, Vector3.UP, Vector3.BACK - out * 2.0 * out.z)
 	var turned := StoneRule.image_of(glass, Vector2.ZERO)
 	_land_over.transform = Transform3D(over, Vector3(turned.x, 0.0, turned.y))
+	var bare := PackedFloat32Array()
+	bare.resize(maxi(_pieces.size(), MOST_PIECES))
 	for one: Dictionary in _stones:
 		var cell: Vector2i = one["cell"]
 		var seen := StoneRule.local(glass, cell)
@@ -459,12 +464,20 @@ func follow(glass: Vector3, lift: float, held: float, delta: float) -> void:
 				var off := at.distance_to(Vector2(her.position.x, her.position.z)) if her.position.y > -0.3 else 1.0
 				for real: Vector2i in rule.stones:
 					off = minf(off, at.distance_to(real))
-				# It goes into the lake and comes out of it with its land.
-				var grown := smoothstep(0.50, 0.96, off) * (1.0 - smoothstep(0.0, 1.0, float(_piece_of[cell]["sunk"])))
+				var grown := smoothstep(0.50, 0.96, off)
 				var stands: MeshInstance3D = one["fir_image" if one["tree"] else "stands_image"]
-				stands.visible = grown > 0.02 and absf(seen.x) < 1.42
+				# It goes into the lake with its land and comes out of it, in its full size. A fir stays on
+				# its land as long as that shows; the door is high, and takes the whole way for it.
+				var left: float = _piece_of[cell]["sunk"]
+				var sunk := smoothstep(0.0, 1.0, left)
+				var drowned := smoothstep(0.55, 1.0, sunk) if one["tree"] else smoothstep(0.0, 0.92, left)
+				image.position.y = -LAND_SINKS * sunk - stands.get_aabb().end.y * drowned
+				stands.visible = grown > 0.02 and drowned < 0.999 and absf(seen.x) < 1.42
 				image.transform.basis = over * Basis.from_scale(Vector3.ONE * maxf(grown, 0.01))
+				var number: int = _piece_of[cell]["number"]
+				bare[number] = maxf(bare[number], 1.0 - grown * (1.0 - drowned))
 				stands.set_instance_shader_parameter("wide", FIR_WIDE * clampf(minf(off * 2.0, seen.y * 4.0), 0.0, 1.0))
+	_land_image.set_shader_parameter("bare", bare)
 	_shake(delta)
 	_tap.w = maxf(_tap.w - delta / TAP_SECONDS, 0.0)
 	if _wave.w > 0.0:
@@ -475,6 +488,8 @@ func follow(glass: Vector3, lift: float, held: float, delta: float) -> void:
 	var late := glass + _drag
 	var late_out := Vector3(sin(late.z), 0.0, cos(late.z))
 	var pane_late := Transform3D(Basis(Vector3.UP.cross(-late_out), Vector3.UP, -late_out), Vector3(late.x, 0.0, late.y)).affine_inverse()
+	var from_pane := Projection(pane.affine_inverse())
+	var from_late := Projection(pane_late.affine_inverse())
 	var feet := her.position
 	# Her shade goes with her.
 	feet.y += 2.0 * (1.0 - smoothstep(0.0, 0.30, _left(feet)))
@@ -484,6 +499,7 @@ func follow(glass: Vector3, lift: float, held: float, delta: float) -> void:
 	_lit = move_toward(_lit, 1.0 if on_gold else 0.0, delta / 0.28)
 	for material: ShaderMaterial in _all():
 		material.set_shader_parameter("to_pane", Projection(pane))
+		material.set_shader_parameter("from_pane", from_pane)
 		material.set_shader_parameter("ice_time", _time)
 		material.set_shader_parameter("held", held)
 		material.set_shader_parameter("apart", smoothstep(0.0, 1.0, _apart))
@@ -493,6 +509,7 @@ func follow(glass: Vector3, lift: float, held: float, delta: float) -> void:
 		material.set_shader_parameter("lit", _lit)
 	for material: ShaderMaterial in [ice.material, _glass, _glass_clear]:
 		material.set_shader_parameter("to_pane_late", Projection(pane_late))
+		material.set_shader_parameter("from_pane_late", from_late)
 		material.set_shader_parameter("rested", _rested)
 	_image.set_shader_parameter("over_x", sin(glass.z) * sin(glass.z))
 	_door_image.set_shader_parameter("over_x", sin(glass.z) * sin(glass.z))
@@ -535,7 +552,7 @@ func _sink(glass: Vector3, delta: float) -> void:
 	for piece: Dictionary in _pieces:
 		# It goes down at once, and comes up no faster than an eye can follow. Where the mirror rests
 		# and makes no image, one that comes will come from under the lake.
-		var sunk := maxf(piece["goal"], piece["sunk"] - delta / 0.45)
+		var sunk := maxf(piece["goal"], piece["sunk"] - delta / 0.55)
 		changed = changed or sunk != piece["sunk"]
 		piece["sunk"] = sunk
 	if changed:
@@ -574,7 +591,7 @@ func _find_pieces(stage: StoneRule, size: Vector2i) -> ImageTexture:
 				if left.has(cell + way):
 					left.erase(cell + way)
 					open.append(cell + way)
-		_pieces.append({"cells": cells, "goal": 0.0, "sunk": 1.0})
+		_pieces.append({"cells": cells, "goal": 0.0, "sunk": 1.0, "number": _pieces.size()})
 		for cell: Vector2i in cells:
 			_piece_of[cell] = _pieces.back()
 	var nearest := Image.create(size.x, size.y, false, Image.FORMAT_R8)
@@ -747,7 +764,7 @@ func splash(at: Vector3) -> void:
 ## Those that she makes on an image are a history of their own: they belong to the land that it
 ## shows and go with it wherever the mirror puts it, but real land never has them.
 func _step(side: int, at: Vector3, way: Vector3) -> void:
-	if at.y > her.position.y + 0.05 or _left(at) < 0.1:
+	if not treads or at.y > her.position.y + 0.05 or _left(at) < 0.1:
 		return
 	var kick := _kicks[side]
 	kick.global_position = Vector3(at.x, her.position.y + SINKS + 0.006, at.z)

@@ -145,7 +145,7 @@ void fragment() {
 		seen = mix(seen, mix(vec3(0.78, 0.88, 1.06), vec3(1.20, 0.95, 0.70), clamp(sun, 0.0, 1.0)), crack * 0.85);
 		much = max(much, crack * 0.40);
 		// The light of the evening lies on it in two slanting bands. They slide over it as it moves.
-		float slides = on.x * 0.80 - on.y * 0.52 + 2.2 * dot(eye, normalize((inverse(to_pane) * vec4(1.0, 0.0, 0.0, 0.0)).xyz)) + 0.16 * dot(MODEL_MATRIX[3].xyz, vec3(1.0, 0.0, 1.0));
+		float slides = on.x * 0.80 - on.y * 0.52 + 2.2 * dot(eye, normalize((from_pane * vec4(1.0, 0.0, 0.0, 0.0)).xyz)) + 0.16 * dot(MODEL_MATRIX[3].xyz, vec3(1.0, 0.0, 1.0));
 		float band = fract(slides * 0.27 + 0.1);
 		float sheen = smoothstep(0.08, 0.22, band) * smoothstep(0.36, 0.33, band) + 0.6 * smoothstep(0.42, 0.44, band) * smoothstep(0.50, 0.47, band);
 		sheen *= 0.24 * smoothstep(0.03, 0.14, rim) * (0.5 + 0.5 * high);

@@ -11,6 +11,7 @@ uniform sampler2D far_land : filter_linear, repeat_disable, hint_default_white;
 uniform vec4 far_at = vec4(0.0, 0.0, 1.0, 1.0);
 // Where the mirror was a moment ago, for what the water has not followed yet.
 uniform mat4 to_pane_late = mat4(1.0);
+uniform mat4 from_pane_late = mat4(1.0);
 // How long ago the mirror came to rest, in seconds.
 uniform float rested = 99.0;
 
@@ -58,7 +59,7 @@ float sunk_near(vec2 q) {
 
 // A point that the water has not yet carried along with the mirror.
 vec2 late(vec3 at) {
-	return (inverse(to_pane_late) * vec4(at, 1.0)).xz;
+	return (from_pane_late * vec4(at, 1.0)).xz;
 }
 
 // The point that has the lines of this one, how far the shore is that they run round, how much of
@@ -69,6 +70,9 @@ struct Water {
 	float image;
 	float left;
 	float sunk;
+	// How far the real land is from this point, and from the one that it shows.
+	float real_;
+	float land_;
 };
 
 // `alone`: as the glass shows it, with no land that stands behind it.
@@ -77,13 +81,13 @@ Water water_at(vec3 spot, vec3 at, bool alone) {
 	// By the ice the water comes a little after it.
 	float by_ice = 0.35 * exp(-dot(at.xz, at.xz) * 0.25);
 	if (at.z <= 0.0 && !alone) {
-		return Water(mix(spot.xz, late(at), by_ice), real_, 0.0, 1.0, 0.0);
+		return Water(mix(spot.xz, late(at), by_ice), real_, 0.0, 1.0, 0.0, real_, real_);
 	}
 	vec2 q = behind_glass(spot).xz;
 	float land_ = from_land(q);
 	// The farther a line is from its shore the later it comes after it, and then it is calm again.
 	vec3 was = (to_pane_late * vec4(spot, 1.0)).xyz;
-	vec2 q_was = (inverse(to_pane_late) * vec4(was.xy, -was.z, 1.0)).xz;
+	vec2 q_was = (from_pane_late * vec4(was.xy, -was.z, 1.0)).xz;
 	float after = 0.55 * smoothstep(0.02, 1.3, land_) * smoothstep(0.0, 0.5, at.z);
 	float sunk = sunk_near(q);
 	float laps = from_land(mix(q, q_was, after)) + 0.9 * sunk;
@@ -102,8 +106,10 @@ Water water_at(vec3 spot, vec3 at, bool alone) {
 	here_.q = mix(mix(q, q_was, after), late(vec3(at.xy, -at.z)), by_ice);
 	here_.shore = mix(real_, with_real, image_);
 	here_.image = image_;
-	here_.left = (1.0 - between) * (1.0 - over_unseen) * mix(1.0, pow(smoothstep(ends, 0.0, past), 1.6), image_);
+	here_.left = (1.0 - between) * (1.0 - over_unseen) * mix(1.0, pow(smoothstep(ends * 1.25, 0.0, past), 2.4), image_);
 	here_.sunk = sunk;
+	here_.real_ = real_;
+	here_.land_ = land_;
 	return here_;
 }
 
@@ -152,7 +158,7 @@ vec4 lines_at(vec3 spot, Water here_, float t, float day) {
 // How much it is only the mirror that ends here, and how far past its line this is.
 vec2 beyond_cut(vec3 at) {
 	vec3 in_ = vec3(clamp(at.x, -0.80, 0.80), at.y, at.z);
-	return vec2(smoothstep(0.85, 0.30, from_land(behind_glass((inverse(to_pane) * vec4(in_, 1.0)).xyz).xz)) * smoothstep(0.0, 0.10, at.z), abs(at.x) - 0.94);
+	return vec2(smoothstep(0.85, 0.30, from_land(behind_glass((from_pane * vec4(in_, 1.0)).xyz).xz)) * smoothstep(0.0, 0.10, at.z), abs(at.x) - 0.94);
 }
 
 vec2 runs_at(vec2 p, float slow) {
@@ -161,15 +167,15 @@ vec2 runs_at(vec2 p, float slow) {
 	return run;
 }
 
-// `gold`: how much of an image shows in the water here.
-vec3 lake(vec3 seen, vec3 at, vec3 spot, float gold, float t, vec3 pale) {
+// `cut_`: from `beyond_cut`. `gold`: how much of an image shows in the water here.
+vec3 lake(vec3 seen, vec3 at, vec3 spot, vec2 cut_, float gold, float t, vec3 pale) {
 	Water here_ = water_at(spot, at, false);
 	bool behind_ = at.z > 0.0;
 	// The morning is as the lines are: the same round what is seen and round what is shown.
 	vec3 q3 = behind_ ? behind_glass(spot) : spot;
-	float land_ = from_land(q3.xz);
+	float land_ = here_.land_;
 	float shown = shown_from(land_, at) + 0.6 * here_.sunk;
-	float shore = behind_ ? soft_min(from_land(spot.xz), image_from(land_, from_land(spot.xz), at) + 1.2 * here_.sunk, 0.30 * smoothstep(0.0, 0.5, at.z)) : from_land(spot.xz);
+	float shore = behind_ ? soft_min(here_.real_, image_from(land_, here_.real_, at) + 1.2 * here_.sunk, 0.30 * smoothstep(0.0, 0.5, at.z)) : here_.real_;
 	// It lies there like warm water round a spring, and thins out between them. It wanders, so it
 	// never has the straight sides of a beam.
 	vec2 q = q3.xz + 0.30 * vec2(sin(q3.z * 1.7 + t * 0.10), sin(q3.x * 1.5 - t * 0.08 + 1.0));
@@ -182,7 +188,6 @@ vec3 lake(vec3 seen, vec3 at, vec3 spot, float gold, float t, vec3 pale) {
 	float glows = wave.w * exp(-comes * comes * (comes > 0.0 ? 5.0 : 0.9)) * exp(-max(shore, 0.0) * 1.5);
 	// Where only the mirror ends, the morning lies a little over the line, and up to the foot of the
 	// cut, which stands a little inside it.
-	vec2 cut_ = beyond_cut(at);
 	cut_.x *= 1.0 - smoothstep(0.0, 0.6, here_.sunk);
 	float past = cut_.y;
 	float runs_on = cut_.x * smoothstep(-0.10, 0.10, past) * smoothstep(0.50, 0.20, past) * smoothstep(0.90, 0.35, land_);

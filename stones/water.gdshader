@@ -78,7 +78,7 @@ void fragment() {
 	image.a *= 1.0 - 0.75 * cut_.x * smoothstep(-0.10, 0.0, cut_.y) * smoothstep(0.50, 0.05, cut_.y);
 	vec3 seen = mix(dusk, image.rgb * takes_ + dusk * 0.25, clamp(image.a, 0.0, 1.0) * 0.88);
 
-	seen = lake(seen, at, world, image.a * smoothstep(0.02, 0.25, image.r - image.b), t, far_mist);
+	seen = lake(seen, at, world, cut_, image.a * smoothstep(0.02, 0.25, image.r - image.b), t, far_mist);
 
 	float veil = smoothstep(0.50, 0.95, drift) * 0.16 + far * 0.10;
 	seen = mix(seen, far_mist, veil * (1.0 - 0.6 * under) * 0.8);

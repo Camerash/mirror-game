@@ -7,6 +7,8 @@
 uniform sampler2D cells : hint_default_black, filter_linear, repeat_disable;
 // The corner (x, z) of that picture, and its size in places.
 uniform vec4 cells_at = vec4(0.0, 0.0, 1.0, 1.0);
+// The way back from `to_pane`.
+uniform mat4 from_pane = mat4(1.0);
 // How far the mirror sees.
 uniform float deep = 24.0;
 // 1 while the mirror is held or moves.
@@ -19,6 +21,8 @@ const float CRACK = 0.07;
 // How far the image of each piece of land lies under the lake: 1 when real land leaves almost no
 // room for it. `pieces` has the number of the piece that is nearest to each place, as `cells`.
 uniform float sinks[16];
+// How much of the snow under a fir or a door of each piece is open.
+uniform float bare[16];
 uniform sampler2D pieces : hint_default_black, filter_nearest, repeat_disable;
 // A wave of light over what she can now walk to: where from (x, z), how far, how bright.
 uniform vec4 wave = vec4(0.0);
@@ -42,7 +46,7 @@ bool stone_at(vec2 at, float slack) {
 
 vec3 behind_glass(vec3 world) {
 	vec3 at = at_pane(world);
-	return (inverse(to_pane) * vec4(at.xy, -at.z, 1.0)).xyz;
+	return (from_pane * vec4(at.xy, -at.z, 1.0)).xyz;
 }
 
 // How far inside what the mirror sees, and where its images can stand, a point is; its

@@ -24,9 +24,9 @@ const LN2 := 0.69314718
 var reaches := false
 var reach_at := Vector3.ZERO
 var reach_turn := 0.0
-## How far up her arm goes, from 0 to 1, and whether her body is still turning to the thing.
+## How far up her arm goes, from 0 to 1, and how much of a turn her body still has before it.
 var reach_much := 1.0
-var reach_turns := false
+var reach_turns := 0.0
 ## How much one sees her from behind, from 0 to 1. Then her arm goes out more to her side, or her
 ## own body would hide it. Else she reaches straight to the thing.
 var reach_aside := 1.0
@@ -571,7 +571,7 @@ func _stack(delta: float, turning: float, place: Transform3D) -> void:
 	_aim = Vector3(goal.x - _look.x, goal.y - _look.y, 0.0)
 	# Her head goes the last bit only in part: her eyes do the rest. It is a little to the side then.
 	goal = goal - Vector3(clampf(goal.x - _look.x, -0.10, 0.10), clampf(goal.y - _look.y, -0.07, 0.07), 0.0) * 0.5 * _up.x
-	goal += Vector3(_glance.x * 0.07, -_glance.y * 0.05, 0.0) * look_much
+	goal += Vector3(_glance.x * 0.07, -_glance.y * 0.05, 0.0) * look_much * _up.x
 	goal.z = -0.07 * _up.x
 	var pair := _spring(_look, _look_speed, goal, lerpf(0.085, lerpf(0.15, 0.10, smoothstep(0.10, 0.35, absf(goal.x - _look.x))), _up.x), delta)
 	_look = pair[0]
@@ -615,7 +615,9 @@ func _reach(delta: float, place: Transform3D) -> void:
 	_aside = lerpf(_aside, reach_aside, 1.0 - exp(-delta * 4.0))
 	# Seen from behind it stays clear of her hat. It goes along with the whole stroke, not only with its speed.
 	var stroke := place.basis.inverse() * _stroke
-	var yaw := clampf(lerpf(0.42, 1.25, _aside) + atan2(to.x, to.z) * 0.85 + clampf(_pull.x * 0.14, -0.30, 0.30) + clampf(stroke.x * 0.25, -0.45, 0.45), lerpf(0.05, 1.05, _aside), 1.20 if reach_turns else 1.80)
+	var yaw := clampf(lerpf(0.42, 1.25, _aside) + atan2(to.x, to.z) * 0.85 + clampf(_pull.x * 0.14, -0.30, 0.30) + clampf(stroke.x * 0.25, -0.45, 0.45), lerpf(0.05, 1.05, _aside), lerpf(1.80, 1.20, reach_turns))
+	# When the thing turns her hand sweeps the way its near side goes, and comes back.
+	yaw = maxf(yaw + _roll * 0.85, lerpf(0.05, 0.95, _aside))
 	var pitch := clampf(atan2(to.y, Vector2(to.x, to.z).length()) - 0.02, lerpf(0.02, -0.04, _aside), lerpf(0.50, 0.10, _aside)) + clampf(_pull.z * 0.05, -0.10, 0.10)
 	# A hand that is held out is never still: her breath moves it, and it searches a little.
 	yaw += (0.034 * sin(_time * 1.27) + 0.016 * sin(_time * 2.71 + 1.3)) * _up.z
@@ -770,9 +772,9 @@ func _remember_feet(delta: float, place: Transform3D) -> void:
 		_ankle_spin[side] = _way(now * _ankle_turn[side].inverse()) / delta
 		_ankle_turn[side] = now
 		var high := _at[foot].y - _rest_ankle(side).y
-		if high > 0.012:
+		if high > 0.005:
 			_down[side] = false
-		elif high < 0.005 and not _down[side]:
+		elif high < 0.003 and not _down[side]:
 			_down[side] = true
 			stepped.emit(side, at, turn * (_whole[foot] * _rest_whole[foot].inverse() * Vector3.BACK))
 
@@ -868,7 +870,7 @@ func _move_face(name: String, delta: float) -> void:
 		_next_glance = randf_range(0.9, 3.2)
 		_glance = Vector2(randf_range(-1.0, 1.0), randf_range(-0.5, 0.6)) * 0.55 if _glance == Vector2.ZERO else Vector2.ZERO
 	# What she watches she goes over with her eyes, too, only less.
-	var idle := _glance * (1.0 - 0.55 * look_much) * (1.0 - asleep)
+	var idle := _glance * (1.0 - look_much * (1.0 - 0.45 * _up.x)) * (1.0 - asleep)
 	var goal := Vector3(clampf(_aim.x * 2.6 + idle.x, -1.0, 1.0), clampf(-_aim.y * 2.6 + idle.y, -1.0, 1.0), 0.0)
 	var pair := _spring(_gaze, _gaze_speed, goal, 0.035, delta)
 	_gaze = pair[0]
