@@ -66,23 +66,28 @@ In 89 random layouts it opened 21 that had no way, and made none of the other 68
 (2027-01-01). OPEN: the owner likes it and asks whether it limits the puzzles. To the owner
 it looks as if she rides the gold like a ship.
 
-### A trial, not decided (2027-01-01)
+### A trial, and the owner's answer (2027-01-01)
 
-Four ideas for stage 9, made in a copy and shown as a film. The game does not have them.
-`docs/trials/stage9_four_ideas.patch` holds the changes (`git apply`); delete it once the
-owner has answered.
+Four ideas for stage 9, made in a copy and shown as a film. The game does not have them yet.
+What the owner said to them:
 
-- The whole reach of the mirror shows, before the ice and behind it, and more clearly while
-  the mirror is held. Behind the ice the lines of the water are the image of those before it.
-- The ice shows the morning world in its frame, and her steps are in the image too.
-- Where only the reach ends, the gold melts into the morning water. Real shores stay solid.
-- She raises her red mitten, follows the mirror with it and lowers it calmly.
+- The clear ice with the morning world in its frame "looks great".
+- The gold that melted wide into the water: no. Its outline was lost. The outline of the
+  game as it is now is better, with finer edges and much less of a fade.
+- The light on the water: the one in the game now, because it is quieter.
+- Her raised hand: nothing said.
 
-An agent that had not made it said "hold" for a pointed light beside the gold; that is
-changed, and so are her quick turn and the flat look of the empty ice. It has not looked
-again. Both tests pass with the patch. What it still named: from behind, her raised hand
-looks a little like a wave; while the mirror turns, two gold shapes in the ice do not meet;
-her feet hang over the gap as she steps in. Not known: the speed on a phone.
+Looks shown after that, for the owner to choose from:
+
+- Edge of the gold where only the mirror ends (`edge_kind`): A layers of snow whose foot goes
+  into the water (proposed), B only the last finger's width fades, C cut by ice.
+- How far the light shows (`reach_kind`, 0 to 2 in the file): 1 it follows the land, as now;
+  2 always as far as the mirror sees, which is three places to each side (proposed); 3 across
+  the whole lake. 3 is only true if the mirror reflected at any distance, which is a change of
+  the rule.
+
+`docs/trials/stage9_looks.patch` holds the ice, the hand and all these looks with their
+switches (`git apply`). Delete it once the choice is in the game.
 
 Staying on the gold would stay allowed, but a puzzle would need it once at most. Stage 9
 still needs it in three of four moves; its puzzle would be made again after the answer.
