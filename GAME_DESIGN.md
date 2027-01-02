@@ -230,12 +230,14 @@ The isles (the mirror divides the whole place) were refused on 2026-12-30. The r
 - On trial in one stage: the way out is an old stone door with pale light in it.
 - Agreed (owner, 2027-01-01): the gold is the exact outline of the land that it shows. It never grows to meet real land. Water moves the same way round land and round its image.
 - Agreed (owner, 2027-01-01): her steps on real land show in the reflection too. Her steps on the reflection never show on the real side. Both are kept when the mirror moves.
-- Not decided (owner, 2027-01-01): whether the mirror may be moved while she stands on the gold. No new stage may need it.
+- Not decided (owner, 2027-01-01): whether the mirror may be moved while she stands on the gold. No new stage may need it. The new stage 9 takes as many moves with either answer. Proposed (agent, 2027-01-02): she falls, as the gold goes with the mirror; where it slides under her, about three in ten of the stages that the search finds have a shortcut.
 - Stages get deeper with contraptions, not with new laws for the mirror (owner, 2027-01-01: "The puzzle mechanism is fine as it is."). The first is a button with an arrow that moves a mechanism; its image has the arrow the other way round and does the opposite.
 - Proposed (agent, 2027-01-01): the mechanism is a raft of stone on a line. She presses a button by stepping on it. An arrow that runs along the mirror keeps its direction in the image, as in a real mirror. The raft and the place of the door are absolute: never mirrored, and no image stands where they are. A sketch to play: `docs/trials/mirrored_button.html`.
 - Agreed (owner, 2027-01-01): a raft of old stone lights up and moves only while it answers its button. The button and the look of absolute things are two separate questions.
-- Agreed (owner, 2027-01-01): what is absolute must look different from what the mirror reflects, and a stage must convince the player of it. Stone in the shape of the land is not enough. Proposed: hewn old stone without snow.
-- To try (owner, 2027-01-01): half steps of the mirror, and turns of 45 degrees. A sketch to play: `docs/trials/finer_moves.html`. Not decided; the game has whole steps and quarter turns.
+- Agreed (owner, 2027-01-01): what is absolute must look different from what the mirror reflects, and a stage must convince the player of it. Stone in the shape of the land is not enough. It is old stone, a hewn block with a step, without snow where she walks (owner, 2027-01-02: "let's go for B").
+- Agreed (owner, 2027-01-02): half steps of the mirror and turns of 45 degrees come with a stage that needs them. They are not combined with arrow buttons for now ("a lot more edge cases"). The game still has whole steps and quarter turns.
+- On trial (agent, 2027-01-02): a new stage 9 with both, in which one island is every bridge, from one old stone to the next. A sketch to play: `docs/trials/one_island.html`.
+- Agreed (owner, 2027-01-02): to step on the gold and nudge the mirror until it arrives is not the solution that a stage should ask for.
 - Agreed (owner, 2027-01-01): refine one stage until it is right before building the others. The present ten are trial versions and their puzzles are not good enough yet.
 
 ## Later exploration

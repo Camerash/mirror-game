@@ -137,7 +137,7 @@ Found with a search of every position (`tools/puzzles/`). Of the present ten sta
 player who only tries in 3 to 35 moves; 8, 9 and 10 cannot be solved without moving the mirror while
 she stands on gold. The new stages 3 to 6 take such a player 59 to 300 moves.
 
-### A look for absolutes: three shapes to choose from (second round)
+### A look for absolutes: B, a block with a step (owner, 2027-01-02: "let's go for B")
 
 First round (`docs/art/two-lights/absolute-looks.jpg`): old stone; old stone and a raft of logs; stone with the door's
 light in its lines. The owner (2027-01-01): "I like both the lit stone and the old stone. And the lit stone is probably if
@@ -151,7 +151,7 @@ in the shape of the land is out.
 
 ![Three shapes of old stone beside snowy land, before the mirror](art/two-lights/absolute-shapes.jpg)
 
-PROPOSED, nothing of it is in the game: land is grown, round and snowy; what is absolute is hewn, has corners or a drum, steps
+B IS CHOSEN; it is not in the game yet. Land is grown, round and snowy; what is absolute is hewn, has corners or a drum, steps
 up out of the water and never has snow where she walks. A: two standing stones. B: a block with a step (the agent's
 choice: it reads from every side, hides nothing, and the raft can have the same shape). C: a round drum.
 
@@ -177,13 +177,15 @@ Next, when the owner has played it: the stages in the engine (buttons and rafts 
 tests, land and stones made as in `art_sources/stones/`), then a second contraption: a mechanism that
 turns the other way in the image (`docs/VISION.md`).
 
-## Finer moves of the mirror: half steps and 45 degrees (2027-01-01, to try)
+## Finer moves of the mirror: half steps and 45 degrees (2027-01-01)
 
 The owner: "see whether we can do a half-step movement instead of a full step [...] currently we can only
 place the mirror 1 step apart, and that means the reflection is 2 steps away", and "we have experimented and
 implemented 45-degree mirror rotation instead of a 90-degree rotation, so we'd like to try on that as well."
 
-Not decided, and not in the game: a sketch to play has a switch for each (`docs/trials/finer_moves.html`,
+The owner (2027-01-02), after the sketch: "45 degree and half step probably is required, but let's wait for a stage that
+actually needs them, because I think if we design 45 degrees, then the arrow button would have a lot more edge cases."
+So: no slanted mirror in a stage with an arrow button for now. Not in the game yet. A sketch to play has a switch for each (`docs/trials/finer_moves.html`,
 nine stages). PROPOSED in it:
 
 - Half steps only through the glass, towards what it shows or away. Then an image can lie on every place
@@ -202,6 +204,52 @@ one sees what it does. Half steps are small and hard to see, so they should come
 
 If it goes into the engine: `StoneRule.rest` names the stops; `StonePlace._trail` has whole corners and quarter
 turns written into it and must ask the rule; at 45 degrees the images read both morning lights (`over_x`).
+
+### Every bridge, one island: a new stage 9 (2027-01-02, to play)
+
+The owner: "stage 9 [...] doesn't really place the strength of the mirror's reflection, but rather it's more like, okay,
+stepping onto a reflected island and slowly nudging the mirror over, which I don't think is the solution that we are
+looking for." And on the finer moves: "maybe add half step and 45 degree first, and redesign a stage, and see whether
+the puzzle plays well with the both options enabled". A search had shown it: the present stages 8, 9 and 10 have no
+way at all unless the mirror moves while she stands on gold.
+
+PROPOSED, in the sketch `docs/trials/one_island.html` (three stages: a small one before, the new 9, a harder one after):
+
+```
+. . S . . *      # land, S old stone, a her on old stone, * the door on old stone
+. . . . . .      The mirror starts at 3, 2 and looks slantwise between x and z.
+. S . . . .
+. . . . . .
+. S . # # #
+. . . # a .
+```
+
+- The strength of a mirror is that one thing can be seen from many sides. So there is one island, and it is every
+  bridge. She rests on a stone and sets the mirror anew.
+- Four moves of the mirror, and only one order of stones: (2.5, 3.5) straight; turned by 45 degrees on the spot; (3, 2);
+  turned by 45 degrees again at (3.5, 2). Whole steps alone, or quarter turns alone, have no way.
+- It opens with a bridge in sight that she cannot get to, between two stones. It is the third of the four, and she has to
+  take it apart to get there. That is the thought of the stage: it belongs in the middle, so one comes before it, one after.
+- She begins on an old stone that stands in the notch of the land. So she has stood on stone before she needs to, and the
+  image has a hole where the stone is: land and absolute side by side, as the owner asked ("convince the player").
+- She can always go back, and no place is lost for good. One who only tries needs about 130 moves that open something.
+- It is sound with either rule for the gold under her. Where the gold slides under her, as in the game now, 739 of the 2,584
+  stages that the search found have a shorter way; of 39 versions of this stage with four moves only one layout had none, and this
+  is it. So the owner's open question can stay open. (`tools/puzzles/island.cpp`, `finer_ride.cpp`.) The sketch has a switch;
+  it starts with "she falls", the agent's advice.
+- New in the sketch: rings go out in the water where a new way opens, as in the game.
+
+Five agents played it from the pictures alone, without the rule (they could know some of the project, so it is no clean
+first look). Three had an earlier layout with the same idea and the same kind of opening; all three solved that in 20
+to 35 actions. One saw the whole of it in the first picture: "that bridge belongs in the middle, and I needed one before it
+and one after." Four of them first moved the mirror with her on the gold, fell, and then understood: rest on stone, move the
+mirror. The first small stage was harder than stage 9 then and taught nothing, so it was replaced. With the present stages
+two more played: the small one in 6 and about 20 actions, the new 9 in 19 and 14.
+
+What they named, for the engine: gold that touches and gold that almost touches look alike in a still; the glass seen
+from its edge is a pole that is hard to read and to grab; the turns are the best moments, and a slide between two turns is
+the dullest. Mended in the sketch: a tap on a stone seen through the glass walks there and never turns the mirror, the arch
+of the door can be tapped, the glass can be grabbed on its edge, and she begins on stone.
 
 ## The look: snow and one sheet of ice
 

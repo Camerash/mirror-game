@@ -15,7 +15,7 @@ struct World{
   Map m;Mode o;vector<Pose> poses;vector<int> land;vector<char> kind,at;int her=-1,exit_=-1;Set solid,walk;
   vector<Set> gold,pane;vector<char> fine;map<array<int,3>,int> no;
   World(const Map&m_,Mode o_):m(m_),o(o_),at(CC,0){
-    for(int z=0;z<m.h;z++)for(int x=0;x<m.w;x++){char c=m.c[z][x];if(c=='.')continue;int q=C(x,z);at[q]=c;solid[q]=1;if(c!='T')walk[q]=1;if(c=='*'||c=='O')exit_=q;if(c=='@')her=q;if(c!='S'&&c!='*'){land.push_back(q);kind.push_back(c);}}
+    for(int z=0;z<m.h;z++)for(int x=0;x<m.w;x++){char c=m.c[z][x];if(c=='.')continue;int q=C(x,z);at[q]=c;solid[q]=1;if(c!='T')walk[q]=1;if(c=='*'||c=='O')exit_=q;if(c=='@'||c=='a')her=q;if(c!='S'&&c!='*'&&c!='a'){land.push_back(q);kind.push_back(c);}}
     for(int Z=-1;Z<=2*m.h-1;Z++)for(int X=-1;X<=2*m.w-1;X++)for(int k=0;k<8;k++)if(stop(X,Z,k)){no[{X,Z,k}]=poses.size();poses.push_back({X,Z,k});}
     for(auto&p:poses)show(p);}
   bool stop(int X,int Z,int k)const{bool ox=X&1,oz=Z&1;if(k&1)return o.diag&&(o.half?ox==oz:ox&&oz);if(k%4==0)return ox&&(oz||o.half);return oz&&(ox||o.half);}
@@ -24,7 +24,7 @@ struct World{
     int wide=(p.k&1)?3:2; // slanted: |u| <= .75 places = 1.5/sqrt2*... the middles lie at 0 and +-.707: along = 0, +-2 (of 2*sqrt2 each place)
     for(size_t i=0;i<land.size();i++){int x=land[i]%N-P,z=land[i]/N-P;auto [u,v]=loc(x,z);if(abs(u)>=wide||v<=0)continue;int gx,gz;if(p.k&1){gx=x-v*vx/2;gz=z-v*vz/2;}else{gx=x-v*vx;gz=z-v*vz;}
       if(gx<=-P||gz<=-P||gx>=N-P-1||gz>=N-P-1)continue;int c=C(gx,gz);if(solid[c])continue;if(kind[i]!='T')g[c]=1;}
-    for(int z=-1;z<=m.h;z++)for(int x=-1;x<=m.w;x++){auto [u,v]=loc(x,z);if(v==0&&abs(u)<((p.k&1)?3:2)){on[C(x,z)]=1;char c=at[C(x,z)];if(c=='T'||c=='*'||c=='S')ok=false;}}
+    for(int z=-1;z<=m.h;z++)for(int x=-1;x<=m.w;x++){auto [u,v]=loc(x,z);if(v==0&&abs(u)<((p.k&1)?3:2)){on[C(x,z)]=1;char c=at[C(x,z)];if(c=='T'||c=='*'||c=='S'||c=='a')ok=false;}}
     gold.push_back(g);pane.push_back(on);fine.push_back(ok);}
   // all that she can walk to, and the way there; she may cross the glass on a place that it stands on, but not stop there
   void comp(int p,int c,vector<int>&v,vector<int>*from=nullptr)const{static vector<int> seen(CC,0);static int tick=0;tick++;v={c};seen[c]=tick;if(from)*from={-1};for(size_t i=0;i<v.size();i++){if(v[i]==exit_)continue;for(int s:ST){int t=v[i]+s;if(seen[t]==tick||(!walk[t]&&!gold[p][t]))continue;seen[t]=tick;v.push_back(t);if(from)from->push_back(i);}}}
