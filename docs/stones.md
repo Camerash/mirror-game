@@ -244,11 +244,11 @@ first look). Three had an earlier layout with the same idea and the same kind of
 to 35 actions. One saw the whole of it in the first picture: "that bridge belongs in the middle, and I needed one before it
 and one after." Four of them first moved the mirror with her on the gold, fell, and then understood: rest on stone, move the
 mirror. The first small stage was harder than stage 9 then and taught nothing, so it was replaced. With the present stages
-two more played: the small one in 6 and about 20 actions, the new 9 in 19 and 14.
+two more played: the small one in 6 and about 20 actions, the new 9 in 19 and 14, and one went on to the third, in 16.
 
 What they named, for the engine: gold that touches and gold that almost touches look alike in a still; the glass seen
-from its edge is a pole that is hard to read and to grab; the turns are the best moments, and a slide between two turns is
-the dullest. Mended in the sketch: a tap on a stone seen through the glass walks there and never turns the mirror, the arch
+from its edge is a pole that is hard to read and to grab; the turns are the best moments, and a slide from stone to stone is
+the dullest, also in the third stage, whose image of a tree cut by the glass puzzled one. Mended in the sketch: a tap on a stone seen through the glass walks there and never turns the mirror, the arch
 of the door can be tapped, the glass can be grabbed on its edge, and she begins on stone.
 
 ## The look: snow and one sheet of ice
